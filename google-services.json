@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "583314365349",
+    "project_id": "interski-995ff",
+    "storage_bucket": "interski-995ff.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:583314365349:android:b85f90146f5f308cd9264c",
+        "android_client_info": {
+          "package_name": "ro.interski.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "583314365349-c4avet4kb8cve6n3mijmkqv6g2dqf03g.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "ro.interski.app",
+            "certificate_hash": "72f059e41e7d7dfc912b8ca10520030cc194a84e"
+          }
+        },
+        {
+          "client_id": "583314365349-6egltqgm3bq3rofmlfsbu2qdl0p46se4.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA8rpaGOW37z0AbCBsDJTyqYORVXAI09XU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "583314365349-6egltqgm3bq3rofmlfsbu2qdl0p46se4.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
