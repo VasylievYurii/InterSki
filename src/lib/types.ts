@@ -36,6 +36,31 @@ export type Client = {
 };
 
 export type LessonStatus = 'pending' | 'confirmed' | 'cancelled';
+
+/** Firestore Timestamp, or null for a moment while the server fills it in. */
+type Stamp = { toMillis: () => number } | null;
+
+export type LessonAction = 'created' | 'edited' | 'confirmed' | 'declined' | 'cancelled';
+/** What an edit touched, shown in the lesson history. */
+export type LessonField =
+  | 'date'
+  | 'time'
+  | 'duration'
+  | 'instructor'
+  | 'client'
+  | 'discipline'
+  | 'participants'
+  | 'price';
+
+/** One entry of lessons/{id}.history: who did what, and when. Append-only (firestore.rules). */
+export type LessonChange = {
+  at: Stamp;
+  by: string;
+  /** Name at the time of the change, so it survives renames and removed accounts. */
+  byName: string;
+  action: LessonAction;
+  fields?: LessonField[];
+};
 export type Discipline = 'ski' | 'snowboard';
 
 /**
@@ -64,9 +89,19 @@ export type Lesson = {
   source: 'admin' | 'instructor';
   note?: string;
   createdBy: string;
+  createdByName?: string;
+  createdAt?: Stamp;
+  updatedBy?: string;
+  updatedByName?: string;
+  updatedAt?: Stamp;
+  /** Oldest first. Lessons booked before the history existed have none. */
+  history?: LessonChange[];
 };
 
-export type LessonInput = Omit<Lesson, 'id'>;
+export type LessonInput = Omit<
+  Lesson,
+  'id' | 'createdByName' | 'createdAt' | 'updatedBy' | 'updatedByName' | 'updatedAt' | 'history'
+>;
 
 /** Firestore: settings/schedule */
 export type ScheduleSettings = {

@@ -30,7 +30,7 @@ export default function Requests() {
           {l.clientName ? <Txt muted>{t('requests_note', { note: l.clientName })}</Txt> : null}
           <Row>
             <Button title={t('requests_confirm')} onPress={() => run(() => confirmLesson(l.id))} />
-            <Button title={t('requests_decline')} kind="danger" onPress={() => run(() => cancelLesson(l.id))} />
+            <Button title={t('requests_decline')} kind="danger" onPress={() => run(() => cancelLesson(l.id, 'declined'))} />
           </Row>
         </Card>
       ))}

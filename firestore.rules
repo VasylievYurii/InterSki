@@ -1,7 +1,8 @@
 rules_version = '2';
 
 // InterSki access model
-//   admin (reception) and boss: read and write everything
+//   admin (reception) and boss: read and write everything; every lesson change
+//               is signed (updatedBy) and appended to the lesson's history
 //   instructor: reads only their own profile and their own lessons,
 //               can reserve a slot for themselves (status "pending"),
 //               can withdraw their own pending reservation,
@@ -50,7 +51,24 @@ service cloud.firestore {
       allow read: if isStaff()
         || (isInstructor() && resource.data.instructorId == request.auth.uid);
 
-      allow write: if isStaff();
+      // Audit trail: who booked a lesson can't be rewritten, every update is signed
+      // by the person making it, and history only grows by one entry of theirs.
+      function historyAppendedByMe() {
+        let before = resource.data.get('history', []);
+        let after = request.resource.data.get('history', []);
+        return after.size() == before.size() + 1
+          && after[before.size()].by == request.auth.uid
+          && (before.size() == 0 || after[0:before.size()] == before);
+      }
+
+      allow create: if isStaff() && request.resource.data.createdBy == request.auth.uid;
+
+      allow update: if isStaff()
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.get('createdByName', null) == resource.data.get('createdByName', null)
+        && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null)
+        && historyAppendedByMe();
 
       allow create: if isInstructor()
         && request.resource.data.instructorId == request.auth.uid

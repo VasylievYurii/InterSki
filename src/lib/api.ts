@@ -11,20 +11,50 @@ import {
   arrayUnion,
   collection,
   doc,
+  getDoc,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
 } from 'firebase/firestore';
 
 import { auth, db } from './firebase';
 import { firebaseConfig } from './firebase-config';
-import type { Client, Lang, Lesson, LessonInput, Role, UserProfile } from './types';
+import type {
+  Client,
+  Lang,
+  LessonAction,
+  LessonChange,
+  LessonField,
+  LessonInput,
+  Role,
+  UserProfile,
+} from './types';
 
 const uid = () => {
   const u = auth.currentUser?.uid;
   if (!u) throw new Error('Not signed in');
   return u;
 };
+
+const names = new Map<string, string>();
+
+/** The signed-in user and their display name (read once, then cached). */
+async function actor() {
+  const id = uid();
+  let name = names.get(id);
+  if (name === undefined) {
+    const p = (await getDoc(doc(db, 'users', id))).data();
+    name = p ? `${p.firstName ?? ''} ${p.lastName ?? ''}`.trim() : '';
+    names.set(id, name);
+  }
+  return { id, name };
+}
+
+/** A history entry. Client clock: serverTimestamp() is not allowed inside arrays. */
+function change(a: { id: string; name: string }, action: LessonAction, fields?: LessonField[]): LessonChange {
+  return { at: Timestamp.now(), by: a.id, byName: a.name, action, ...(fields?.length ? { fields } : {}) };
+}
 
 // ---------- Clients (staff only) ----------
 
@@ -47,12 +77,15 @@ export function updateClient(id: string, patch: Partial<Omit<Client, 'id'>>) {
 
 /** Staff books a lesson. It is confirmed immediately and the instructor gets a push. */
 export async function createLesson(input: Omit<LessonInput, 'createdBy' | 'source' | 'status'>) {
+  const a = await actor();
   const ref = await addDoc(collection(db, 'lessons'), {
     ...input,
     status: 'confirmed',
     source: 'admin',
-    createdBy: uid(),
+    createdBy: a.id,
+    createdByName: a.name,
     createdAt: serverTimestamp(),
+    history: [change(a, 'created')],
   });
   return ref.id;
 }
@@ -66,6 +99,7 @@ export async function requestSlot(params: {
   note?: string;
 }) {
   const { instructor, date, startMin, durationMin, note } = params;
+  const a = await actor();
   const lesson: LessonInput = {
     date,
     startMin,
@@ -80,17 +114,40 @@ export async function requestSlot(params: {
     price: 0,
     status: 'pending',
     source: 'instructor',
-    createdBy: uid(),
+    createdBy: a.id,
   };
-  await addDoc(collection(db, 'lessons'), { ...lesson, createdAt: serverTimestamp() });
+  await addDoc(collection(db, 'lessons'), {
+    ...lesson,
+    createdByName: a.name,
+    createdAt: serverTimestamp(),
+    history: [change(a, 'created')],
+  });
 }
 
-export function updateLesson(id: string, patch: Partial<Omit<Lesson, 'id'>>) {
-  return updateDoc(doc(db, 'lessons', id), { ...patch, updatedBy: uid(), updatedAt: serverTimestamp() });
+/**
+ * Staff changes a lesson. Every update records who made it: updatedBy/updatedByName
+ * for the latest change, plus one appended history entry (firestore.rules require both).
+ */
+export async function updateLesson(
+  id: string,
+  patch: Partial<LessonInput>,
+  action: LessonAction = 'edited',
+  fields?: LessonField[],
+) {
+  const a = await actor();
+  return updateDoc(doc(db, 'lessons', id), {
+    ...patch,
+    updatedBy: a.id,
+    updatedByName: a.name,
+    updatedAt: serverTimestamp(),
+    history: arrayUnion(change(a, action, fields)),
+  });
 }
 
-export const confirmLesson = (id: string) => updateLesson(id, { status: 'confirmed' });
-export const cancelLesson = (id: string) => updateLesson(id, { status: 'cancelled' });
+export const confirmLesson = (id: string) => updateLesson(id, { status: 'confirmed' }, 'confirmed');
+/** `declined` for an instructor's reservation, `cancelled` for a booked lesson. */
+export const cancelLesson = (id: string, action: 'cancelled' | 'declined' = 'cancelled') =>
+  updateLesson(id, { status: 'cancelled' }, action);
 
 // ---------- Team ----------
 

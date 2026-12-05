@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { LessonAudit } from '@/components/lesson-audit';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { StatusBadge } from '@/components/status-badge';
 import { Button, Card, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
@@ -21,7 +22,7 @@ export default function Schedule() {
   const { t: tr, locale } = useI18n();
   const [date, setDate] = useState(todayISO());
   const settings = useScheduleSettings();
-  const { instructors } = useStaff();
+  const { instructors, data: staff } = useStaff();
   // One live query per month; the selected day is filtered from it.
   const { from, to } = monthRange(date);
   const month = useLessonsBetween(from, to);
@@ -100,23 +101,37 @@ export default function Schedule() {
 
           <Txt variant="heading">{tr('schedule_lessons', { n: active.length })}</Txt>
           <ErrorText text={month.error} />
-          {active.length === 0 && !month.loading ? <Empty text={tr('schedule_empty')} /> : null}
+          {active.length === 0 && !month.loading ? (
+            <Empty text={tr('schedule_empty')} />
+          ) : (
+            <Txt variant="caption" muted>
+              {tr('edit_tapToEdit')}
+            </Txt>
+          )}
           {active.map((l) => (
-            <Card key={l.id}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <Txt variant="heading">{fmtRange(l.startMin, l.durationMin)}</Txt>
-                <StatusBadge status={l.status} />
-              </Row>
-              <Txt variant="label">
-                {l.clientName || tr('noClient')}{' '}
-                {l.participants > 1 ? `· ${tr('people', { n: l.participants })}` : ''}
-              </Txt>
-              <Txt muted>
-                {l.instructorName || tr('schedule_noInstructor')} · {tr(l.discipline)} · {l.price}{' '}
-                lei
-              </Txt>
-              {l.clientPhone ? <Txt muted>{l.clientPhone}</Txt> : null}
-            </Card>
+            <Pressable
+              key={l.id}
+              accessibilityRole="button"
+              accessibilityHint={tr('edit_title')}
+              onPress={() => router.push({ pathname: '/book', params: { id: l.id } })}
+              style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+              <Card>
+                <Row style={{ justifyContent: 'space-between' }}>
+                  <Txt variant="heading">{fmtRange(l.startMin, l.durationMin)}</Txt>
+                  <StatusBadge status={l.status} />
+                </Row>
+                <Txt variant="label">
+                  {l.clientName || tr('noClient')}{' '}
+                  {l.participants > 1 ? `· ${tr('people', { n: l.participants })}` : ''}
+                </Txt>
+                <Txt muted>
+                  {l.instructorName || tr('schedule_noInstructor')} · {tr(l.discipline)} · {l.price}{' '}
+                  lei
+                </Txt>
+                {l.clientPhone ? <Txt muted>{l.clientPhone}</Txt> : null}
+                <LessonAudit lesson={l} staff={staff} />
+              </Card>
+            </Pressable>
           ))}
         </View>
       </View>

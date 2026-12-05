@@ -51,6 +51,21 @@ export function useLessonsOnDate(date: string) {
   return { ...live, data: useMemo(() => [...live.data].sort(byStart), [live.data]) };
 }
 
+/** Staff: one lesson, live (edit screen). `undefined` while loading, `null` if it doesn't exist. */
+export function useLesson(id: string | undefined) {
+  const [state, setState] = useState<{ id: string; lesson: Lesson | null; error: string | null } | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    return onSnapshot(
+      doc(db, 'lessons', id),
+      (snap) => setState({ id, lesson: snap.exists() ? ({ id: snap.id, ...snap.data() } as Lesson) : null, error: null }),
+      (err) => setState({ id, lesson: null, error: err.message }),
+    );
+  }, [id]);
+  if (!id || state?.id !== id) return { lesson: undefined, error: null };
+  return { lesson: state.lesson, error: state.error };
+}
+
 /** Staff: lessons in a date range (stats). */
 export function useLessonsBetween(from: string, to: string) {
   const q = query(collection(db, 'lessons'), where('date', '>=', from), where('date', '<=', to));
