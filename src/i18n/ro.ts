@@ -73,7 +73,8 @@ export const ro: Record<StringKey, string> = {
 
   // Requests
   requests_hint: 'Instructorii își rezervă singuri timp. Apare în program după ce confirmați.',
-  requests_empty: 'Nicio cerere nouă',
+  requests_emptyTitle: 'Totul e la zi',
+  requests_empty: 'Când un instructor își rezervă timp, cererea apare aici ca s-o confirmați sau s-o respingeți.',
   requests_note: 'Notă: {note}',
   requests_confirm: 'Confirmă',
   requests_decline: 'Respinge',

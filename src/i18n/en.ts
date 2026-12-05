@@ -71,7 +71,8 @@ export const en = {
 
   // Requests
   requests_hint: 'Instructors reserve time for themselves. It appears in the schedule after you confirm it.',
-  requests_empty: 'No new requests',
+  requests_emptyTitle: 'All caught up',
+  requests_empty: 'When an instructor reserves time for themselves, the request shows up here for you to confirm or decline.',
   requests_note: 'Note: {note}',
   requests_confirm: 'Confirm',
   requests_decline: 'Decline',

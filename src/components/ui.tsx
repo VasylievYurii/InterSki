@@ -1,5 +1,6 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -243,10 +244,30 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
   return <View style={[styles.row, style]}>{children}</View>;
 }
 
-export function Empty({ text }: { text: string }) {
+/** Empty list. With `icon` and `title` it becomes a full empty state that explains the screen. */
+export function Empty({
+  text,
+  title,
+  icon,
+}: {
+  text: string;
+  title?: string;
+  icon?: ComponentProps<typeof Ionicons>['name'];
+}) {
+  const t = useTheme();
   return (
     <View style={styles.empty}>
-      <Txt muted style={{ textAlign: 'center' }}>
+      {icon ? (
+        <View style={[styles.emptyIcon, { backgroundColor: t.accent }]}>
+          <Ionicons name={icon} size={36} color={t.onAccent} />
+        </View>
+      ) : null}
+      {title ? (
+        <Txt variant="title" style={{ textAlign: 'center' }}>
+          {title}
+        </Txt>
+      ) : null}
+      <Txt muted style={{ textAlign: 'center', maxWidth: 420 }}>
         {text}
       </Txt>
     </View>
@@ -307,5 +328,13 @@ const styles = StyleSheet.create({
   content: { padding: space.lg, gap: space.lg, width: '100%', maxWidth: 1100, alignSelf: 'center' },
   card: { padding: space.lg, gap: space.sm, borderWidth: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
-  empty: { padding: space.xxl, alignItems: 'center', justifyContent: 'center' },
+  empty: { padding: space.xxl, alignItems: 'center', justifyContent: 'center', gap: space.md },
+  emptyIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.xs,
+  },
 });

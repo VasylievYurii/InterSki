@@ -16,11 +16,14 @@ export default function Requests() {
 
   return (
     <Screen edges={['left', 'right']}>
-      <Txt muted>
-        {t('requests_hint')}
-      </Txt>
       <ErrorText text={error ?? pending.error} />
-      {pending.data.length === 0 && !pending.loading ? <Empty text={t('requests_empty')} /> : null}
+      {pending.data.length === 0 && !pending.loading ? (
+        <Empty icon="checkmark-done" title={t('requests_emptyTitle')} text={t('requests_empty')} />
+      ) : pending.data.length ? (
+        <Txt variant="caption" muted>
+          {t('requests_hint')}
+        </Txt>
+      ) : null}
       {pending.data.map((l) => (
         <Card key={l.id}>
           <Txt variant="heading">{l.instructorName}</Txt>
@@ -30,7 +33,11 @@ export default function Requests() {
           {l.clientName ? <Txt muted>{t('requests_note', { note: l.clientName })}</Txt> : null}
           <Row>
             <Button title={t('requests_confirm')} onPress={() => run(() => confirmLesson(l.id))} />
-            <Button title={t('requests_decline')} kind="danger" onPress={() => run(() => cancelLesson(l.id, 'declined'))} />
+            <Button
+              title={t('requests_decline')}
+              kind="danger"
+              onPress={() => run(() => cancelLesson(l.id, 'declined'))}
+            />
           </Row>
         </Card>
       ))}
