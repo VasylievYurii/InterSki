@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Field, Txt } from '@/components/ui';
+import { Field, Txt, useFieldWidth } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
 import { space, useTheme } from '@/theme';
@@ -23,12 +23,13 @@ export function PhoneField({
   testID?: string;
 }) {
   const th = useTheme();
+  const width = useFieldWidth();
   const { t } = useI18n();
   // A prefilled number (editing) is checked at once; a new one after leaving the field.
   const [touched, setTouched] = useState(() => value.trim() !== '');
   const invalid = touched && value.trim() !== '' && !isValidPhone(value);
   return (
-    <View style={{ gap: space.xs }}>
+    <View style={[{ gap: space.xs }, width]}>
       <Field
         label={label ?? t('phone')}
         value={value}

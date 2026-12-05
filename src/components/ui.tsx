@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type StyleProp,
   type TextInputProps,
@@ -157,10 +158,19 @@ export function Chip({
 
 // ---------- Field ----------
 
+/** Below this width form fields take a full row each (phones); above it they sit side by side. */
+export const NARROW_FORM = 600;
+
+/** Full width on phones, so fields in a wrapping Row stack instead of squeezing. */
+export function useFieldWidth(): ViewStyle | undefined {
+  return useWindowDimensions().width < NARROW_FORM ? { width: '100%' } : undefined;
+}
+
 export function Field({ label, style, ...input }: TextInputProps & { label: string }) {
   const t = useTheme();
+  const width = useFieldWidth();
   return (
-    <View style={{ gap: space.xs }}>
+    <View style={[{ gap: space.xs }, width]}>
       <Txt variant="caption" muted>
         {label}
       </Txt>
