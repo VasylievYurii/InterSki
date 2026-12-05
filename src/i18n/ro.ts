@@ -12,6 +12,8 @@ export const ro: Record<StringKey, string> = {
   lastName: 'Nume',
   phone: 'Telefon',
   email: 'Email',
+  phone_invalid: 'Acesta nu este un număr de telefon valid. Numerele străine au nevoie de prefixul țării, de ex. +34 sau +380.',
+  phone_hint: 'Numerele românești se pot scrie fără +40.',
   search: 'Caută',
   ski: 'Schi',
   snowboard: 'Snowboard',

@@ -4,12 +4,14 @@ import { ActivityIndicator } from 'react-native';
 
 import { DayStrip } from '@/components/day-strip';
 import { LessonAudit } from '@/components/lesson-audit';
+import { PhoneField } from '@/components/phone-field';
 import { Button, Card, Chip, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { suggestedPrice } from '@/constants/pricing';
 import { useI18n } from '@/i18n';
 import { cancelLesson, createClient, createLesson, updateLesson } from '@/lib/api';
 import { freeInstructors, slotStarts } from '@/lib/availability';
 import { useClients, useLesson, useLessonsOnDate, useScheduleSettings, useStaff } from '@/lib/hooks';
+import { normalizePhone, phoneMatches } from '@/lib/phone';
 import { fmtTime, todayISO } from '@/lib/time';
 import {
   fullName,
@@ -103,11 +105,16 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
     const q = search.trim().toLowerCase();
     if (q.length < 2) return [];
     return clients.data
-      .filter((c) => `${c.firstName} ${c.lastName} ${c.phone} ${c.email ?? ''}`.toLowerCase().includes(q))
+      .filter(
+        (c) =>
+          `${c.firstName} ${c.lastName} ${c.phone} ${c.email ?? ''}`.toLowerCase().includes(q) ||
+          phoneMatches(c.phone, q),
+      )
       .slice(0, 6);
   }, [search, clients.data]);
 
-  const newClientValid = newClient.firstName.trim() && newClient.phone.trim() && isValidEmail(newClient.email);
+  const newPhone = normalizePhone(newClient.phone);
+  const newClientValid = newClient.firstName.trim() && newPhone && isValidEmail(newClient.email);
   // An instructor's own reservation may have no client yet: editing can keep it that way.
   const canSave =
     startMin !== null && (client || newClientValid || editing) && Number(price) >= 0;
@@ -122,11 +129,11 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
     setError(null);
     try {
       let c = client;
-      if (!c && newClientValid) {
+      if (!c && newClientValid && newPhone) {
         const data = {
           firstName: newClient.firstName.trim(),
           lastName: newClient.lastName.trim(),
-          phone: newClient.phone.trim(),
+          phone: newPhone,
           email: newClient.email.trim().toLowerCase(),
         };
         c = { id: await createClient(data), ...data };
@@ -224,12 +231,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           <Row style={{ alignItems: 'flex-start' }}>
             <Field label={t('firstName')} value={newClient.firstName} onChangeText={(v) => setNewClient({ ...newClient, firstName: v })} />
             <Field label={t('lastName')} value={newClient.lastName} onChangeText={(v) => setNewClient({ ...newClient, lastName: v })} />
-            <Field
-              label={t('phone')}
-              value={newClient.phone}
-              keyboardType="phone-pad"
-              onChangeText={(v) => setNewClient({ ...newClient, phone: v })}
-            />
+            <PhoneField value={newClient.phone} onChangeText={(v) => setNewClient({ ...newClient, phone: v })} />
             <Field
               label={t('clients_emailOptional')}
               value={newClient.email}

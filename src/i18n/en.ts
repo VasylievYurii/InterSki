@@ -10,6 +10,8 @@ export const en = {
   lastName: 'Last name',
   phone: 'Phone',
   email: 'Email',
+  phone_invalid: 'This is not a valid phone number. Foreign numbers need the country code, e.g. +34 or +380.',
+  phone_hint: 'Romanian numbers can be typed without +40.',
   search: 'Search',
   ski: 'Ski',
   snowboard: 'Snowboard',

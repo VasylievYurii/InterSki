@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import { PhoneField } from '@/components/phone-field';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { createStaffAccount, updateStaff } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useStaff } from '@/lib/hooks';
+import { normalizePhone } from '@/lib/phone';
 import { describePresence, presenceOf, useNow, type Presence } from '@/lib/presence';
 import { fullName, type Role } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -29,7 +31,11 @@ export default function Team() {
     [staff.instructors, now],
   );
 
+  // Phone is optional for staff, but if given it must be a real number.
+  const phone = form.phone.trim() ? normalizePhone(form.phone) : '';
+
   const add = async () => {
+    if (phone === null) return;
     setBusy(true);
     setError(null);
     try {
@@ -37,7 +43,7 @@ export default function Team() {
         role,
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
-        phone: form.phone.trim(),
+        phone,
         email: form.email,
         password: form.password,
         hourlyRate: role === 'instructor' && form.hourlyRate ? Number(form.hourlyRate) : undefined,
@@ -78,7 +84,7 @@ export default function Team() {
         <Row style={{ alignItems: 'flex-start' }}>
           <Field label={t('firstName')} value={form.firstName} onChangeText={set('firstName')} />
           <Field label={t('lastName')} value={form.lastName} onChangeText={set('lastName')} />
-          <Field label={t('phone')} value={form.phone} keyboardType="phone-pad" onChangeText={set('phone')} />
+          <PhoneField value={form.phone} onChangeText={set('phone')} />
         </Row>
         <Row style={{ alignItems: 'flex-start' }}>
           <Field label={t('team_loginEmail')} value={form.email} autoCapitalize="none" keyboardType="email-address" onChangeText={set('email')} />
@@ -92,7 +98,7 @@ export default function Team() {
           title={t('create')}
           onPress={add}
           loading={busy}
-          disabled={!form.firstName.trim() || !form.email.trim() || form.password.length < 6}
+          disabled={!form.firstName.trim() || !form.email.trim() || form.password.length < 6 || phone === null}
         />
       </Card>
 

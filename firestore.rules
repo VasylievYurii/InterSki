@@ -27,10 +27,26 @@ service cloud.firestore {
       return signedIn() && me().active == true && me().role == 'instructor';
     }
 
+    // Phones are stored in international format, "+40 712 345 678" (the app checks
+    // real per-country rules with libphonenumber; this only blocks obvious junk).
+    function validPhone(p) {
+      return p is string && p.matches('[+][1-9][0-9 ]{5,20}');
+    }
+
+    // On create the phone must be valid (or empty where `optional`); on update it may
+    // also stay as it was, so older records with a bad number can still be edited.
+    function phoneOk(field, optional) {
+      let p = request.resource.data.get(field, '');
+      return (optional && p == '')
+        || validPhone(p)
+        || (resource != null && p == resource.data.get(field, ''));
+    }
+
     match /users/{uid} {
       allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
-      allow create, delete: if isStaff();
-      allow update: if isStaff()
+      allow delete: if isStaff();
+      allow create: if isStaff() && phoneOk('phone', true);
+      allow update: if (isStaff() && phoneOk('phone', true))
         || (signedIn() && request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['pushTokens', 'language', 'online', 'lastSeenAt']));
@@ -38,7 +54,8 @@ service cloud.firestore {
 
     // Clients (names, phones, spend) are visible to staff only.
     match /clients/{id} {
-      allow read, write: if isStaff();
+      allow read, delete: if isStaff();
+      allow create, update: if isStaff() && phoneOk('phone', false);
     }
 
     match /settings/{id} {
@@ -61,9 +78,12 @@ service cloud.firestore {
           && (before.size() == 0 || after[0:before.size()] == before);
       }
 
-      allow create: if isStaff() && request.resource.data.createdBy == request.auth.uid;
+      allow create: if isStaff()
+        && request.resource.data.createdBy == request.auth.uid
+        && phoneOk('clientPhone', true);
 
       allow update: if isStaff()
+        && phoneOk('clientPhone', true)
         && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.get('createdByName', null) == resource.data.get('createdByName', null)

@@ -10,6 +10,7 @@ import { requestSlot } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isInstructorFree, slotStarts } from '@/lib/availability';
 import { useMyLessons, useScheduleSettings } from '@/lib/hooks';
+import { telHref } from '@/lib/phone';
 import { onNotificationOpened, registerForPush } from '@/lib/notifications';
 import { addDays, fmtDayLong, fmtRange, fmtTime, nowMin, todayISO } from '@/lib/time';
 import type { Lesson } from '@/lib/types';
@@ -111,7 +112,7 @@ function NextLesson({ lesson }: { lesson: Lesson }) {
       {lesson.clientPhone ? (
         <Button
           title={tr('me_call', { phone: lesson.clientPhone })}
-          onPress={() => Linking.openURL(`tel:${lesson.clientPhone}`)}
+          onPress={() => Linking.openURL(telHref(lesson.clientPhone))}
           style={{ backgroundColor: t.bg, borderColor: t.bg }}
         />
       ) : null}
@@ -172,7 +173,7 @@ function DayTimeline({
                 <Button
                   title={covering.clientPhone}
                   kind="secondary"
-                  onPress={() => Linking.openURL(`tel:${covering.clientPhone}`)}
+                  onPress={() => Linking.openURL(telHref(covering.clientPhone))}
                 />
               ) : null}
             </Card>

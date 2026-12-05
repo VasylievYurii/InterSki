@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 
+import { PhoneField } from '@/components/phone-field';
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { createClient } from '@/lib/api';
 import { useClients } from '@/lib/hooks';
+import { normalizePhone, phoneMatches } from '@/lib/phone';
 import { fullName, isValidEmail } from '@/lib/types';
 
 const EMPTY = { firstName: '', lastName: '', phone: '', email: '' };
@@ -19,22 +21,26 @@ export default function Clients() {
   const list = useMemo(() => {
     const q = search.trim().toLowerCase();
     return q
-      ? clients.data.filter((c) =>
-          `${c.firstName} ${c.lastName} ${c.phone} ${c.email ?? ''}`.toLowerCase().includes(q),
+      ? clients.data.filter(
+          (c) =>
+            `${c.firstName} ${c.lastName} ${c.phone} ${c.email ?? ''}`.toLowerCase().includes(q) ||
+            phoneMatches(c.phone, q),
         )
       : clients.data;
   }, [search, clients.data]);
 
   const emailOk = isValidEmail(form.email);
+  const phone = normalizePhone(form.phone);
 
   const add = async () => {
+    if (!phone) return;
     setBusy(true);
     setError(null);
     try {
       await createClient({
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
-        phone: form.phone.trim(),
+        phone,
         email: form.email.trim().toLowerCase(),
       });
       setForm(EMPTY);
@@ -52,7 +58,7 @@ export default function Clients() {
         <Row style={{ alignItems: 'flex-start' }}>
           <Field label={t('firstName')} value={form.firstName} onChangeText={(v) => setForm({ ...form, firstName: v })} />
           <Field label={t('lastName')} value={form.lastName} onChangeText={(v) => setForm({ ...form, lastName: v })} />
-          <Field label={t('phone')} value={form.phone} keyboardType="phone-pad" onChangeText={(v) => setForm({ ...form, phone: v })} />
+          <PhoneField value={form.phone} onChangeText={(v) => setForm({ ...form, phone: v })} />
           <Field
             label={t('clients_emailOptional')}
             value={form.email}
@@ -67,7 +73,7 @@ export default function Clients() {
           title={t('add')}
           onPress={add}
           loading={busy}
-          disabled={!form.firstName.trim() || !form.phone.trim() || !emailOk}
+          disabled={!form.firstName.trim() || !phone || !emailOk}
         />
       </Card>
 
