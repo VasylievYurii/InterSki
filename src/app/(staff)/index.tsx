@@ -103,7 +103,11 @@ export default function Schedule() {
           <Txt variant="heading">{tr('schedule_lessons', { n: active.length })}</Txt>
           <ErrorText text={month.error} />
           {active.length === 0 && !month.loading ? (
-            <Empty text={tr('schedule_empty')} />
+            <Empty
+              icon="calendar-clear-outline"
+              title={tr('schedule_empty')}
+              text={tr('schedule_emptyHint')}
+            />
           ) : (
             <Txt variant="caption" muted>
               {tr('edit_tapToEdit')}

@@ -48,7 +48,11 @@ export default function BookRoute() {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <ErrorText text={error} />
-        <Empty text={t('edit_notFound')} />
+        <Empty
+          icon="trash-outline"
+          title={t('edit_notFound')}
+          text={t('notFound_hint')}
+        />
       </Screen>
     );
   }

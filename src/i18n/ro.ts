@@ -69,6 +69,7 @@ export const ro: Record<StringKey, string> = {
   schedule_freeCount: 'liberi: {n}',
   schedule_lessons: 'Lecții ({n})',
   schedule_empty: 'Nicio lecție în această zi',
+  schedule_emptyHint: 'Atingeți o oră liberă de mai sus sau „+ Lecție” ca să programați una.',
   schedule_noInstructor: 'Niciun instructor alocat',
 
   // Requests
@@ -82,11 +83,15 @@ export const ro: Record<StringKey, string> = {
   // Clients
   clients_new: 'Client nou',
   clients_emailOptional: 'Email (opțional)',
-  clients_empty: 'Niciun client găsit',
+  clients_empty: 'Încă nu există clienți',
+  clients_noMatchHint: 'Verificați ortografia sau căutați după o parte din numărul de telefon.',
+  clients_noMatch: 'Niciun rezultat',
+  clients_emptyHint: 'Adăugați primul client cu formularul de mai sus. Clienții se adaugă și când programați o lecție pentru cineva nou.',
   clients_invalidEmail: 'Verificați adresa de email',
   client_title: 'Client',
   client_notes: 'Note pentru instructor (opțional)',
-  client_notFound: 'Acest client nu mai există.',
+  client_notFound: 'Clientul nu a fost găsit',
+  notFound_hint: 'Înregistrarea a fost probabil ștearsă. Reveniți la listă.',
   client_tapToEdit: 'Atinge un client pentru a-l modifica',
   client_syncNote: 'Numele, telefonul, nivelul, copil/adult și notele se actualizează și în lecțiile viitoare ale clientului. Instructorul le vede.',
   client_level: 'Nivel',
@@ -99,7 +104,7 @@ export const ro: Record<StringKey, string> = {
   level_intermediate: 'Intermediar',
   level_advanced: 'Avansat',
   client_lessons: 'Lecții ({n})',
-  client_noLessons: 'Nicio lecție încă',
+  client_noLessons: 'Nicio lecție încă. Lecțiile programate pentru acest client vor apărea aici.',
 
   // Team
   team_newAccount: 'Cont nou',
@@ -129,11 +134,11 @@ export const ro: Record<StringKey, string> = {
   stats_worked: 'Lucrat',
   stats_lessons: 'Lecții',
   stats_instructors: 'Instructori',
-  stats_noWorked: 'Nicio lecție efectuată încă',
+  stats_noWorked: 'Nicio lecție efectuată în această perioadă.',
   stats_toPay: '{n} lei de plată',
   stats_instructorLine: '{hours} · lecții: {count} · încasări {revenue} lei',
   stats_clients: 'Clienți',
-  stats_noData: 'Nu există date',
+  stats_noClients: 'Niciun client nu a avut lecții în această perioadă.',
   stats_clientLine: '{phone} · lecții: {count}',
   stats_activeInstructors: 'Instructori activi: {names}',
 
@@ -155,7 +160,7 @@ export const ro: Record<StringKey, string> = {
   edit_save: 'Salvează modificările',
   edit_cancelLesson: 'Anulează lecția',
   edit_isCancelled: 'Această lecție este anulată.',
-  edit_notFound: 'Această lecție nu mai există.',
+  edit_notFound: 'Lecția nu a fost găsită',
   edit_keepClient: 'Păstrează: {name}',
   edit_tapToEdit: 'Atinge o lecție pentru a o modifica',
   audit_title: 'Istoric',

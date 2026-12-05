@@ -258,8 +258,13 @@ export function Empty({
   return (
     <View style={styles.empty}>
       {icon ? (
-        <View style={[styles.emptyIcon, { backgroundColor: t.accent }]}>
-          <Ionicons name={icon} size={36} color={t.onAccent} />
+        <View
+          style={[
+            styles.emptyIcon,
+            title ? null : styles.emptyIconSmall,
+            { backgroundColor: t.accent },
+          ]}>
+          <Ionicons name={icon} size={title ? 36 : 26} color={t.onAccent} />
         </View>
       ) : null}
       {title ? (
@@ -337,4 +342,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: space.xs,
   },
+  emptyIconSmall: { width: 56, height: 56, borderRadius: 28, marginBottom: 0 },
 });

@@ -106,7 +106,13 @@ export default function Clients() {
 
       <Field label={t('search')} value={search} onChangeText={setSearch} />
       <ErrorText text={clients.error} />
-      {list.length === 0 && !clients.loading ? <Empty text={t('clients_empty')} /> : null}
+      {list.length === 0 && !clients.loading ? (
+        search.trim() ? (
+          <Empty icon="search" title={t('clients_noMatch')} text={t('clients_noMatchHint')} />
+        ) : (
+          <Empty icon="people-outline" title={t('clients_empty')} text={t('clients_emptyHint')} />
+        )
+      ) : null}
       {list.length ? (
         <Txt variant="caption" muted>
           {t('client_tapToEdit')}

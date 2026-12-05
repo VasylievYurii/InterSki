@@ -67,6 +67,7 @@ export const en = {
   schedule_freeCount: 'free: {n}',
   schedule_lessons: 'Lessons ({n})',
   schedule_empty: 'No lessons on this day',
+  schedule_emptyHint: 'Tap a free time above or “+ Lesson” to book one.',
   schedule_noInstructor: 'No instructor assigned',
 
   // Requests
@@ -80,11 +81,15 @@ export const en = {
   // Clients
   clients_new: 'New client',
   clients_emailOptional: 'Email (optional)',
-  clients_empty: 'No clients found',
+  clients_empty: 'No clients yet',
+  clients_noMatchHint: 'Check the spelling, or search by part of the phone number.',
+  clients_noMatch: 'No matches',
+  clients_emptyHint: 'Add the first one with the form above. Clients are also added when you book a lesson for someone new.',
   clients_invalidEmail: 'Check the email address',
   client_title: 'Client',
   client_notes: 'Notes for the instructor (optional)',
-  client_notFound: 'This client no longer exists.',
+  client_notFound: 'Client not found',
+  notFound_hint: 'It may have been deleted. Go back to the list.',
   client_tapToEdit: 'Tap a client to edit',
   client_syncNote: "Name, phone, level, child/adult and notes are also updated on the client's upcoming lessons. The instructor sees them.",
   client_level: 'Level',
@@ -97,7 +102,7 @@ export const en = {
   level_intermediate: 'Intermediate',
   level_advanced: 'Advanced',
   client_lessons: 'Lessons ({n})',
-  client_noLessons: 'No lessons yet',
+  client_noLessons: 'No lessons yet. Lessons booked for this client will appear here.',
 
   // Team
   team_newAccount: 'New account',
@@ -127,11 +132,11 @@ export const en = {
   stats_worked: 'Worked',
   stats_lessons: 'Lessons',
   stats_instructors: 'Instructors',
-  stats_noWorked: 'No lessons worked yet',
+  stats_noWorked: 'No lessons worked in this period yet.',
   stats_toPay: '{n} lei to pay',
   stats_instructorLine: '{hours} · lessons: {count} · brought in {revenue} lei',
   stats_clients: 'Clients',
-  stats_noData: 'No data',
+  stats_noClients: 'No client has had a lesson in this period yet.',
   stats_clientLine: '{phone} · lessons: {count}',
   stats_activeInstructors: 'Active instructors: {names}',
 
@@ -153,7 +158,7 @@ export const en = {
   edit_save: 'Save changes',
   edit_cancelLesson: 'Cancel lesson',
   edit_isCancelled: 'This lesson is cancelled.',
-  edit_notFound: 'This lesson no longer exists.',
+  edit_notFound: 'Lesson not found',
   edit_keepClient: 'Keep as it is: {name}',
   edit_tapToEdit: 'Tap a lesson to change it',
   audit_title: 'History',

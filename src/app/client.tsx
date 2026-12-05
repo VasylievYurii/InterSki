@@ -29,7 +29,11 @@ export default function ClientRoute() {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <ErrorText text={error} />
-        <Empty text={t('client_notFound')} />
+        <Empty
+          icon="person-remove-outline"
+          title={t('client_notFound')}
+          text={t('notFound_hint')}
+        />
       </Screen>
     );
   }
@@ -148,7 +152,7 @@ function ClientForm({ client }: { client: Client }) {
       <Txt variant="heading">{t('client_lessons', { n: lessons.data.length })}</Txt>
       <ErrorText text={lessons.error} />
       {lessons.data.length === 0 && !lessons.loading ? (
-        <Empty text={t('client_noLessons')} />
+        <Empty icon="calendar-outline" text={t('client_noLessons')} />
       ) : null}
       {lessons.data.map((l) => (
         <Pressable

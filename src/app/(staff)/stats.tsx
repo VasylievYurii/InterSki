@@ -78,7 +78,7 @@ export default function Stats() {
       </Row>
 
       <Txt variant="heading">{t('stats_instructors')}</Txt>
-      {stats.instructors.length === 0 ? <Empty text={t('stats_noWorked')} /> : null}
+      {stats.instructors.length === 0 ? <Empty icon="stopwatch-outline" text={t('stats_noWorked')} /> : null}
       {stats.instructors.map((s) => (
         <Card key={s.id}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -92,7 +92,7 @@ export default function Stats() {
       ))}
 
       <Txt variant="heading">{t('stats_clients')}</Txt>
-      {stats.clients.length === 0 ? <Empty text={t('stats_noData')} /> : null}
+      {stats.clients.length === 0 ? <Empty icon="people-outline" text={t('stats_noClients')} /> : null}
       {stats.clients.map((c) => (
         <Card key={c.id}>
           <Row style={{ justifyContent: 'space-between' }}>
