@@ -15,5 +15,9 @@
   `functions/` follow it. Never inline UI strings. Prices from interski.ro in `src/constants/pricing.ts`.
 - Presence: `src/lib/presence.ts` heartbeat writes `online` + `lastSeenAt` every 2 min while foregrounded;
   admin sees it in the Team tab. Users may only self-update `pushTokens`, `language`, `online`, `lastSeenAt`.
-- Firebase project: `interski-995ff` (Firestore europe-west1, Email/Password auth). Spark plan until Blaze is linked.
+- Firebase project: `interski-995ff` (Firestore europe-west1, Blaze with a $1/month alert budget; Firestore cannot
+  be spend-capped). Auth: Email/Password + Google. Google is web-only for now (`src/lib/google-signin.ts`,
+  `.native.ts` stub until a dev build with native Google Sign-In); it only signs in to accounts staff created and
+  deletes any brand-new Google user, so the email stays free for staff to create. `vasylievyurii.github.io` is an
+  authorised auth domain.
 - Before declaring work done: `npm run typecheck`, `npx expo lint`, `npx expo export -p web`.

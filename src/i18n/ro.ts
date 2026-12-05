@@ -34,6 +34,12 @@ export const ro: Record<StringKey, string> = {
   signIn_wrong: 'Email sau parolă greșită',
   signIn_notConfigured: 'Firebase nu este încă configurat: completați .env (vezi README).',
   signIn_hint: 'Conturile sunt create de un administrator în secțiunea Echipă.',
+  signIn_or: 'sau',
+  signIn_google: 'Continuă cu Google',
+  signIn_googleNoAccount: 'Nu există un cont InterSki pentru {email}. Rugați un administrator să creeze unul cu acest email, apoi conectați-vă din nou cu Google.',
+  signIn_googlePassword: 'Acest email se conectează deja cu parolă. Folosiți emailul și parola.',
+  signIn_googleBlocked: 'Browserul a blocat fereastra Google. Permiteți ferestrele pop-up pentru acest site și încercați din nou.',
+  signIn_googleFailed: 'Conectarea cu Google nu a reușit. Încercați din nou.',
   noAccess_title: 'Fără acces',
   noAccess_text: 'Contul {email} nu este configurat sau a fost dezactivat. Contactați un administrator.',
 

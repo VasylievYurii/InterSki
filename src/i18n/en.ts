@@ -32,6 +32,12 @@ export const en = {
   signIn_wrong: 'Wrong email or password',
   signIn_notConfigured: 'Firebase is not configured yet: fill in .env (see README).',
   signIn_hint: 'Accounts are created by an administrator in the Team tab.',
+  signIn_or: 'or',
+  signIn_google: 'Continue with Google',
+  signIn_googleNoAccount: 'There is no InterSki account for {email}. Ask an administrator to create one with this email, then sign in with Google again.',
+  signIn_googlePassword: 'This email already signs in with a password. Use your email and password instead.',
+  signIn_googleBlocked: 'The browser blocked the Google window. Allow pop-ups for this site and try again.',
+  signIn_googleFailed: 'Google sign-in did not work. Please try again.',
   noAccess_title: 'No access',
   noAccess_text: 'The account {email} is not set up or has been disabled. Please contact an administrator.',
 

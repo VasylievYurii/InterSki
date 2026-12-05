@@ -6,6 +6,7 @@ import { Button, Chip, ErrorText, Field, Logo, Row, Screen, Txt } from '@/compon
 import { LANGUAGES, useI18n } from '@/i18n';
 import { auth } from '@/lib/firebase';
 import { isFirebaseConfigured } from '@/lib/firebase-config';
+import { googleSignInAvailable, signInWithGoogle } from '@/lib/google-signin';
 import { space } from '@/theme';
 
 export default function SignIn() {
@@ -13,6 +14,7 @@ export default function SignIn() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
@@ -25,6 +27,23 @@ export default function SignIn() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const google = async () => {
+    setGoogleBusy(true);
+    setError(null);
+    const r = await signInWithGoogle();
+    setGoogleBusy(false);
+    if (r.ok || r.reason === 'cancelled') return;
+    setError(
+      r.reason === 'noAccount'
+        ? t('signIn_googleNoAccount', { email: r.email ?? '' })
+        : r.reason === 'passwordAccount'
+          ? t('signIn_googlePassword')
+          : r.reason === 'popupBlocked'
+            ? t('signIn_googleBlocked')
+            : t('signIn_googleFailed'),
+    );
   };
 
   return (
@@ -68,6 +87,21 @@ export default function SignIn() {
           disabled={!email || !password || !isFirebaseConfigured}
           testID="sign-in"
         />
+        {googleSignInAvailable ? (
+          <>
+            <Txt variant="caption" muted style={{ textAlign: 'center' }}>
+              {t('signIn_or')}
+            </Txt>
+            <Button
+              title={t('signIn_google')}
+              kind="secondary"
+              onPress={google}
+              loading={googleBusy}
+              disabled={!isFirebaseConfigured}
+              testID="sign-in-google"
+            />
+          </>
+        ) : null}
         <Txt variant="caption" muted style={{ textAlign: 'center' }}>
           {t('signIn_hint')}
         </Txt>
