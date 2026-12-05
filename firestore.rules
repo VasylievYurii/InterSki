@@ -5,7 +5,8 @@ rules_version = '2';
 //   instructor: reads only their own profile and their own lessons,
 //               can reserve a slot for themselves (status "pending"),
 //               can withdraw their own pending reservation,
-//               can add push tokens to their own profile.
+//               can update their own push tokens, language and presence
+//               (online, lastSeenAt) on their profile.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -30,7 +31,8 @@ service cloud.firestore {
       allow create, delete: if isStaff();
       allow update: if isStaff()
         || (signedIn() && request.auth.uid == uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pushTokens']));
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['pushTokens', 'language', 'online', 'lastSeenAt']));
     }
 
     // Clients (names, phones, spend) are visible to staff only.

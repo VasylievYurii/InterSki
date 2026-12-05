@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { DayStrip } from '@/components/day-strip';
 import { StatusBadge } from '@/components/status-badge';
 import { Button, Card, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
+import { useI18n } from '@/i18n';
 import { dayAvailability } from '@/lib/availability';
 import { useLessonsOnDate, useScheduleSettings, useStaff } from '@/lib/hooks';
 import { fmtDayLong, fmtRange, fmtTime, todayISO } from '@/lib/time';
@@ -16,6 +17,7 @@ import { space, useTheme } from '@/theme';
  */
 export default function Schedule() {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
   const [date, setDate] = useState(todayISO());
   const settings = useScheduleSettings();
   const { instructors } = useStaff();
@@ -32,17 +34,17 @@ export default function Schedule() {
       <DayStrip value={date} onChange={setDate} />
       <Row style={{ justifyContent: 'space-between' }}>
         <Txt variant="title" style={{ textTransform: 'capitalize' }}>
-          {fmtDayLong(date)}
+          {fmtDayLong(date, locale)}
         </Txt>
         <Button
-          title="+ Заняття"
+          title={tr('schedule_addLesson')}
           onPress={() => router.push({ pathname: '/book', params: { date } })}
         />
       </Row>
 
-      <Txt variant="heading">Вільний час</Txt>
+      <Txt variant="heading">{tr('schedule_freeTime')}</Txt>
       <Txt variant="caption" muted>
-        Число на слоті = скільки інструкторів вільні. Натисніть, щоб записати клієнта.
+        {tr('schedule_freeHint')}
       </Txt>
       <View style={styles.grid}>
         {slots.map(({ startMin, free }) => {
@@ -67,16 +69,16 @@ export default function Schedule() {
                 {fmtTime(startMin)}
               </Txt>
               <Txt variant="caption" color={none ? t.textMuted : t.onAccent}>
-                {none ? 'зайнято' : `вільні: ${free.length}`}
+                {none ? tr('schedule_busy') : tr('schedule_freeCount', { n: free.length })}
               </Txt>
             </Pressable>
           );
         })}
       </View>
 
-      <Txt variant="heading">Заняття ({active.length})</Txt>
+      <Txt variant="heading">{tr('schedule_lessons', { n: active.length })}</Txt>
       <ErrorText text={lessons.error} />
-      {active.length === 0 && !lessons.loading ? <Empty text="На цей день занять немає" /> : null}
+      {active.length === 0 && !lessons.loading ? <Empty text={tr('schedule_empty')} /> : null}
       {active.map((l) => (
         <Card key={l.id}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -84,11 +86,11 @@ export default function Schedule() {
             <StatusBadge status={l.status} />
           </Row>
           <Txt variant="label">
-            {l.clientName || 'Без клієнта'} {l.participants > 1 ? `· ${l.participants} особи` : ''}
+            {l.clientName || tr('noClient')} {l.participants > 1 ? `· ${tr('people', { n: l.participants })}` : ''}
           </Txt>
           <Txt muted>
-            {l.instructorName || 'Інструктор не призначений'} ·{' '}
-            {l.discipline === 'ski' ? 'Лижі' : 'Сноуборд'} · {l.price} lei
+            {l.instructorName || tr('schedule_noInstructor')} ·{' '}
+            {tr(l.discipline)} · {l.price} lei
           </Txt>
           {l.clientPhone ? <Txt muted>{l.clientPhone}</Txt> : null}
         </Card>

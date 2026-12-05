@@ -29,34 +29,69 @@ type Lesson = {
 
 const time = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const when = (l: Lesson) => `${l.date.split('-').reverse().slice(0, 2).join('.')} ${time(l.startMin)}–${time(l.startMin + l.durationMin)}`;
-const who = (l: Lesson) => (l.clientName || 'клієнт') + (l.participants > 1 ? ` (${l.participants} ос.)` : '');
 
-type Message = { instructorId: string; title: string; body: string; date: string };
+// Instructors pick the app language in Settings (users/{uid}.language); pushes follow it.
+type Lang = 'en' | 'ro';
+type Kind = 'assigned' | 'removed' | 'confirmed' | 'declined' | 'cancelled' | 'moved';
+
+const TEXT: Record<Lang, Record<Kind, string> & { client: string; people: string }> = {
+  en: {
+    assigned: 'New student',
+    removed: 'Lesson taken off your schedule',
+    confirmed: 'Reservation confirmed',
+    declined: 'Reservation declined',
+    cancelled: 'Lesson cancelled',
+    moved: 'Lesson moved',
+    client: 'client',
+    people: 'people',
+  },
+  ro: {
+    assigned: 'Elev nou',
+    removed: 'Lecție scoasă din programul tău',
+    confirmed: 'Rezervare confirmată',
+    declined: 'Rezervare respinsă',
+    cancelled: 'Lecție anulată',
+    moved: 'Lecție mutată',
+    client: 'client',
+    people: 'pers.',
+  },
+};
+
+type Message = { instructorId: string; kind: Kind; lesson: Lesson; withClient: boolean };
+
+function render(m: Message, lang: Lang) {
+  const tx = TEXT[lang];
+  const l = m.lesson;
+  const who = (l.clientName || tx.client) + (l.participants > 1 ? ` (${l.participants} ${tx.people})` : '');
+  return { title: tx[m.kind], body: m.withClient ? `${who} · ${when(l)}` : when(l), date: l.date };
+}
 
 function messagesFor(before: Lesson | undefined, after: Lesson | undefined): Message[] {
   const out: Message[] = [];
+  const push = (instructorId: string, kind: Kind, lesson: Lesson, withClient = true) =>
+    out.push({ instructorId, kind, lesson, withClient });
 
   // Assigned to someone new (created by reception, or instructor changed).
   if (after?.instructorId && after.status === 'confirmed' && before?.instructorId !== after.instructorId) {
-    out.push({ instructorId: after.instructorId, title: 'Новий учень', body: `${who(after)} · ${when(after)}`, date: after.date });
+    push(after.instructorId, 'assigned', after);
   }
   // Taken away from the previous instructor.
   if (before?.instructorId && before.status === 'confirmed' && before.instructorId !== after?.instructorId) {
-    out.push({ instructorId: before.instructorId, title: 'Заняття знято', body: `${who(before)} · ${when(before)}`, date: before.date });
+    push(before.instructorId, 'removed', before);
   }
   if (!before || !after || !after.instructorId || before.instructorId !== after.instructorId) return out;
 
   if (before.status === 'pending' && after.status === 'confirmed') {
-    out.push({ instructorId: after.instructorId, title: 'Резерв підтверджено', body: when(after), date: after.date });
+    push(after.instructorId, 'confirmed', after, false);
   } else if (before.status === 'pending' && after.status === 'cancelled') {
-    out.push({ instructorId: after.instructorId, title: 'Резерв відхилено', body: when(after), date: after.date });
+    push(after.instructorId, 'declined', after, false);
   } else if (before.status === 'confirmed' && after.status === 'cancelled') {
-    out.push({ instructorId: after.instructorId, title: 'Заняття скасовано', body: `${who(after)} · ${when(after)}`, date: after.date });
+    push(after.instructorId, 'cancelled', after);
   } else if (
     after.status === 'confirmed' &&
     (before.date !== after.date || before.startMin !== after.startMin || before.durationMin !== after.durationMin)
   ) {
-    out.push({ instructorId: after.instructorId, title: 'Заняття перенесено', body: `${who(after)} · ${when(after)}`, date: after.date });
+    push(after.instructorId, 'moved', after);
   }
   return out;
 }
@@ -70,8 +105,11 @@ export const notifyInstructor = onDocumentWritten('lessons/{lessonId}', async (e
   const db = getFirestore();
   for (const m of messages) {
     const userRef = db.collection('users').doc(m.instructorId);
-    const tokens: string[] = (await userRef.get()).data()?.pushTokens ?? [];
+    const user = (await userRef.get()).data();
+    const tokens: string[] = user?.pushTokens ?? [];
     if (!tokens.length) continue;
+    const lang: Lang = user?.language === 'en' ? 'en' : 'ro';
+    const text = render(m, lang);
 
     const res = await fetch('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
@@ -79,12 +117,12 @@ export const notifyInstructor = onDocumentWritten('lessons/{lessonId}', async (e
       body: JSON.stringify(
         tokens.map((to) => ({
           to,
-          title: m.title,
-          body: m.body,
+          title: text.title,
+          body: text.body,
           sound: 'default',
           priority: 'high',
           channelId: 'lessons',
-          data: { date: m.date, lessonId: event.params.lessonId },
+          data: { date: text.date, lessonId: event.params.lessonId },
         })),
       ),
     });

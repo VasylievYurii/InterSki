@@ -1,12 +1,14 @@
 import { useState } from 'react';
 
 import { Button, Card, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
+import { useI18n } from '@/i18n';
 import { cancelLesson, confirmLesson } from '@/lib/api';
 import { usePendingLessons } from '@/lib/hooks';
 import { fmtDayLong, fmtRange } from '@/lib/time';
 
 /** Slots instructors reserved for themselves. Nothing is final until staff confirms. */
 export default function Requests() {
+  const { t, locale } = useI18n();
   const pending = usePendingLessons();
   const [error, setError] = useState<string | null>(null);
 
@@ -15,20 +17,20 @@ export default function Requests() {
   return (
     <Screen edges={['left', 'right']}>
       <Txt muted>
-        Інструктори резервують час для себе. У графіку це зʼявиться після вашого підтвердження.
+        {t('requests_hint')}
       </Txt>
       <ErrorText text={error ?? pending.error} />
-      {pending.data.length === 0 && !pending.loading ? <Empty text="Нових запитів немає" /> : null}
+      {pending.data.length === 0 && !pending.loading ? <Empty text={t('requests_empty')} /> : null}
       {pending.data.map((l) => (
         <Card key={l.id}>
           <Txt variant="heading">{l.instructorName}</Txt>
           <Txt variant="label" style={{ textTransform: 'capitalize' }}>
-            {fmtDayLong(l.date)}, {fmtRange(l.startMin, l.durationMin)}
+            {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
           </Txt>
-          {l.clientName ? <Txt muted>Примітка: {l.clientName}</Txt> : null}
+          {l.clientName ? <Txt muted>{t('requests_note', { note: l.clientName })}</Txt> : null}
           <Row>
-            <Button title="Підтвердити" onPress={() => run(() => confirmLesson(l.id))} />
-            <Button title="Відхилити" kind="danger" onPress={() => run(() => cancelLesson(l.id))} />
+            <Button title={t('requests_confirm')} onPress={() => run(() => confirmLesson(l.id))} />
+            <Button title={t('requests_decline')} kind="danger" onPress={() => run(() => cancelLesson(l.id))} />
           </Row>
         </Card>
       ))}

@@ -2,6 +2,7 @@ import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { savePresence } from './api';
 import { auth, db } from './firebase';
 import { isFirebaseConfigured } from './firebase-config';
 import { isStaffRole, type UserProfile } from './types';
@@ -56,7 +57,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ...state,
     isStaff: isStaffRole(state.profile?.role),
     isInstructor: state.profile?.role === 'instructor',
-    signOut: () => signOut(auth),
+    signOut: async () => {
+      // Mark offline while still signed in; afterwards the rules would reject the write.
+      if (state.user && state.profile) await savePresence(state.user.uid, false).catch(() => {});
+      await signOut(auth);
+    },
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

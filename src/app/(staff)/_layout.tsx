@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Tabs } from 'expo-router';
+import { router, Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
-import type { ColorValue } from 'react-native';
+import { Pressable, type ColorValue } from 'react-native';
 
+import { useI18n } from '@/i18n';
 import { usePendingLessons } from '@/lib/hooks';
 import { fonts, palette, useTheme } from '@/theme';
 
@@ -13,8 +14,24 @@ const icon = (name: IconName) =>
     return <Ionicons name={name} color={typeof color === 'number' ? undefined : (color ?? undefined)} size={size} />;
   };
 
+function SettingsButton() {
+  const { t } = useI18n();
+  return (
+    <Pressable
+      onPress={() => router.push('/settings')}
+      accessibilityRole="button"
+      accessibilityLabel={t('settings')}
+      hitSlop={12}
+      testID="open-settings"
+      style={({ pressed }) => ({ paddingHorizontal: 16, opacity: pressed ? 0.6 : 1 })}>
+      <Ionicons name="settings-outline" size={24} color={palette.white} />
+    </Pressable>
+  );
+}
+
 export default function StaffTabs() {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const pending = usePendingLessons();
   return (
     <Tabs
@@ -27,19 +44,20 @@ export default function StaffTabs() {
         tabBarActiveBackgroundColor: palette.lime,
         tabBarLabelStyle: { fontFamily: fonts.semibold },
         tabBarStyle: { backgroundColor: t.surface, borderTopColor: t.line },
+        headerRight: SettingsButton,
       }}>
-      <Tabs.Screen name="index" options={{ title: 'Розклад', tabBarIcon: icon('calendar') }} />
+      <Tabs.Screen name="index" options={{ title: tr('tab_schedule'), tabBarIcon: icon('calendar') }} />
       <Tabs.Screen
         name="requests"
         options={{
-          title: 'Запити',
+          title: tr('tab_requests'),
           tabBarIcon: icon('hand-left'),
           tabBarBadge: pending.data.length || undefined,
         }}
       />
-      <Tabs.Screen name="clients" options={{ title: 'Клієнти', tabBarIcon: icon('people') }} />
-      <Tabs.Screen name="team" options={{ title: 'Команда', tabBarIcon: icon('id-card') }} />
-      <Tabs.Screen name="stats" options={{ title: 'Статистика', tabBarIcon: icon('stats-chart') }} />
+      <Tabs.Screen name="clients" options={{ title: tr('tab_clients'), tabBarIcon: icon('people') }} />
+      <Tabs.Screen name="team" options={{ title: tr('tab_team'), tabBarIcon: icon('id-card') }} />
+      <Tabs.Screen name="stats" options={{ title: tr('tab_stats'), tabBarIcon: icon('stats-chart') }} />
     </Tabs>
   );
 }

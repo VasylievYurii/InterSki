@@ -1,17 +1,13 @@
 import { View } from 'react-native';
 
 import { Txt } from '@/components/ui';
+import { useI18n } from '@/i18n';
 import type { LessonStatus } from '@/lib/types';
 import { useTheme } from '@/theme';
 
-const LABELS: Record<LessonStatus, string> = {
-  confirmed: 'Підтверджено',
-  pending: 'Очікує підтвердження',
-  cancelled: 'Скасовано',
-};
-
 export function StatusBadge({ status }: { status: LessonStatus }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const color = status === 'confirmed' ? t.success : status === 'pending' ? t.warning : t.danger;
   return (
     <View
@@ -24,7 +20,7 @@ export function StatusBadge({ status }: { status: LessonStatus }) {
         paddingVertical: 2,
       }}>
       <Txt variant="caption" color={color} style={{ fontWeight: '700' }}>
-        {LABELS[status]}
+        {tr(`status_${status}`)}
       </Txt>
     </View>
   );

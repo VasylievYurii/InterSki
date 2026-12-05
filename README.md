@@ -23,8 +23,8 @@
 
 | Колекція | Поля |
 |---|---|
-| `users/{authUid}` | role (`admin`/`boss`/`instructor`), firstName, lastName, phone, email, hourlyRate (оплата інструктору, lei/год), active, pushTokens |
-| `clients/{id}` | firstName, lastName, phone, notes |
+| `users/{authUid}` | role (`admin`/`boss`/`instructor`), firstName, lastName, phone, email, hourlyRate (оплата інструктору, lei/год), active, pushTokens, language (`en`/`ro`), online, lastSeenAt |
+| `clients/{id}` | firstName, lastName, phone, email (необов'язково), notes |
 | `lessons/{id}` | date `YYYY-MM-DD`, startMin, durationMin, instructorId/Name, clientId/Name/Phone, discipline (`ski`/`snowboard`), participants, price (lei), status (`pending`/`confirmed`/`cancelled`), source (`admin`/`instructor`) |
 | `settings/schedule` | dayStartMin (540 = 09:00), dayEndMin (1020 = 17:00), slotMin (60) |
 

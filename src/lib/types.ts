@@ -1,6 +1,9 @@
 /** admin = reception, boss = owner. Both have full access. */
 export type Role = 'admin' | 'boss' | 'instructor';
 
+/** UI language, chosen by each user in Settings. */
+export type Lang = 'en' | 'ro';
+
 export const isStaffRole = (role?: Role | null) => role === 'admin' || role === 'boss';
 
 /** Firestore: users/{authUid} */
@@ -15,6 +18,11 @@ export type UserProfile = {
   hourlyRate?: number;
   active: boolean;
   pushTokens?: string[];
+  language?: Lang;
+  /** Presence, written by the app itself (see lib/presence.ts). */
+  online?: boolean;
+  /** Firestore Timestamp; null for a moment while the server fills it in. */
+  lastSeenAt?: { toMillis: () => number } | null;
 };
 
 /** Firestore: clients/{id}. Only staff can read. */
@@ -23,6 +31,7 @@ export type Client = {
   firstName: string;
   lastName: string;
   phone: string;
+  email?: string;
   notes?: string;
 };
 
@@ -74,3 +83,6 @@ export const DEFAULT_SCHEDULE: ScheduleSettings = {
 
 export const fullName = (p: { firstName: string; lastName: string }) =>
   `${p.firstName} ${p.lastName}`.trim();
+
+/** Empty counts as valid: email is optional for clients. */
+export const isValidEmail = (s: string) => !s.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());

@@ -20,17 +20,18 @@ export const fmtTime = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min 
 export const fmtRange = (startMin: number, durationMin: number) =>
   `${fmtTime(startMin)}–${fmtTime(startMin + durationMin)}`;
 
-export const fmtDayLong = (s: string) =>
-  fromISODate(s).toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
+// `locale` comes from useI18n().locale.
+export const fmtDayLong = (s: string, locale: string) =>
+  fromISODate(s).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
 
-export const fmtDayShort = (s: string) => ({
-  weekday: fromISODate(s).toLocaleDateString('uk-UA', { weekday: 'short' }),
+export const fmtDayShort = (s: string, locale: string) => ({
+  weekday: fromISODate(s).toLocaleDateString(locale, { weekday: 'short' }),
   day: fromISODate(s).getDate(),
 });
 
 export const fmtHours = (min: number) => {
   const h = min / 60;
-  return Number.isInteger(h) ? `${h} год` : `${h.toFixed(1)} год`;
+  return Number.isInteger(h) ? `${h} h` : `${h.toFixed(1)} h`;
 };
 
 export const overlaps = (aStart: number, aDur: number, bStart: number, bDur: number) =>
@@ -49,5 +50,5 @@ export const monthRange = (s: string) => {
   return { from: toISODate(from), to: toISODate(to) };
 };
 
-export const fmtMonth = (s: string) =>
-  fromISODate(s).toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' });
+export const fmtMonth = (s: string, locale: string) =>
+  fromISODate(s).toLocaleDateString(locale, { month: 'long', year: 'numeric' });

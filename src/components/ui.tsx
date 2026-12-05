@@ -123,15 +123,18 @@ export function Chip({
   selected,
   onPress,
   style,
+  testID,
 }: {
   label: string;
   selected?: boolean;
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
 }) {
   const t = useTheme();
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
       onPress={onPress}

@@ -1,23 +1,31 @@
 import { useMemo, useState } from 'react';
 
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
+import { useI18n } from '@/i18n';
 import { createClient } from '@/lib/api';
 import { useClients } from '@/lib/hooks';
-import { fullName } from '@/lib/types';
+import { fullName, isValidEmail } from '@/lib/types';
+
+const EMPTY = { firstName: '', lastName: '', phone: '', email: '' };
 
 export default function Clients() {
+  const { t } = useI18n();
   const clients = useClients();
   const [search, setSearch] = useState('');
-  const [form, setForm] = useState({ firstName: '', lastName: '', phone: '' });
+  const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const list = useMemo(() => {
     const q = search.trim().toLowerCase();
     return q
-      ? clients.data.filter((c) => `${c.firstName} ${c.lastName} ${c.phone}`.toLowerCase().includes(q))
+      ? clients.data.filter((c) =>
+          `${c.firstName} ${c.lastName} ${c.phone} ${c.email ?? ''}`.toLowerCase().includes(q),
+        )
       : clients.data;
   }, [search, clients.data]);
+
+  const emailOk = isValidEmail(form.email);
 
   const add = async () => {
     setBusy(true);
@@ -27,8 +35,9 @@ export default function Clients() {
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
         phone: form.phone.trim(),
+        email: form.email.trim().toLowerCase(),
       });
-      setForm({ firstName: '', lastName: '', phone: '' });
+      setForm(EMPTY);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -39,23 +48,36 @@ export default function Clients() {
   return (
     <Screen edges={['left', 'right']}>
       <Card>
-        <Txt variant="heading">Новий клієнт</Txt>
+        <Txt variant="heading">{t('clients_new')}</Txt>
         <Row style={{ alignItems: 'flex-start' }}>
-          <Field label="Ім'я" value={form.firstName} onChangeText={(v) => setForm({ ...form, firstName: v })} />
-          <Field label="Прізвище" value={form.lastName} onChangeText={(v) => setForm({ ...form, lastName: v })} />
-          <Field label="Телефон" value={form.phone} keyboardType="phone-pad" onChangeText={(v) => setForm({ ...form, phone: v })} />
+          <Field label={t('firstName')} value={form.firstName} onChangeText={(v) => setForm({ ...form, firstName: v })} />
+          <Field label={t('lastName')} value={form.lastName} onChangeText={(v) => setForm({ ...form, lastName: v })} />
+          <Field label={t('phone')} value={form.phone} keyboardType="phone-pad" onChangeText={(v) => setForm({ ...form, phone: v })} />
+          <Field
+            label={t('clients_emailOptional')}
+            value={form.email}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            onChangeText={(v) => setForm({ ...form, email: v })}
+          />
         </Row>
-        <ErrorText text={error} />
-        <Button title="Додати" onPress={add} loading={busy} disabled={!form.firstName.trim() || !form.phone.trim()} />
+        <ErrorText text={emailOk ? error : t('clients_invalidEmail')} />
+        <Button
+          title={t('add')}
+          onPress={add}
+          loading={busy}
+          disabled={!form.firstName.trim() || !form.phone.trim() || !emailOk}
+        />
       </Card>
 
-      <Field label="Пошук" value={search} onChangeText={setSearch} />
+      <Field label={t('search')} value={search} onChangeText={setSearch} />
       <ErrorText text={clients.error} />
-      {list.length === 0 && !clients.loading ? <Empty text="Клієнтів не знайдено" /> : null}
+      {list.length === 0 && !clients.loading ? <Empty text={t('clients_empty')} /> : null}
       {list.map((c) => (
         <Card key={c.id}>
           <Txt variant="label">{fullName(c)}</Txt>
-          <Txt muted>{c.phone}</Txt>
+          <Txt muted>{[c.phone, c.email].filter(Boolean).join(' · ')}</Txt>
         </Card>
       ))}
     </Screen>

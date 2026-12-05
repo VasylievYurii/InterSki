@@ -18,7 +18,7 @@ import {
 
 import { auth, db } from './firebase';
 import { firebaseConfig } from './firebase-config';
-import type { Client, Lesson, LessonInput, Role, UserProfile } from './types';
+import type { Client, Lang, Lesson, LessonInput, Role, UserProfile } from './types';
 
 const uid = () => {
   const u = auth.currentUser?.uid;
@@ -29,8 +29,10 @@ const uid = () => {
 // ---------- Clients (staff only) ----------
 
 export async function createClient(input: Omit<Client, 'id'>) {
+  const data = { ...input };
+  if (!data.email) delete data.email;
   const ref = await addDoc(collection(db, 'clients'), {
-    ...input,
+    ...data,
     createdAt: serverTimestamp(),
     createdBy: uid(),
   });
@@ -128,11 +130,24 @@ export async function createStaffAccount(params: {
   return cred.user.uid;
 }
 
-export function updateStaff(id: string, patch: Partial<Omit<UserProfile, 'id' | 'pushTokens'>>) {
+export function updateStaff(
+  id: string,
+  patch: Partial<Omit<UserProfile, 'id' | 'pushTokens' | 'online' | 'lastSeenAt'>>,
+) {
   return updateDoc(doc(db, 'users', id), patch);
 }
 
 /** Saves this device's Expo push token on the signed-in user's profile. */
 export function savePushToken(token: string) {
   return updateDoc(doc(db, 'users', uid()), { pushTokens: arrayUnion(token) });
+}
+
+/** The signed-in user's UI language. */
+export function saveMyLanguage(language: Lang) {
+  return updateDoc(doc(db, 'users', uid()), { language });
+}
+
+/** Presence heartbeat: see lib/presence.ts. */
+export function savePresence(userId: string, online: boolean) {
+  return updateDoc(doc(db, 'users', userId), { online, lastSeenAt: serverTimestamp() });
 }

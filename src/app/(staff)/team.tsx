@@ -1,24 +1,33 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
 
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
+import { useI18n } from '@/i18n';
 import { createStaffAccount, updateStaff } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useStaff } from '@/lib/hooks';
+import { describePresence, presenceOf, useNow, type Presence } from '@/lib/presence';
 import { fullName, type Role } from '@/lib/types';
-
-const ROLE_LABEL: Record<Role, string> = { instructor: 'Інструктор', admin: 'Адміністратор', boss: 'Шеф' };
+import { useTheme } from '@/theme';
 
 const EMPTY = { firstName: '', lastName: '', phone: '', email: '', password: '', hourlyRate: '' };
 
 export default function Team() {
-  const { profile, signOut } = useAuth();
+  const { t, locale } = useI18n();
+  const { profile } = useAuth();
   const staff = useStaff();
+  const now = useNow();
   const [role, setRole] = useState<Role>('instructor');
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const set = (k: keyof typeof EMPTY) => (v: string) => setForm({ ...form, [k]: v });
+
+  const onlineInstructors = useMemo(
+    () => staff.instructors.filter((u) => u.active && presenceOf(u, now).online),
+    [staff.instructors, now],
+  );
 
   const add = async () => {
     setBusy(true);
@@ -43,35 +52,44 @@ export default function Team() {
 
   return (
     <Screen edges={['left', 'right']}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Txt muted>
-          Ви увійшли як {profile ? fullName(profile) : ''} ({profile ? ROLE_LABEL[profile.role] : ''})
-        </Txt>
-        <Button title="Вийти" kind="secondary" onPress={signOut} />
-      </Row>
+      <Card>
+        <Txt variant="heading">{t('team_onlineNow')}</Txt>
+        {onlineInstructors.length === 0 ? (
+          <Txt muted>{t('team_nobodyOnline')}</Txt>
+        ) : (
+          <Row>
+            {onlineInstructors.map((u) => (
+              <Row key={u.id} style={{ gap: 6 }}>
+                <PresenceDot presence={{ online: true }} />
+                <Txt variant="label">{fullName(u)}</Txt>
+              </Row>
+            ))}
+          </Row>
+        )}
+      </Card>
 
       <Card>
-        <Txt variant="heading">Новий акаунт</Txt>
+        <Txt variant="heading">{t('team_newAccount')}</Txt>
         <Row>
           {(['instructor', 'admin', 'boss'] as Role[]).map((r) => (
-            <Chip key={r} label={ROLE_LABEL[r]} selected={r === role} onPress={() => setRole(r)} />
+            <Chip key={r} label={t(`role_${r}`)} selected={r === role} onPress={() => setRole(r)} />
           ))}
         </Row>
         <Row style={{ alignItems: 'flex-start' }}>
-          <Field label="Ім'я" value={form.firstName} onChangeText={set('firstName')} />
-          <Field label="Прізвище" value={form.lastName} onChangeText={set('lastName')} />
-          <Field label="Телефон" value={form.phone} keyboardType="phone-pad" onChangeText={set('phone')} />
+          <Field label={t('firstName')} value={form.firstName} onChangeText={set('firstName')} />
+          <Field label={t('lastName')} value={form.lastName} onChangeText={set('lastName')} />
+          <Field label={t('phone')} value={form.phone} keyboardType="phone-pad" onChangeText={set('phone')} />
         </Row>
         <Row style={{ alignItems: 'flex-start' }}>
-          <Field label="Email (логін)" value={form.email} autoCapitalize="none" keyboardType="email-address" onChangeText={set('email')} />
-          <Field label="Тимчасовий пароль (мін. 6)" value={form.password} onChangeText={set('password')} />
+          <Field label={t('team_loginEmail')} value={form.email} autoCapitalize="none" keyboardType="email-address" onChangeText={set('email')} />
+          <Field label={t('team_tempPassword')} value={form.password} onChangeText={set('password')} />
           {role === 'instructor' ? (
-            <Field label="Оплата інструктору, lei/год" value={form.hourlyRate} keyboardType="numeric" onChangeText={set('hourlyRate')} />
+            <Field label={t('team_hourlyRate')} value={form.hourlyRate} keyboardType="numeric" onChangeText={set('hourlyRate')} />
           ) : null}
         </Row>
         <ErrorText text={error} />
         <Button
-          title="Створити"
+          title={t('create')}
           onPress={add}
           loading={busy}
           disabled={!form.firstName.trim() || !form.email.trim() || form.password.length < 6}
@@ -79,29 +97,55 @@ export default function Team() {
       </Card>
 
       <ErrorText text={staff.error} />
-      {staff.data.map((u) => (
-        <Card key={u.id}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Txt variant="label">{fullName(u)}</Txt>
-            <Txt muted>{ROLE_LABEL[u.role]}</Txt>
-          </Row>
-          <Txt muted>
-            {u.phone} · {u.email}
-            {u.role === 'instructor' && u.hourlyRate ? ` · ${u.hourlyRate} lei/год` : ''}
-          </Txt>
-          <Txt variant="caption" muted>
-            {u.pushTokens?.length ? 'Сповіщення увімкнені' : 'Сповіщення ще не увімкнені'}
-            {u.active ? '' : ' · ВИМКНЕНО'}
-          </Txt>
-          {u.id !== profile?.id ? (
-            <Button
-              title={u.active ? 'Вимкнути доступ' : 'Увімкнути доступ'}
-              kind={u.active ? 'danger' : 'secondary'}
-              onPress={() => updateStaff(u.id, { active: !u.active }).catch((e) => setError(String(e)))}
-            />
-          ) : null}
-        </Card>
-      ))}
+      {staff.data.map((u) => {
+        const presence = presenceOf(u, now);
+        const isMe = u.id === profile?.id;
+        return (
+          <Card key={u.id}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Txt variant="label">{fullName(u)}</Txt>
+              <Txt muted>{t(`role_${u.role}`)}</Txt>
+            </Row>
+            {!isMe ? (
+              <Row style={{ gap: 6 }}>
+                <PresenceDot presence={presence} />
+                <Txt variant="caption" muted={!presence.online}>
+                  {describePresence(presence, now, t, locale)}
+                </Txt>
+              </Row>
+            ) : null}
+            <Txt muted>
+              {u.phone} · {u.email}
+              {u.role === 'instructor' && u.hourlyRate ? ` · ${t('team_perHour', { n: u.hourlyRate })}` : ''}
+            </Txt>
+            <Txt variant="caption" muted>
+              {u.pushTokens?.length ? t('team_pushOn') : t('team_pushOff')}
+              {u.active ? '' : ` · ${t('team_disabled')}`}
+            </Txt>
+            {!isMe ? (
+              <Button
+                title={u.active ? t('team_disable') : t('team_enable')}
+                kind={u.active ? 'danger' : 'secondary'}
+                onPress={() => updateStaff(u.id, { active: !u.active }).catch((e) => setError(String(e)))}
+              />
+            ) : null}
+          </Card>
+        );
+      })}
     </Screen>
+  );
+}
+
+function PresenceDot({ presence }: { presence: Presence }) {
+  const t = useTheme();
+  return (
+    <View
+      style={{
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        backgroundColor: presence.online ? t.success : t.line,
+      }}
+    />
   );
 }

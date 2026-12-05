@@ -10,13 +10,17 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import { I18nProvider, useI18n } from '@/i18n';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { usePresenceHeartbeat } from '@/lib/presence';
 import { ThemeProvider, indoor, outdoor } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
   const { status, profile, isStaff, isInstructor } = useAuth();
+  const { t: tr } = useI18n();
+  usePresenceHeartbeat(profile?.id);
   const [fontsLoaded] = useFonts({ Archivo_400Regular, Archivo_600SemiBold, Archivo_700Bold, Archivo_900Black });
   const ready = fontsLoaded && status !== 'loading';
 
@@ -41,7 +45,20 @@ function RootNavigator() {
           <Stack.Screen name="(staff)" />
           <Stack.Screen
             name="book"
-            options={{ presentation: 'modal', headerShown: true, title: 'Нове заняття' }}
+            options={{ presentation: 'modal', headerShown: true, title: tr('book_title') }}
+          />
+        </Stack.Protected>
+
+        <Stack.Protected guard={!!profile}>
+          <Stack.Screen
+            name="settings"
+            options={{
+              presentation: 'modal',
+              headerShown: true,
+              title: tr('settings'),
+              headerStyle: { backgroundColor: theme.surface },
+              headerTintColor: theme.text,
+            }}
           />
         </Stack.Protected>
 
@@ -60,7 +77,9 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <RootNavigator />
+      <I18nProvider>
+        <RootNavigator />
+      </I18nProvider>
     </AuthProvider>
   );
 }

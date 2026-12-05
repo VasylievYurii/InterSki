@@ -4,16 +4,18 @@ import { useMemo, useState } from 'react';
 import { DayStrip } from '@/components/day-strip';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { suggestedPrice } from '@/constants/pricing';
+import { useI18n } from '@/i18n';
 import { createClient, createLesson } from '@/lib/api';
 import { freeInstructors, slotStarts } from '@/lib/availability';
 import { useClients, useLessonsOnDate, useScheduleSettings, useStaff } from '@/lib/hooks';
 import { fmtTime, todayISO } from '@/lib/time';
-import { fullName, type Client, type Discipline } from '@/lib/types';
+import { fullName, isValidEmail, type Client, type Discipline } from '@/lib/types';
 
 const DURATIONS = [60, 120, 180];
 
 /** Reception books a lesson: time → client → instructor. */
 export default function Book() {
+  const { t } = useI18n();
   const params = useLocalSearchParams<{ date?: string; start?: string }>();
   const settings = useScheduleSettings();
   const { instructors } = useStaff();
@@ -28,7 +30,7 @@ export default function Book() {
 
   const [search, setSearch] = useState('');
   const [client, setClient] = useState<Client | null>(null);
-  const [newClient, setNewClient] = useState({ firstName: '', lastName: '', phone: '' });
+  const [newClient, setNewClient] = useState({ firstName: '', lastName: '', phone: '', email: '' });
   const [instructorId, setInstructorId] = useState<string | null>(null);
 
   const [busy, setBusy] = useState(false);
@@ -45,17 +47,17 @@ export default function Book() {
     const q = search.trim().toLowerCase();
     if (q.length < 2) return [];
     return clients.data
-      .filter((c) => `${c.firstName} ${c.lastName} ${c.phone}`.toLowerCase().includes(q))
+      .filter((c) => `${c.firstName} ${c.lastName} ${c.phone} ${c.email ?? ''}`.toLowerCase().includes(q))
       .slice(0, 6);
   }, [search, clients.data]);
 
-  const newClientValid = newClient.firstName.trim() && newClient.phone.trim();
+  const newClientValid = newClient.firstName.trim() && newClient.phone.trim() && isValidEmail(newClient.email);
   const canSave = startMin !== null && (client || newClientValid) && Number(price) >= 0;
 
   const save = async () => {
     if (startMin === null) return;
     if (instructorId && !free.some((i) => i.id === instructorId)) {
-      setError('Цей інструктор уже зайнятий у вибраний час');
+      setError(t('book_instructorBusy'));
       return;
     }
     setBusy(true);
@@ -67,6 +69,7 @@ export default function Book() {
           firstName: newClient.firstName.trim(),
           lastName: newClient.lastName.trim(),
           phone: newClient.phone.trim(),
+          email: newClient.email.trim().toLowerCase(),
         };
         c = { id: await createClient(data), ...data };
       }
@@ -93,7 +96,7 @@ export default function Book() {
 
   return (
     <Screen edges={['left', 'right', 'bottom']}>
-      <Txt variant="heading">1. День і час</Txt>
+      <Txt variant="heading">{t('book_step1')}</Txt>
       <DayStrip value={date} onChange={(d) => { setDate(d); setInstructorId(null); }} />
       <Row>
         {slotStarts(settings).map((s) => (
@@ -102,61 +105,70 @@ export default function Book() {
       </Row>
       <Row>
         {DURATIONS.map((d) => (
-          <Chip key={d} label={`${d / 60} год`} selected={d === durationMin} onPress={() => setDurationMin(d)} />
+          <Chip key={d} label={t('hours', { n: d / 60 })} selected={d === durationMin} onPress={() => setDurationMin(d)} />
         ))}
       </Row>
 
-      <Txt variant="heading">2. Клієнт</Txt>
+      <Txt variant="heading">{t('book_step2')}</Txt>
       {client ? (
         <Card>
           <Txt variant="label">{fullName(client)}</Txt>
-          <Txt muted>{client.phone}</Txt>
-          <Button title="Змінити" kind="ghost" onPress={() => setClient(null)} />
+          <Txt muted>{[client.phone, client.email].filter(Boolean).join(' · ')}</Txt>
+          <Button title={t('change')} kind="ghost" onPress={() => setClient(null)} />
         </Card>
       ) : (
         <>
-          <Field label="Пошук за ім'ям або телефоном" value={search} onChangeText={setSearch} />
+          <Field label={t('book_searchClient')} value={search} onChangeText={setSearch} />
           {matches.map((c) => (
             <Chip key={c.id} label={`${fullName(c)} · ${c.phone}`} onPress={() => setClient(c)} />
           ))}
           <Txt variant="caption" muted>
-            Або новий клієнт:
+            {t('book_orNewClient')}
           </Txt>
           <Row style={{ alignItems: 'flex-start' }}>
-            <Field label="Ім'я" value={newClient.firstName} onChangeText={(v) => setNewClient({ ...newClient, firstName: v })} />
-            <Field label="Прізвище" value={newClient.lastName} onChangeText={(v) => setNewClient({ ...newClient, lastName: v })} />
+            <Field label={t('firstName')} value={newClient.firstName} onChangeText={(v) => setNewClient({ ...newClient, firstName: v })} />
+            <Field label={t('lastName')} value={newClient.lastName} onChangeText={(v) => setNewClient({ ...newClient, lastName: v })} />
             <Field
-              label="Телефон"
+              label={t('phone')}
               value={newClient.phone}
               keyboardType="phone-pad"
               onChangeText={(v) => setNewClient({ ...newClient, phone: v })}
             />
+            <Field
+              label={t('clients_emailOptional')}
+              value={newClient.email}
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              onChangeText={(v) => setNewClient({ ...newClient, email: v })}
+            />
           </Row>
+          {isValidEmail(newClient.email) ? null : <ErrorText text={t('clients_invalidEmail')} />}
         </>
       )}
 
-      <Txt variant="heading">3. Заняття</Txt>
+      <Txt variant="heading">{t('book_step3')}</Txt>
       <Row>
-        <Chip label="Лижі" selected={discipline === 'ski'} onPress={() => setDiscipline('ski')} />
-        <Chip label="Сноуборд" selected={discipline === 'snowboard'} onPress={() => setDiscipline('snowboard')} />
+        <Chip label={t('ski')} selected={discipline === 'ski'} onPress={() => setDiscipline('ski')} />
+        <Chip label={t('snowboard')} selected={discipline === 'snowboard'} onPress={() => setDiscipline('snowboard')} />
       </Row>
       <Row>
         {[1, 2, 3, 4, 5, 6].map((n) => (
           <Chip
             key={n}
-            label={n === 1 ? 'Індивідуально' : `${n} особи`}
+            label={n === 1 ? t('book_private') : t('people', { n })}
             selected={n === participants}
             onPress={() => { setParticipants(n); setPriceText(null); }}
           />
         ))}
       </Row>
-      <Field label="Ціна, lei (розрахована за прайсом, можна змінити)" value={price} keyboardType="numeric" onChangeText={setPriceText} />
+      <Field label={t('book_price')} value={price} keyboardType="numeric" onChangeText={setPriceText} />
 
-      <Txt variant="heading">4. Інструктор</Txt>
+      <Txt variant="heading">{t('book_step4')}</Txt>
       {startMin === null ? (
-        <Txt muted>Спочатку оберіть час</Txt>
+        <Txt muted>{t('book_pickTimeFirst')}</Txt>
       ) : free.length === 0 ? (
-        <Txt muted>На цей час вільних інструкторів немає. Можна зберегти без інструктора.</Txt>
+        <Txt muted>{t('book_noFreeInstructors')}</Txt>
       ) : (
         <Row>
           {free.map((i) => (
@@ -171,7 +183,7 @@ export default function Book() {
       )}
 
       <ErrorText text={error} />
-      <Button title="Записати" onPress={save} loading={busy} disabled={!canSave} />
+      <Button title={t('book_save')} onPress={save} loading={busy} disabled={!canSave} />
     </Screen>
   );
 }

@@ -2,12 +2,14 @@ import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
-import { Button, ErrorText, Field, Logo, Screen, Txt } from '@/components/ui';
+import { Button, Chip, ErrorText, Field, Logo, Row, Screen, Txt } from '@/components/ui';
+import { LANGUAGES, useI18n } from '@/i18n';
 import { auth } from '@/lib/firebase';
 import { isFirebaseConfigured } from '@/lib/firebase-config';
 import { space } from '@/theme';
 
 export default function SignIn() {
+  const { t, lang, setLang } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -19,7 +21,7 @@ export default function SignIn() {
     try {
       await signInWithEmailAndPassword(auth, email.trim(), password);
     } catch {
-      setError('Невірний email або пароль');
+      setError(t('signIn_wrong'));
     } finally {
       setBusy(false);
     }
@@ -30,13 +32,18 @@ export default function SignIn() {
       <Screen contentStyle={{ maxWidth: 440, flexGrow: 1, justifyContent: 'center' }}>
         <View style={{ alignItems: 'center', gap: space.md, marginBottom: space.lg }}>
           <Logo height={56} />
-          <Txt variant="title">Розклад занять</Txt>
+          <Txt variant="title">{t('signIn_title')}</Txt>
+          <Row>
+            {LANGUAGES.map((l) => (
+              <Chip key={l.code} label={l.label} selected={l.code === lang} onPress={() => setLang(l.code)} />
+            ))}
+          </Row>
         </View>
         {!isFirebaseConfigured ? (
-          <ErrorText text="Firebase ще не налаштовано: заповніть .env (див. README)." />
+          <ErrorText text={t('signIn_notConfigured')} />
         ) : null}
         <Field
-          label="Email"
+          label={t('email')}
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
@@ -45,7 +52,7 @@ export default function SignIn() {
           testID="email"
         />
         <Field
-          label="Пароль"
+          label={t('signIn_password')}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
@@ -55,14 +62,14 @@ export default function SignIn() {
         />
         <ErrorText text={error} />
         <Button
-          title="Увійти"
+          title={t('signIn_submit')}
           onPress={submit}
           loading={busy}
           disabled={!email || !password || !isFirebaseConfigured}
           testID="sign-in"
         />
         <Txt variant="caption" muted style={{ textAlign: 'center' }}>
-          Акаунти створює адміністратор у розділі «Команда».
+          {t('signIn_hint')}
         </Txt>
       </Screen>
     </KeyboardAvoidingView>

@@ -1,9 +1,11 @@
+import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { DayStrip } from '@/components/day-strip';
 import { StatusBadge } from '@/components/status-badge';
 import { Button, Card, Chip, ErrorText, Field, Logo, Row, Screen, Txt } from '@/components/ui';
+import { useI18n } from '@/i18n';
 import { requestSlot } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isInstructorFree, slotStarts } from '@/lib/availability';
@@ -20,7 +22,8 @@ import { space, useTheme } from '@/theme';
  */
 export default function MySchedule() {
   const t = useTheme();
-  const { profile, signOut } = useAuth();
+  const { profile } = useAuth();
+  const { t: tr, locale } = useI18n();
   const today = todayISO();
   const [date, setDate] = useState(today);
   const [pushProblem, setPushProblem] = useState<string | null>(null);
@@ -29,8 +32,10 @@ export default function MySchedule() {
   const lessons = useMyLessons(profile?.id, addDays(today, -1), addDays(today, 21));
 
   useEffect(() => {
-    registerForPush().then((r) => setPushProblem(r.ok ? null : r.reason));
+    registerForPush(tr).then((r) => setPushProblem(r.ok ? null : r.reason));
     return onNotificationOpened((d) => d && setDate(d));
+    // Register once; a language change does not need a new push token.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const next = useMemo(
@@ -48,14 +53,20 @@ export default function MySchedule() {
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}>
         <Logo height={36} />
-        <Button title="Вийти" kind="ghost" onPress={signOut} style={{ paddingHorizontal: space.md }} />
+        <Button
+          title={tr('settings')}
+          kind="ghost"
+          onPress={() => router.push('/settings')}
+          style={{ paddingHorizontal: space.md }}
+          testID="open-settings"
+        />
       </Row>
-      <Txt variant="title">Привіт, {profile?.firstName}!</Txt>
+      <Txt variant="title">{tr('me_hello', { name: profile?.firstName ?? '' })}</Txt>
 
       {pushProblem ? (
         <Card style={{ borderColor: t.warning }}>
           <Txt variant="label" color={t.warning}>
-            Сповіщення вимкнені: {pushProblem}
+            {tr('me_pushOff', { reason: pushProblem })}
           </Txt>
         </Card>
       ) : null}
@@ -64,7 +75,7 @@ export default function MySchedule() {
 
       <DayStrip value={date} onChange={setDate} />
       <Txt variant="heading" style={{ textTransform: 'capitalize' }}>
-        {fmtDayLong(date)}
+        {fmtDayLong(date, locale)}
       </Txt>
       <ErrorText text={lessons.error} />
 
@@ -80,25 +91,26 @@ export default function MySchedule() {
 
 function NextLesson({ lesson }: { lesson: Lesson }) {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
   const isToday = lesson.date === todayISO();
   return (
     <View style={[styles.next, { backgroundColor: t.accent, borderRadius: t.radius }]}>
       <Txt variant="label" color={t.onAccent}>
-        {isToday ? 'НАСТУПНЕ ЗАНЯТТЯ' : `НАСТУПНЕ: ${fmtDayLong(lesson.date).toUpperCase()}`}
+        {isToday ? tr('me_nextToday') : tr('me_nextOn', { date: fmtDayLong(lesson.date, locale).toUpperCase() })}
       </Txt>
       <Txt variant="hero" color={t.onAccent}>
         {fmtRange(lesson.startMin, lesson.durationMin)}
       </Txt>
       <Txt variant="title" color={t.onAccent}>
-        {lesson.clientName || 'Без клієнта'}
+        {lesson.clientName || tr('noClient')}
       </Txt>
       <Txt variant="label" color={t.onAccent}>
-        {lesson.discipline === 'ski' ? 'Лижі' : 'Сноуборд'}
-        {lesson.participants > 1 ? ` · ${lesson.participants} особи` : ' · індивідуально'}
+        {tr(lesson.discipline)}
+        {` · ${lesson.participants > 1 ? tr('people', { n: lesson.participants }) : tr('me_privateLesson')}`}
       </Txt>
       {lesson.clientPhone ? (
         <Button
-          title={`Зателефонувати ${lesson.clientPhone}`}
+          title={tr('me_call', { phone: lesson.clientPhone })}
           onPress={() => Linking.openURL(`tel:${lesson.clientPhone}`)}
           style={{ backgroundColor: t.bg, borderColor: t.bg }}
         />
@@ -119,6 +131,7 @@ function DayTimeline({
   slotMin: number;
 }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const { profile } = useAuth();
   const [open, setOpen] = useState<number | null>(null);
   const [duration, setDuration] = useState(slotMin);
@@ -154,7 +167,7 @@ function DayTimeline({
             <Card key={covering.id} style={{ borderWidth: 2, borderColor: covering.status === 'pending' ? t.warning : t.accent }}>
               <Txt variant="title">{fmtRange(covering.startMin, covering.durationMin)}</Txt>
               <StatusBadge status={covering.status} />
-              <Txt variant="heading">{covering.clientName || 'Мій резерв'}</Txt>
+              <Txt variant="heading">{covering.clientName || tr('me_myReservation')}</Txt>
               {covering.clientPhone ? (
                 <Button
                   title={covering.clientPhone}
@@ -170,23 +183,23 @@ function DayTimeline({
           <View key={s} style={[styles.free, { borderColor: t.line, borderRadius: t.radius }]}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Txt variant="heading" muted>
-                {fmtTime(s)} · вільно
+                {tr('me_free', { time: fmtTime(s) })}
               </Txt>
               {!isPast && open !== s ? (
-                <Button title="Зарезервувати" kind="secondary" onPress={() => { setOpen(s); setDuration(slotMin); }} />
+                <Button title={tr('me_reserve')} kind="secondary" onPress={() => { setOpen(s); setDuration(slotMin); }} />
               ) : null}
             </Row>
             {open === s ? (
               <View style={{ gap: space.md }}>
                 <Row>
                   {[60, 120, 180].map((d) => (
-                    <Chip key={d} label={`${d / 60} год`} selected={d === duration} onPress={() => setDuration(d)} />
+                    <Chip key={d} label={tr('hours', { n: d / 60 })} selected={d === duration} onPress={() => setDuration(d)} />
                   ))}
                 </Row>
-                <Field label="Примітка (ім'я клієнта, необов'язково)" value={note} onChangeText={setNote} />
-                <ErrorText text={!free ? 'Перетинається з іншим вашим заняттям' : error} />
-                <Button title="Надіслати на підтвердження" onPress={() => reserve(s)} loading={busy} disabled={!free} />
-                <Button title="Скасувати" kind="ghost" onPress={() => setOpen(null)} />
+                <Field label={tr('me_note')} value={note} onChangeText={setNote} />
+                <ErrorText text={!free ? tr('me_overlap') : error} />
+                <Button title={tr('me_send')} onPress={() => reserve(s)} loading={busy} disabled={!free} />
+                <Button title={tr('cancel')} kind="ghost" onPress={() => setOpen(null)} />
               </View>
             ) : null}
           </View>
@@ -197,7 +210,7 @@ function DayTimeline({
         .map((l) => (
           <Card key={l.id} style={{ opacity: 0.7 }}>
             <Txt variant="label" style={{ textDecorationLine: 'line-through' }}>
-              {fmtRange(l.startMin, l.durationMin)} · {l.clientName || 'Резерв'}
+              {fmtRange(l.startMin, l.durationMin)} · {l.clientName || tr('me_reservation')}
             </Txt>
             <StatusBadge status={l.status} />
           </Card>

@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Txt } from '@/components/ui';
+import { useI18n } from '@/i18n';
 import { addDays, fmtDayShort, todayISO } from '@/lib/time';
 import { space, useTheme } from '@/theme';
 
@@ -15,13 +16,14 @@ export function DayStrip({
   days?: number;
 }) {
   const t = useTheme();
+  const { locale } = useI18n();
   const today = todayISO();
   const list = Array.from({ length: days + 1 }, (_, i) => addDays(today, i - 1));
   const size = Math.max(56, t.touch);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
       {list.map((d) => {
-        const { weekday, day } = fmtDayShort(d);
+        const { weekday, day } = fmtDayShort(d, locale);
         const selected = d === value;
         return (
           <Pressable

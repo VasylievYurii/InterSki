@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 
 import { Button, Card, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
+import { useI18n } from '@/i18n';
 import { useLessonsBetween, useStaff } from '@/lib/hooks';
 import { addDays, fmtHours, fmtMonth, monthRange, todayISO } from '@/lib/time';
 import { fullName } from '@/lib/types';
@@ -10,6 +11,7 @@ import { fullName } from '@/lib/types';
  * Instructor pay = worked hours × their hourly rate.
  */
 export default function Stats() {
+  const { t, locale } = useI18n();
   const [anchor, setAnchor] = useState(todayISO());
   const { from, to } = monthRange(anchor);
   const lessons = useLessonsBetween(from, to);
@@ -54,7 +56,7 @@ export default function Stats() {
       <Row style={{ justifyContent: 'space-between' }}>
         <Button title="‹" kind="secondary" onPress={() => setAnchor(addDays(from, -1))} />
         <Txt variant="title" style={{ textTransform: 'capitalize' }}>
-          {fmtMonth(anchor)}
+          {fmtMonth(anchor, locale)}
         </Txt>
         <Button title="›" kind="secondary" onPress={() => setAnchor(addDays(to, 1))} />
       </Row>
@@ -62,35 +64,35 @@ export default function Stats() {
 
       <Row>
         <Card style={{ flexGrow: 1 }}>
-          <Txt muted>Виручка</Txt>
+          <Txt muted>{t('stats_revenue')}</Txt>
           <Txt variant="title">{stats.revenue} lei</Txt>
         </Card>
         <Card style={{ flexGrow: 1 }}>
-          <Txt muted>Відпрацьовано</Txt>
+          <Txt muted>{t('stats_worked')}</Txt>
           <Txt variant="title">{fmtHours(stats.minutes)}</Txt>
         </Card>
         <Card style={{ flexGrow: 1 }}>
-          <Txt muted>Занять</Txt>
+          <Txt muted>{t('stats_lessons')}</Txt>
           <Txt variant="title">{stats.count}</Txt>
         </Card>
       </Row>
 
-      <Txt variant="heading">Інструктори</Txt>
-      {stats.instructors.length === 0 ? <Empty text="Немає відпрацьованих занять" /> : null}
+      <Txt variant="heading">{t('stats_instructors')}</Txt>
+      {stats.instructors.length === 0 ? <Empty text={t('stats_noWorked')} /> : null}
       {stats.instructors.map((s) => (
         <Card key={s.id}>
           <Row style={{ justifyContent: 'space-between' }}>
             <Txt variant="label">{s.name}</Txt>
-            <Txt variant="label">{s.pay} lei до виплати</Txt>
+            <Txt variant="label">{t('stats_toPay', { n: s.pay })}</Txt>
           </Row>
           <Txt muted>
-            {fmtHours(s.minutes)} · {s.count} занять · принесли {s.revenue} lei
+            {t('stats_instructorLine', { hours: fmtHours(s.minutes), count: s.count, revenue: s.revenue })}
           </Txt>
         </Card>
       ))}
 
-      <Txt variant="heading">Клієнти</Txt>
-      {stats.clients.length === 0 ? <Empty text="Немає даних" /> : null}
+      <Txt variant="heading">{t('stats_clients')}</Txt>
+      {stats.clients.length === 0 ? <Empty text={t('stats_noData')} /> : null}
       {stats.clients.map((c) => (
         <Card key={c.id}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -98,12 +100,14 @@ export default function Stats() {
             <Txt variant="label">{c.spent} lei</Txt>
           </Row>
           <Txt muted>
-            {c.phone} · {c.count} занять
+            {t('stats_clientLine', { phone: c.phone, count: c.count })}
           </Txt>
         </Card>
       ))}
       <Txt variant="caption" muted>
-        Активних інструкторів: {staff.instructors.filter((i) => i.active).map(fullName).join(', ') || '—'}
+        {t('stats_activeInstructors', {
+          names: staff.instructors.filter((i) => i.active).map(fullName).join(', ') || '—',
+        })}
       </Txt>
     </Screen>
   );

@@ -4,6 +4,8 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import type { Translate } from '@/i18n';
+
 import { savePushToken } from './api';
 
 Notifications.setNotificationHandler({
@@ -20,12 +22,12 @@ Notifications.setNotificationHandler({
  * user's profile, so the Cloud Function can notify them about new students.
  * Returns a human-readable reason when push is unavailable.
  */
-export async function registerForPush(): Promise<{ ok: true } | { ok: false; reason: string }> {
-  if (!Device.isDevice) return { ok: false, reason: 'Сповіщення працюють лише на реальному телефоні' };
+export async function registerForPush(t: Translate): Promise<{ ok: true } | { ok: false; reason: string }> {
+  if (!Device.isDevice) return { ok: false, reason: t('push_deviceOnly') };
 
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('lessons', {
-      name: 'Нові заняття',
+      name: t('push_channel'),
       // eslint-disable-next-line import/namespace -- exported via `export *`; tsc resolves it
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 400, 200, 400],
@@ -35,10 +37,10 @@ export async function registerForPush(): Promise<{ ok: true } | { ok: false; rea
 
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
-  if (status !== 'granted') return { ok: false, reason: 'Дозвольте сповіщення в налаштуваннях телефону' };
+  if (status !== 'granted') return { ok: false, reason: t('push_allow') };
 
   const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-  if (!projectId) return { ok: false, reason: 'Не налаштовано EAS projectId (див. README)' };
+  if (!projectId) return { ok: false, reason: t('push_noProject') };
 
   try {
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId });

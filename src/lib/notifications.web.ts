@@ -1,6 +1,8 @@
 // The website version has no push notifications; instructors use the phone app.
-export async function registerForPush(): Promise<{ ok: true } | { ok: false; reason: string }> {
-  return { ok: false, reason: 'Сповіщення доступні в мобільному додатку' };
+import type { Translate } from '@/i18n';
+
+export async function registerForPush(t: Translate): Promise<{ ok: true } | { ok: false; reason: string }> {
+  return { ok: false, reason: t('push_webOnly') };
 }
 
 export function onNotificationOpened(_onOpen: (date: string | undefined) => void) {
