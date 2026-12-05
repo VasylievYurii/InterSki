@@ -1,4 +1,4 @@
-// Web build. The native build uses google-signin.native.ts (needs a dev build, not wired yet).
+// Web build. Android and iOS use google-signin.native.ts (native Google Sign-In in a dev or store build).
 import { FirebaseError } from 'firebase/app';
 import { getAdditionalUserInfo, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 

@@ -54,6 +54,10 @@ export const en = {
   tab_stats: 'Statistics',
 
   // Schedule
+  calendar_prev: 'Previous month',
+  calendar_next: 'Next month',
+  calendar_lessons: '{n} lessons',
+  calendar_today: 'Today',
   schedule_addLesson: '+ Lesson',
   schedule_freeTime: 'Free time',
   schedule_freeHint: 'The number on a slot is how many instructors are free. Tap it to book a client.',

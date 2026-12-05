@@ -56,6 +56,10 @@ export const ro: Record<StringKey, string> = {
   tab_stats: 'Statistici',
 
   // Schedule
+  calendar_prev: 'Luna anterioară',
+  calendar_next: 'Luna următoare',
+  calendar_lessons: '{n} lecții',
+  calendar_today: 'Azi',
   schedule_addLesson: '+ Lecție',
   schedule_freeTime: 'Timp liber',
   schedule_freeHint: 'Numărul de pe interval arată câți instructori sunt liberi. Apăsați pentru a programa un client.',

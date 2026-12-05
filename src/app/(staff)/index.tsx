@@ -1,19 +1,20 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { DayStrip } from '@/components/day-strip';
+import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { StatusBadge } from '@/components/status-badge';
 import { Button, Card, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { dayAvailability } from '@/lib/availability';
-import { useLessonsOnDate, useScheduleSettings, useStaff } from '@/lib/hooks';
-import { fmtDayLong, fmtRange, fmtTime, todayISO } from '@/lib/time';
+import { useLessonsBetween, useScheduleSettings, useStaff } from '@/lib/hooks';
+import { fmtDayLong, fmtRange, fmtTime, monthRange, todayISO } from '@/lib/time';
 import { space, useTheme } from '@/theme';
 
 /**
- * Reception's main screen. A client calls → pick the day → tap a free time
- * (the number is how many instructors are free) → booking form opens.
+ * Reception's main screen. The month calendar shows how busy each day is;
+ * a client calls → pick the day → tap a free time (the number is how many
+ * instructors are free) → booking form opens.
  */
 export default function Schedule() {
   const t = useTheme();
@@ -21,85 +22,113 @@ export default function Schedule() {
   const [date, setDate] = useState(todayISO());
   const settings = useScheduleSettings();
   const { instructors } = useStaff();
-  const lessons = useLessonsOnDate(date);
+  // One live query per month; the selected day is filtered from it.
+  const { from, to } = monthRange(date);
+  const month = useLessonsBetween(from, to);
+  const load = useMemo(() => loadByDay(month.data), [month.data]);
+  const dayLessons = useMemo(() => month.data.filter((l) => l.date === date), [month.data, date]);
+  const capacityMin =
+    instructors.filter((i) => i.active).length * (settings.dayEndMin - settings.dayStartMin);
 
   const slots = useMemo(
-    () => dayAvailability(settings, instructors, lessons.data),
-    [settings, instructors, lessons.data],
+    () => dayAvailability(settings, instructors, dayLessons),
+    [settings, instructors, dayLessons],
   );
-  const active = lessons.data.filter((l) => l.status !== 'cancelled');
+  const active = dayLessons.filter((l) => l.status !== 'cancelled');
+  // Desk/web: calendar and the chosen day side by side, so the whole month stays in view.
+  const wide = useWindowDimensions().width >= 900;
 
   return (
     <Screen edges={['left', 'right']}>
-      <DayStrip value={date} onChange={setDate} />
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Txt variant="title" style={{ textTransform: 'capitalize' }}>
-          {fmtDayLong(date, locale)}
-        </Txt>
-        <Button
-          title={tr('schedule_addLesson')}
-          onPress={() => router.push({ pathname: '/book', params: { date } })}
-        />
-      </Row>
-
-      <Txt variant="heading">{tr('schedule_freeTime')}</Txt>
-      <Txt variant="caption" muted>
-        {tr('schedule_freeHint')}
-      </Txt>
-      <View style={styles.grid}>
-        {slots.map(({ startMin, free }) => {
-          const none = free.length === 0;
-          return (
-            <Pressable
-              key={startMin}
-              disabled={none}
-              onPress={() =>
-                router.push({ pathname: '/book', params: { date, start: String(startMin) } })
-              }
-              style={({ pressed }) => [
-                styles.slot,
-                {
-                  borderRadius: t.radius,
-                  backgroundColor: none ? t.surfaceAlt : t.accent,
-                  borderColor: none ? t.line : t.primary,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}>
-              <Txt variant="heading" color={none ? t.textMuted : t.onAccent}>
-                {fmtTime(startMin)}
-              </Txt>
-              <Txt variant="caption" color={none ? t.textMuted : t.onAccent}>
-                {none ? tr('schedule_busy') : tr('schedule_freeCount', { n: free.length })}
-              </Txt>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <Txt variant="heading">{tr('schedule_lessons', { n: active.length })}</Txt>
-      <ErrorText text={lessons.error} />
-      {active.length === 0 && !lessons.loading ? <Empty text={tr('schedule_empty')} /> : null}
-      {active.map((l) => (
-        <Card key={l.id}>
+      <View style={wide ? styles.columns : styles.stack}>
+        <View style={wide ? styles.calendarCol : undefined}>
+          <MonthCalendar
+            value={date}
+            onChange={setDate}
+            load={load}
+            capacityMin={capacityMin}
+            tall={wide}
+          />
+        </View>
+        <View style={wide ? styles.dayCol : styles.stack}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <Txt variant="heading">{fmtRange(l.startMin, l.durationMin)}</Txt>
-            <StatusBadge status={l.status} />
+            <Txt variant="title" style={{ textTransform: 'capitalize' }}>
+              {fmtDayLong(date, locale)}
+            </Txt>
+            <Button
+              title={tr('schedule_addLesson')}
+              onPress={() => router.push({ pathname: '/book', params: { date } })}
+            />
           </Row>
-          <Txt variant="label">
-            {l.clientName || tr('noClient')} {l.participants > 1 ? `· ${tr('people', { n: l.participants })}` : ''}
+
+          <Txt variant="heading">{tr('schedule_freeTime')}</Txt>
+          <Txt variant="caption" muted>
+            {tr('schedule_freeHint')}
           </Txt>
-          <Txt muted>
-            {l.instructorName || tr('schedule_noInstructor')} ·{' '}
-            {tr(l.discipline)} · {l.price} lei
-          </Txt>
-          {l.clientPhone ? <Txt muted>{l.clientPhone}</Txt> : null}
-        </Card>
-      ))}
+          <View style={styles.grid}>
+            {slots.map(({ startMin, free }) => {
+              const none = free.length === 0;
+              return (
+                <Pressable
+                  key={startMin}
+                  disabled={none}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/book',
+                      params: { date, start: String(startMin) },
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.slot,
+                    {
+                      borderRadius: t.radius,
+                      backgroundColor: none ? t.surfaceAlt : t.accent,
+                      borderColor: none ? t.line : t.primary,
+                      opacity: pressed ? 0.7 : 1,
+                    },
+                  ]}>
+                  <Txt variant="heading" color={none ? t.textMuted : t.onAccent}>
+                    {fmtTime(startMin)}
+                  </Txt>
+                  <Txt variant="caption" color={none ? t.textMuted : t.onAccent}>
+                    {none ? tr('schedule_busy') : tr('schedule_freeCount', { n: free.length })}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Txt variant="heading">{tr('schedule_lessons', { n: active.length })}</Txt>
+          <ErrorText text={month.error} />
+          {active.length === 0 && !month.loading ? <Empty text={tr('schedule_empty')} /> : null}
+          {active.map((l) => (
+            <Card key={l.id}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Txt variant="heading">{fmtRange(l.startMin, l.durationMin)}</Txt>
+                <StatusBadge status={l.status} />
+              </Row>
+              <Txt variant="label">
+                {l.clientName || tr('noClient')}{' '}
+                {l.participants > 1 ? `· ${tr('people', { n: l.participants })}` : ''}
+              </Txt>
+              <Txt muted>
+                {l.instructorName || tr('schedule_noInstructor')} · {tr(l.discipline)} · {l.price}{' '}
+                lei
+              </Txt>
+              {l.clientPhone ? <Txt muted>{l.clientPhone}</Txt> : null}
+            </Card>
+          ))}
+        </View>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  stack: { gap: space.lg },
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xl },
+  calendarCol: { flex: 1.25, position: 'sticky' as 'relative', top: 0 },
+  dayCol: { flex: 1, gap: space.lg },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   slot: {
     width: 104,
