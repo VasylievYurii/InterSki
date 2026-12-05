@@ -31,7 +31,12 @@ function useLiveQuery<T>(q: Query<DocumentData> | null, key: string): Live<T> {
     if (!q) return;
     return onSnapshot(
       q,
-      (snap) => setState({ key, data: snap.docs.map((d) => ({ id: d.id, ...d.data() }) as T), error: null }),
+      (snap) =>
+        setState({
+          key,
+          data: snap.docs.map((d) => ({ id: d.id, ...d.data() }) as T),
+          error: null,
+        }),
       (err) => setState({ key, data: [], error: err.message }),
     );
     // `key` describes the query; Query objects are new on every render.
@@ -53,17 +58,57 @@ export function useLessonsOnDate(date: string) {
 
 /** Staff: one lesson, live (edit screen). `undefined` while loading, `null` if it doesn't exist. */
 export function useLesson(id: string | undefined) {
-  const [state, setState] = useState<{ id: string; lesson: Lesson | null; error: string | null } | null>(null);
+  const [state, setState] = useState<{
+    id: string;
+    lesson: Lesson | null;
+    error: string | null;
+  } | null>(null);
   useEffect(() => {
     if (!id) return;
     return onSnapshot(
       doc(db, 'lessons', id),
-      (snap) => setState({ id, lesson: snap.exists() ? ({ id: snap.id, ...snap.data() } as Lesson) : null, error: null }),
+      (snap) =>
+        setState({
+          id,
+          lesson: snap.exists() ? ({ id: snap.id, ...snap.data() } as Lesson) : null,
+          error: null,
+        }),
       (err) => setState({ id, lesson: null, error: err.message }),
     );
   }, [id]);
   if (!id || state?.id !== id) return { lesson: undefined, error: null };
   return { lesson: state.lesson, error: state.error };
+}
+
+/** Staff: one client, live. `undefined` while loading, `null` if it doesn't exist. */
+export function useClient(id: string | undefined) {
+  const [state, setState] = useState<{
+    id: string;
+    client: Client | null;
+    error: string | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    return onSnapshot(
+      doc(db, 'clients', id),
+      (snap) =>
+        setState({
+          id,
+          client: snap.exists() ? ({ id: snap.id, ...snap.data() } as Client) : null,
+          error: null,
+        }),
+      (err) => setState({ id, client: null, error: err.message }),
+    );
+  }, [id]);
+  if (!id || state?.id !== id) return { client: undefined, error: null };
+  return { client: state.client, error: state.error };
+}
+
+/** Staff: every lesson of one client, newest first. */
+export function useClientLessons(clientId: string | undefined) {
+  const q = clientId ? query(collection(db, 'lessons'), where('clientId', '==', clientId)) : null;
+  const live = useLiveQuery<Lesson>(q, `client:${clientId}`);
+  return { ...live, data: useMemo(() => [...live.data].sort(byStart).reverse(), [live.data]) };
 }
 
 /** Staff: lessons in a date range (stats). */
@@ -111,7 +156,10 @@ export function useClients() {
   const live = useLiveQuery<Client>(collection(db, 'clients'), 'clients');
   return {
     ...live,
-    data: useMemo(() => [...live.data].sort((a, b) => a.lastName.localeCompare(b.lastName)), [live.data]),
+    data: useMemo(
+      () => [...live.data].sort((a, b) => a.lastName.localeCompare(b.lastName)),
+      [live.data],
+    ),
   };
 }
 
@@ -121,7 +169,8 @@ export function useScheduleSettings(): ScheduleSettings {
     () =>
       onSnapshot(
         doc(db, 'settings', 'schedule'),
-        (snap) => setSettings({ ...DEFAULT_SCHEDULE, ...(snap.data() as Partial<ScheduleSettings>) }),
+        (snap) =>
+          setSettings({ ...DEFAULT_SCHEDULE, ...(snap.data() as Partial<ScheduleSettings>) }),
         () => setSettings(DEFAULT_SCHEDULE),
       ),
     [],

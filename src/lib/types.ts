@@ -33,6 +33,10 @@ export type Client = {
   phone: string;
   email?: string;
   notes?: string;
+  /** Last edit (Clients → tap a client). */
+  updatedBy?: string;
+  updatedByName?: string;
+  updatedAt?: { toMillis: () => number } | null;
 };
 
 export type LessonStatus = 'pending' | 'confirmed' | 'cancelled';

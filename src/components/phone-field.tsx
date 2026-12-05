@@ -24,7 +24,8 @@ export function PhoneField({
 }) {
   const th = useTheme();
   const { t } = useI18n();
-  const [touched, setTouched] = useState(false);
+  // A prefilled number (editing) is checked at once; a new one after leaving the field.
+  const [touched, setTouched] = useState(() => value.trim() !== '');
   const invalid = touched && value.trim() !== '' && !isValidPhone(value);
   return (
     <View style={{ gap: space.xs }}>

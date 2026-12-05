@@ -83,6 +83,13 @@ export const ro: Record<StringKey, string> = {
   clients_emailOptional: 'Email (opțional)',
   clients_empty: 'Niciun client găsit',
   clients_invalidEmail: 'Verificați adresa de email',
+  client_title: 'Client',
+  client_notes: 'Note (opțional)',
+  client_notFound: 'Acest client nu mai există.',
+  client_tapToEdit: 'Atinge un client pentru a-l modifica',
+  client_syncNote: 'Numele și telefonul se actualizează și în lecțiile viitoare ale clientului, ca instructorii să sune la numărul corect.',
+  client_lessons: 'Lecții ({n})',
+  client_noLessons: 'Nicio lecție încă',
 
   // Team
   team_newAccount: 'Cont nou',

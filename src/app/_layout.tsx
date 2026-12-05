@@ -47,6 +47,10 @@ function RootNavigator() {
             name="book"
             options={{ presentation: 'modal', headerShown: true, title: tr('book_title') }}
           />
+          <Stack.Screen
+            name="client"
+            options={{ presentation: 'modal', headerShown: true, title: tr('client_title') }}
+          />
         </Stack.Protected>
 
         <Stack.Protected guard={!!profile}>

@@ -1,0 +1,159 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable } from 'react-native';
+
+import { PhoneField } from '@/components/phone-field';
+import { StatusBadge } from '@/components/status-badge';
+import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
+import { useI18n } from '@/i18n';
+import { updateClient, updateLesson } from '@/lib/api';
+import { useClient, useClientLessons } from '@/lib/hooks';
+import { normalizePhone } from '@/lib/phone';
+import { fmtDayLong, fmtRange, todayISO } from '@/lib/time';
+import { fullName, isValidEmail, type Client, type Lesson } from '@/lib/types';
+
+/** `/client?id=…`: staff edits a client and sees all of their lessons. */
+export default function ClientRoute() {
+  const { t } = useI18n();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { client, error } = useClient(id);
+  if (client === undefined && id) {
+    return (
+      <Screen edges={['left', 'right', 'bottom']}>
+        <ActivityIndicator />
+      </Screen>
+    );
+  }
+  if (!client) {
+    return (
+      <Screen edges={['left', 'right', 'bottom']}>
+        <ErrorText text={error} />
+        <Empty text={t('client_notFound')} />
+      </Screen>
+    );
+  }
+  // Keyed so the form starts from the saved values once, then keeps the user's edits.
+  return <ClientForm key={client.id} client={client} />;
+}
+
+function ClientForm({ client }: { client: Client }) {
+  const { t, locale } = useI18n();
+  const lessons = useClientLessons(client.id);
+  const [form, setForm] = useState({
+    firstName: client.firstName,
+    lastName: client.lastName,
+    phone: client.phone,
+    email: client.email ?? '',
+    notes: client.notes ?? '',
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const phone = normalizePhone(form.phone);
+  const next = {
+    firstName: form.firstName.trim(),
+    lastName: form.lastName.trim(),
+    phone: phone ?? '',
+    email: form.email.trim().toLowerCase(),
+    notes: form.notes.trim(),
+  };
+  const changed =
+    next.firstName !== client.firstName ||
+    next.lastName !== client.lastName ||
+    next.phone !== client.phone ||
+    next.email !== (client.email ?? '') ||
+    next.notes !== (client.notes ?? '');
+  const canSave = changed && !!next.firstName && !!phone && isValidEmail(next.email);
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await updateClient(client.id, next);
+      // Lessons keep a copy of the name and phone (instructors can't read clients):
+      // refresh it on upcoming ones so the instructor calls the right number.
+      const name = fullName(next);
+      const today = todayISO();
+      const stale = lessons.data.filter(
+        (l: Lesson) =>
+          l.date >= today &&
+          l.status !== 'cancelled' &&
+          (l.clientName !== name || l.clientPhone !== next.phone),
+      );
+      for (const l of stale) {
+        await updateLesson(l.id, { clientName: name, clientPhone: next.phone }, 'edited', ['client']);
+      }
+      router.back();
+    } catch (e) {
+      setError(String(e));
+      setBusy(false);
+    }
+  };
+
+  const set = (k: keyof typeof form) => (v: string) => setForm({ ...form, [k]: v });
+  const changedBy = client.updatedByName;
+  const changedAt = client.updatedAt?.toMillis?.();
+
+  return (
+    <Screen edges={['left', 'right', 'bottom']}>
+      <Card>
+        <Row style={{ alignItems: 'flex-start' }}>
+          <Field label={t('firstName')} value={form.firstName} onChangeText={set('firstName')} />
+          <Field label={t('lastName')} value={form.lastName} onChangeText={set('lastName')} />
+          <PhoneField value={form.phone} onChangeText={set('phone')} />
+          <Field
+            label={t('clients_emailOptional')}
+            value={form.email}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            onChangeText={set('email')}
+          />
+        </Row>
+        {isValidEmail(form.email) ? null : <ErrorText text={t('clients_invalidEmail')} />}
+        <Field label={t('client_notes')} value={form.notes} onChangeText={set('notes')} multiline />
+        <Txt variant="caption" muted>
+          {t('client_syncNote')}
+        </Txt>
+        {changedBy ? (
+          <Txt variant="caption" muted>
+            {t('audit_changed', { name: changedBy })}
+            {changedAt
+              ? ` · ${new Date(changedAt).toLocaleString(locale, {
+                  day: 'numeric',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}`
+              : ''}
+          </Txt>
+        ) : null}
+        <ErrorText text={error} />
+        <Button title={t('edit_save')} onPress={save} loading={busy} disabled={!canSave} />
+      </Card>
+
+      <Txt variant="heading">{t('client_lessons', { n: lessons.data.length })}</Txt>
+      <ErrorText text={lessons.error} />
+      {lessons.data.length === 0 && !lessons.loading ? <Empty text={t('client_noLessons')} /> : null}
+      {lessons.data.map((l) => (
+        <Pressable
+          key={l.id}
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/book', params: { id: l.id } })}
+          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+          <Card>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Txt variant="label" style={{ textTransform: 'capitalize' }}>
+                {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
+              </Txt>
+              <StatusBadge status={l.status} />
+            </Row>
+            <Txt muted>
+              {l.instructorName || t('schedule_noInstructor')} · {t(l.discipline)} · {l.price} lei
+            </Txt>
+          </Card>
+        </Pressable>
+      ))}
+    </Screen>
+  );
+}

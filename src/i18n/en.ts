@@ -81,6 +81,13 @@ export const en = {
   clients_emailOptional: 'Email (optional)',
   clients_empty: 'No clients found',
   clients_invalidEmail: 'Check the email address',
+  client_title: 'Client',
+  client_notes: 'Notes (optional)',
+  client_notFound: 'This client no longer exists.',
+  client_tapToEdit: 'Tap a client to edit',
+  client_syncNote: "Name and phone are also updated on the client's upcoming lessons, so instructors call the right number.",
+  client_lessons: 'Lessons ({n})',
+  client_noLessons: 'No lessons yet',
 
   // Team
   team_newAccount: 'New account',

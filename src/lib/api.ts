@@ -69,8 +69,17 @@ export async function createClient(input: Omit<Client, 'id'>) {
   return ref.id;
 }
 
-export function updateClient(id: string, patch: Partial<Omit<Client, 'id'>>) {
-  return updateDoc(doc(db, 'clients', id), patch);
+type ClientFields = Pick<Client, 'firstName' | 'lastName' | 'phone' | 'email' | 'notes'>;
+
+/** Staff edits a client; the change is signed like lesson edits. */
+export async function updateClient(id: string, patch: Partial<ClientFields>) {
+  const a = await actor();
+  return updateDoc(doc(db, 'clients', id), {
+    ...patch,
+    updatedBy: a.id,
+    updatedByName: a.name,
+    updatedAt: serverTimestamp(),
+  });
 }
 
 // ---------- Lessons ----------

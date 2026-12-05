@@ -1,4 +1,6 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
+import { Pressable } from 'react-native';
 
 import { PhoneField } from '@/components/phone-field';
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
@@ -56,8 +58,16 @@ export default function Clients() {
       <Card>
         <Txt variant="heading">{t('clients_new')}</Txt>
         <Row style={{ alignItems: 'flex-start' }}>
-          <Field label={t('firstName')} value={form.firstName} onChangeText={(v) => setForm({ ...form, firstName: v })} />
-          <Field label={t('lastName')} value={form.lastName} onChangeText={(v) => setForm({ ...form, lastName: v })} />
+          <Field
+            label={t('firstName')}
+            value={form.firstName}
+            onChangeText={(v) => setForm({ ...form, firstName: v })}
+          />
+          <Field
+            label={t('lastName')}
+            value={form.lastName}
+            onChangeText={(v) => setForm({ ...form, lastName: v })}
+          />
           <PhoneField value={form.phone} onChangeText={(v) => setForm({ ...form, phone: v })} />
           <Field
             label={t('clients_emailOptional')}
@@ -80,11 +90,22 @@ export default function Clients() {
       <Field label={t('search')} value={search} onChangeText={setSearch} />
       <ErrorText text={clients.error} />
       {list.length === 0 && !clients.loading ? <Empty text={t('clients_empty')} /> : null}
+      {list.length ? (
+        <Txt variant="caption" muted>
+          {t('client_tapToEdit')}
+        </Txt>
+      ) : null}
       {list.map((c) => (
-        <Card key={c.id}>
-          <Txt variant="label">{fullName(c)}</Txt>
-          <Txt muted>{[c.phone, c.email].filter(Boolean).join(' · ')}</Txt>
-        </Card>
+        <Pressable
+          key={c.id}
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/client', params: { id: c.id } })}
+          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+          <Card>
+            <Txt variant="label">{fullName(c)}</Txt>
+            <Txt muted>{[c.phone, c.email].filter(Boolean).join(' · ')}</Txt>
+          </Card>
+        </Pressable>
       ))}
     </Screen>
   );
