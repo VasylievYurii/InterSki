@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable } from 'react-native';
 
+import { ClientProfilePicker } from '@/components/client-profile';
 import { PhoneField } from '@/components/phone-field';
 import { StatusBadge } from '@/components/status-badge';
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
@@ -10,7 +11,7 @@ import { updateClient, updateLesson } from '@/lib/api';
 import { useClient, useClientLessons } from '@/lib/hooks';
 import { normalizePhone } from '@/lib/phone';
 import { fmtDayLong, fmtRange, todayISO } from '@/lib/time';
-import { fullName, isValidEmail, type Client, type Lesson } from '@/lib/types';
+import { clientCopy, isValidEmail, type Client, type Lesson } from '@/lib/types';
 
 /** `/client?id=…`: staff edits a client and sees all of their lessons. */
 export default function ClientRoute() {
@@ -46,6 +47,10 @@ function ClientForm({ client }: { client: Client }) {
     email: client.email ?? '',
     notes: client.notes ?? '',
   });
+  const [profile, setProfile] = useState({
+    level: client.level ?? null,
+    ageGroup: client.ageGroup ?? null,
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,13 +61,16 @@ function ClientForm({ client }: { client: Client }) {
     phone: phone ?? '',
     email: form.email.trim().toLowerCase(),
     notes: form.notes.trim(),
+    ...profile,
   };
   const changed =
     next.firstName !== client.firstName ||
     next.lastName !== client.lastName ||
     next.phone !== client.phone ||
     next.email !== (client.email ?? '') ||
-    next.notes !== (client.notes ?? '');
+    next.notes !== (client.notes ?? '') ||
+    next.level !== (client.level ?? null) ||
+    next.ageGroup !== (client.ageGroup ?? null);
   const canSave = changed && !!next.firstName && !!phone && isValidEmail(next.email);
 
   const save = async () => {
@@ -70,18 +78,22 @@ function ClientForm({ client }: { client: Client }) {
     setError(null);
     try {
       await updateClient(client.id, next);
-      // Lessons keep a copy of the name and phone (instructors can't read clients):
-      // refresh it on upcoming ones so the instructor calls the right number.
-      const name = fullName(next);
+      // Lessons keep a copy of the client (instructors can't read clients):
+      // refresh it on upcoming ones so the instructor sees the current details.
+      const copy = clientCopy({ id: client.id, ...next });
       const today = todayISO();
       const stale = lessons.data.filter(
         (l: Lesson) =>
           l.date >= today &&
           l.status !== 'cancelled' &&
-          (l.clientName !== name || l.clientPhone !== next.phone),
+          (l.clientName !== copy.clientName ||
+            l.clientPhone !== copy.clientPhone ||
+            (l.clientLevel ?? null) !== copy.clientLevel ||
+            (l.clientAge ?? null) !== copy.clientAge ||
+            (l.clientNotes ?? '') !== copy.clientNotes),
       );
       for (const l of stale) {
-        await updateLesson(l.id, { clientName: name, clientPhone: next.phone }, 'edited', ['client']);
+        await updateLesson(l.id, copy, 'edited', ['client']);
       }
       router.back();
     } catch (e) {
@@ -111,6 +123,7 @@ function ClientForm({ client }: { client: Client }) {
           />
         </Row>
         {isValidEmail(form.email) ? null : <ErrorText text={t('clients_invalidEmail')} />}
+        <ClientProfilePicker value={profile} onChange={setProfile} />
         <Field label={t('client_notes')} value={form.notes} onChangeText={set('notes')} multiline />
         <Txt variant="caption" muted>
           {t('client_syncNote')}
@@ -134,7 +147,9 @@ function ClientForm({ client }: { client: Client }) {
 
       <Txt variant="heading">{t('client_lessons', { n: lessons.data.length })}</Txt>
       <ErrorText text={lessons.error} />
-      {lessons.data.length === 0 && !lessons.loading ? <Empty text={t('client_noLessons')} /> : null}
+      {lessons.data.length === 0 && !lessons.loading ? (
+        <Empty text={t('client_noLessons')} />
+      ) : null}
       {lessons.data.map((l) => (
         <Pressable
           key={l.id}

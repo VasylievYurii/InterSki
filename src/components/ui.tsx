@@ -65,6 +65,7 @@ export function Button({
   loading,
   icon,
   style,
+  textColor,
   testID,
 }: {
   title: string;
@@ -74,6 +75,8 @@ export function Button({
   loading?: boolean;
   icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** For a button restyled with its own background. */
+  textColor?: string;
   testID?: string;
 }) {
   const t = useTheme();
@@ -83,7 +86,7 @@ export function Button({
     danger: { bg: 'transparent', fg: t.danger, border: t.danger },
     ghost: { bg: 'transparent', fg: t.text, border: 'transparent' },
   };
-  const c = colors[kind];
+  const c = { ...colors[kind], ...(textColor ? { fg: textColor } : {}) };
   const off = disabled || loading;
   return (
     <Pressable

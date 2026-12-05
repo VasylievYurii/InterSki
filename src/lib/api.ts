@@ -61,6 +61,9 @@ function change(a: { id: string; name: string }, action: LessonAction, fields?: 
 export async function createClient(input: Omit<Client, 'id'>) {
   const data = { ...input };
   if (!data.email) delete data.email;
+  if (!data.notes) delete data.notes;
+  if (!data.level) delete data.level;
+  if (!data.ageGroup) delete data.ageGroup;
   const ref = await addDoc(collection(db, 'clients'), {
     ...data,
     createdAt: serverTimestamp(),
@@ -69,7 +72,10 @@ export async function createClient(input: Omit<Client, 'id'>) {
   return ref.id;
 }
 
-type ClientFields = Pick<Client, 'firstName' | 'lastName' | 'phone' | 'email' | 'notes'>;
+type ClientFields = Pick<
+  Client,
+  'firstName' | 'lastName' | 'phone' | 'email' | 'notes' | 'level' | 'ageGroup'
+>;
 
 /** Staff edits a client; the change is signed like lesson edits. */
 export async function updateClient(id: string, patch: Partial<ClientFields>) {

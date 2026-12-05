@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
+import { ClientProfileInfo } from '@/components/client-profile';
 import { DayStrip } from '@/components/day-strip';
 import { StatusBadge } from '@/components/status-badge';
 import { Button, Card, Chip, ErrorText, Field, Logo, Row, Screen, Txt } from '@/components/ui';
@@ -109,11 +110,19 @@ function NextLesson({ lesson }: { lesson: Lesson }) {
         {tr(lesson.discipline)}
         {` · ${lesson.participants > 1 ? tr('people', { n: lesson.participants }) : tr('me_privateLesson')}`}
       </Txt>
+      <ClientProfileInfo
+        level={lesson.clientLevel}
+        ageGroup={lesson.clientAge}
+        notes={lesson.clientNotes}
+        color={t.onAccent}
+        big
+      />
       {lesson.clientPhone ? (
         <Button
           title={tr('me_call', { phone: lesson.clientPhone })}
           onPress={() => Linking.openURL(telHref(lesson.clientPhone))}
           style={{ backgroundColor: t.bg, borderColor: t.bg }}
+          textColor={t.text}
         />
       ) : null}
     </View>
@@ -169,6 +178,12 @@ function DayTimeline({
               <Txt variant="title">{fmtRange(covering.startMin, covering.durationMin)}</Txt>
               <StatusBadge status={covering.status} />
               <Txt variant="heading">{covering.clientName || tr('me_myReservation')}</Txt>
+              <ClientProfileInfo
+                level={covering.clientLevel}
+                ageGroup={covering.clientAge}
+                notes={covering.clientNotes}
+                big
+              />
               {covering.clientPhone ? (
                 <Button
                   title={covering.clientPhone}

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { ClientProfileInfo } from '@/components/client-profile';
 import { LessonAudit } from '@/components/lesson-audit';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { StatusBadge } from '@/components/status-badge';
@@ -129,6 +130,11 @@ export default function Schedule() {
                   lei
                 </Txt>
                 {l.clientPhone ? <Txt muted>{l.clientPhone}</Txt> : null}
+                <ClientProfileInfo
+                  level={l.clientLevel}
+                  ageGroup={l.clientAge}
+                  notes={l.clientNotes}
+                />
                 <LessonAudit lesson={l} staff={staff} />
               </Card>
             </Pressable>

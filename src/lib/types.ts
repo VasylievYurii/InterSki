@@ -25,6 +25,12 @@ export type UserProfile = {
   lastSeenAt?: { toMillis: () => number } | null;
 };
 
+/** How well the client skis or rides, so the instructor knows where to start. */
+export type SkiLevel = 'first' | 'beginner' | 'intermediate' | 'advanced';
+export const SKI_LEVELS: SkiLevel[] = ['first', 'beginner', 'intermediate', 'advanced'];
+export type AgeGroup = 'child' | 'adult';
+export const AGE_GROUPS: AgeGroup[] = ['child', 'adult'];
+
 /** Firestore: clients/{id}. Only staff can read. */
 export type Client = {
   id: string;
@@ -32,6 +38,9 @@ export type Client = {
   lastName: string;
   phone: string;
   email?: string;
+  level?: SkiLevel | null;
+  ageGroup?: AgeGroup | null;
+  /** For the instructor: copied onto the client's lessons. */
   notes?: string;
   /** Last edit (Clients → tap a client). */
   updatedBy?: string;
@@ -69,8 +78,8 @@ export type Discipline = 'ski' | 'snowboard';
 
 /**
  * Firestore: lessons/{id}
- * Client name and phone are copied in, so instructors can see who they teach
- * without read access to the clients collection.
+ * Client name, phone, level, age group and notes are copied in, so instructors
+ * can see who they teach without read access to the clients collection.
  */
 export type Lesson = {
   id: string;
@@ -84,6 +93,9 @@ export type Lesson = {
   clientId: string | null;
   clientName: string;
   clientPhone: string;
+  clientLevel?: SkiLevel | null;
+  clientAge?: AgeGroup | null;
+  clientNotes?: string;
   discipline: Discipline;
   participants: number;
   /** Total the client pays, lei. */
@@ -119,6 +131,16 @@ export const DEFAULT_SCHEDULE: ScheduleSettings = {
   dayEndMin: 17 * 60,
   slotMin: 60,
 };
+
+/** The client fields a lesson keeps a copy of (see Lesson). No undefined: Firestore rejects it. */
+export const clientCopy = (c: Omit<Client, 'id'> & { id: string | null }) => ({
+  clientId: c.id,
+  clientName: fullName(c),
+  clientPhone: c.phone,
+  clientLevel: c.level ?? null,
+  clientAge: c.ageGroup ?? null,
+  clientNotes: c.notes ?? '',
+});
 
 export const fullName = (p: { firstName: string; lastName: string }) =>
   `${p.firstName} ${p.lastName}`.trim();

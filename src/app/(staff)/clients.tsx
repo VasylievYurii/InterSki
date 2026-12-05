@@ -2,6 +2,11 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable } from 'react-native';
 
+import {
+  ClientProfileInfo,
+  ClientProfilePicker,
+  type ClientProfile,
+} from '@/components/client-profile';
 import { PhoneField } from '@/components/phone-field';
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
@@ -10,13 +15,15 @@ import { useClients } from '@/lib/hooks';
 import { normalizePhone, phoneMatches } from '@/lib/phone';
 import { fullName, isValidEmail } from '@/lib/types';
 
-const EMPTY = { firstName: '', lastName: '', phone: '', email: '' };
+const EMPTY = { firstName: '', lastName: '', phone: '', email: '', notes: '' };
+const NO_PROFILE = { level: null, ageGroup: null };
 
 export default function Clients() {
   const { t } = useI18n();
   const clients = useClients();
   const [search, setSearch] = useState('');
   const [form, setForm] = useState(EMPTY);
+  const [profile, setProfile] = useState<ClientProfile>(NO_PROFILE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,8 +51,11 @@ export default function Clients() {
         lastName: form.lastName.trim(),
         phone,
         email: form.email.trim().toLowerCase(),
+        notes: form.notes.trim(),
+        ...profile,
       });
       setForm(EMPTY);
+      setProfile(NO_PROFILE);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -78,6 +88,13 @@ export default function Clients() {
             onChangeText={(v) => setForm({ ...form, email: v })}
           />
         </Row>
+        <ClientProfilePicker value={profile} onChange={setProfile} />
+        <Field
+          label={t('client_notes')}
+          value={form.notes}
+          onChangeText={(v) => setForm({ ...form, notes: v })}
+          multiline
+        />
         <ErrorText text={emailOk ? error : t('clients_invalidEmail')} />
         <Button
           title={t('add')}
@@ -104,6 +121,7 @@ export default function Clients() {
           <Card>
             <Txt variant="label">{fullName(c)}</Txt>
             <Txt muted>{[c.phone, c.email].filter(Boolean).join(' · ')}</Txt>
+            <ClientProfileInfo level={c.level} ageGroup={c.ageGroup} notes={c.notes} />
           </Card>
         </Pressable>
       ))}

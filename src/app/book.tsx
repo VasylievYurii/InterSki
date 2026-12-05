@@ -2,6 +2,11 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
+import {
+  ClientProfileInfo,
+  ClientProfilePicker,
+  type ClientProfile,
+} from '@/components/client-profile';
 import { DayStrip } from '@/components/day-strip';
 import { LessonAudit } from '@/components/lesson-audit';
 import { PhoneField } from '@/components/phone-field';
@@ -14,6 +19,7 @@ import { useClients, useLesson, useLessonsOnDate, useScheduleSettings, useStaff 
 import { normalizePhone, phoneMatches } from '@/lib/phone';
 import { fmtTime, todayISO } from '@/lib/time';
 import {
+  clientCopy,
   fullName,
   isValidEmail,
   type Client,
@@ -72,10 +78,19 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   // Editing: the lesson's client, from the copy stored on the lesson.
   const [client, setClient] = useState<Client | null>(
     lesson?.clientId
-      ? { id: lesson.clientId, firstName: lesson.clientName, lastName: '', phone: lesson.clientPhone }
+      ? {
+          id: lesson.clientId,
+          firstName: lesson.clientName,
+          lastName: '',
+          phone: lesson.clientPhone,
+          level: lesson.clientLevel ?? null,
+          ageGroup: lesson.clientAge ?? null,
+          notes: lesson.clientNotes ?? '',
+        }
       : null,
   );
   const [newClient, setNewClient] = useState({ firstName: '', lastName: '', phone: '', email: '' });
+  const [newProfile, setNewProfile] = useState<ClientProfile>({ level: null, ageGroup: null });
   const [instructorId, setInstructorId] = useState<string | null>(lesson?.instructorId ?? null);
 
   const [busy, setBusy] = useState(false);
@@ -135,9 +150,12 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           lastName: newClient.lastName.trim(),
           phone: newPhone,
           email: newClient.email.trim().toLowerCase(),
+          ...newProfile,
         };
         c = { id: await createClient(data), ...data };
       }
+      // The lesson keeps a copy of the client: take the current one from the clients list.
+      if (c) c = clients.data.find((x) => x.id === c?.id) ?? c;
       const instructor = instructors.find((i) => i.id === instructorId);
       if (lesson) {
         const next: Partial<LessonInput> = {
@@ -149,7 +167,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           discipline,
           participants,
           price: Number(price),
-          ...(c ? { clientId: c.id, clientName: fullName(c), clientPhone: c.phone } : {}),
+          ...(c ? clientCopy(c) : {}),
         };
         const fields = changedFields(lesson, next);
         if (fields.length) await updateLesson(lesson.id, next, 'edited', fields);
@@ -163,9 +181,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         durationMin,
         instructorId: instructor?.id ?? null,
         instructorName: instructor ? fullName(instructor) : '',
-        clientId: c.id,
-        clientName: fullName(c),
-        clientPhone: c.phone,
+        ...clientCopy(c),
         discipline,
         participants,
         price: Number(price),
@@ -212,6 +228,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         <Card>
           <Txt variant="label">{fullName(client)}</Txt>
           <Txt muted>{[client.phone, client.email].filter(Boolean).join(' · ')}</Txt>
+          <ClientProfileInfo level={client.level} ageGroup={client.ageGroup} notes={client.notes} />
           <Button title={t('change')} kind="ghost" onPress={() => setClient(null)} />
         </Card>
       ) : (
@@ -242,6 +259,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
             />
           </Row>
           {isValidEmail(newClient.email) ? null : <ErrorText text={t('clients_invalidEmail')} />}
+          <ClientProfilePicker value={newProfile} onChange={setNewProfile} />
         </>
       )}
 
