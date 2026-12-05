@@ -1,0 +1,115 @@
+import {
+  collection,
+  doc,
+  onSnapshot,
+  query,
+  where,
+  type DocumentData,
+  type Query,
+} from 'firebase/firestore';
+import { useEffect, useMemo, useState } from 'react';
+
+import { db } from './firebase';
+import {
+  DEFAULT_SCHEDULE,
+  type Client,
+  type Lesson,
+  type ScheduleSettings,
+  type UserProfile,
+} from './types';
+
+type Live<T> = { data: T[]; loading: boolean; error: string | null };
+
+/** Live Firestore query. Pass null to skip (e.g. while a parameter is unknown). */
+const NONE: never[] = [];
+
+function useLiveQuery<T>(q: Query<DocumentData> | null, key: string): Live<T> {
+  // Results are tagged with the query key, so switching queries shows "loading"
+  // until the new snapshot arrives instead of the previous query's data.
+  const [state, setState] = useState<{ key: string; data: T[]; error: string | null } | null>(null);
+  useEffect(() => {
+    if (!q) return;
+    return onSnapshot(
+      q,
+      (snap) => setState({ key, data: snap.docs.map((d) => ({ id: d.id, ...d.data() }) as T), error: null }),
+      (err) => setState({ key, data: [], error: err.message }),
+    );
+    // `key` describes the query; Query objects are new on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  if (!q) return { data: NONE, loading: false, error: null };
+  if (state?.key !== key) return { data: NONE, loading: true, error: null };
+  return { data: state.data, loading: false, error: state.error };
+}
+
+const byStart = (a: Lesson, b: Lesson) => a.date.localeCompare(b.date) || a.startMin - b.startMin;
+
+/** Staff: every lesson on one day. */
+export function useLessonsOnDate(date: string) {
+  const q = query(collection(db, 'lessons'), where('date', '==', date));
+  const live = useLiveQuery<Lesson>(q, `day:${date}`);
+  return { ...live, data: useMemo(() => [...live.data].sort(byStart), [live.data]) };
+}
+
+/** Staff: lessons in a date range (stats). */
+export function useLessonsBetween(from: string, to: string) {
+  const q = query(collection(db, 'lessons'), where('date', '>=', from), where('date', '<=', to));
+  const live = useLiveQuery<Lesson>(q, `range:${from}:${to}`);
+  return { ...live, data: useMemo(() => [...live.data].sort(byStart), [live.data]) };
+}
+
+/** Staff: instructor reservations waiting for confirmation. */
+export function usePendingLessons() {
+  const q = query(collection(db, 'lessons'), where('status', '==', 'pending'));
+  const live = useLiveQuery<Lesson>(q, 'pending');
+  return { ...live, data: useMemo(() => [...live.data].sort(byStart), [live.data]) };
+}
+
+/**
+ * Instructor: only their own lessons. The `instructorId ==` filter is required:
+ * firestore.rules reject any query an instructor runs without it.
+ */
+export function useMyLessons(instructorId: string | undefined, from: string, to: string) {
+  const q = instructorId
+    ? query(
+        collection(db, 'lessons'),
+        where('instructorId', '==', instructorId),
+        where('date', '>=', from),
+        where('date', '<=', to),
+      )
+    : null;
+  const live = useLiveQuery<Lesson>(q, `mine:${instructorId}:${from}:${to}`);
+  return { ...live, data: useMemo(() => [...live.data].sort(byStart), [live.data]) };
+}
+
+export function useStaff() {
+  const live = useLiveQuery<UserProfile>(collection(db, 'users'), 'users');
+  const sorted = useMemo(
+    () => [...live.data].sort((a, b) => a.firstName.localeCompare(b.firstName)),
+    [live.data],
+  );
+  const instructors = useMemo(() => sorted.filter((u) => u.role === 'instructor'), [sorted]);
+  return { ...live, data: sorted, instructors };
+}
+
+export function useClients() {
+  const live = useLiveQuery<Client>(collection(db, 'clients'), 'clients');
+  return {
+    ...live,
+    data: useMemo(() => [...live.data].sort((a, b) => a.lastName.localeCompare(b.lastName)), [live.data]),
+  };
+}
+
+export function useScheduleSettings(): ScheduleSettings {
+  const [settings, setSettings] = useState(DEFAULT_SCHEDULE);
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, 'settings', 'schedule'),
+        (snap) => setSettings({ ...DEFAULT_SCHEDULE, ...(snap.data() as Partial<ScheduleSettings>) }),
+        () => setSettings(DEFAULT_SCHEDULE),
+      ),
+    [],
+  );
+  return settings;
+}

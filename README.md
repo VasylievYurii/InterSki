@@ -1,56 +1,73 @@
-# Welcome to your Expo app 👋
+# InterSki
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Розклад занять лижної школи [Interski Poiana Brașov](https://interski.ro): Android, iOS і вебверсія на GitHub Pages з одного коду (Expo SDK 58 + Expo Router + Firebase).
 
-## Get started
+## Ролі
 
-1. Install dependencies
+| Роль | Де працює | Що може |
+|---|---|---|
+| **Адміністратор** (ресепшн) | у приміщенні, телефон/планшет/сайт | усе: розклад, клієнти, команда, статистика, підтвердження резервів |
+| **Шеф** | у приміщенні | те саме, що адміністратор |
+| **Інструктор** | на вулиці, телефон | бачить **тільки свій** розклад, резервує вільний час для себе (стає «Очікує підтвердження»), отримує push-сповіщення |
 
-   ```bash
-   npm install
-   ```
+Обмеження доступу забезпечують правила Firestore (`firestore.rules`), а не лише інтерфейс.
 
-2. Start the app
+## Дизайн
 
-   ```bash
-   npx expo start
-   ```
+Палітра й шрифт взяті з interski.ro: темно-синій `#05151b`, лаймовий `#d7ff00`, шрифт Archivo (`src/theme.tsx`).
 
-In the output, you'll find options to open the app in a
+- **Indoor** (адмін, шеф): світлий фон, щільна інформація, кнопки 48 px.
+- **Outdoor** (інструктор): темний фон без відблисків, текст на 25% більший, кнопки 72 px (зручно в рукавицях), наступне заняття великим лаймовим блоком угорі, телефон клієнта однією кнопкою.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Дані (Firestore)
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+| Колекція | Поля |
+|---|---|
+| `users/{authUid}` | role (`admin`/`boss`/`instructor`), firstName, lastName, phone, email, hourlyRate (оплата інструктору, lei/год), active, pushTokens |
+| `clients/{id}` | firstName, lastName, phone, notes |
+| `lessons/{id}` | date `YYYY-MM-DD`, startMin, durationMin, instructorId/Name, clientId/Name/Phone, discipline (`ski`/`snowboard`), participants, price (lei), status (`pending`/`confirmed`/`cancelled`), source (`admin`/`instructor`) |
+| `settings/schedule` | dayStartMin (540 = 09:00), dayEndMin (1020 = 17:00), slotMin (60) |
 
-## Get a fresh project
+Статистика (вкладка «Статистика») рахує підтверджені заняття до сьогодні за місяць: години й виплату інструкторам (години × hourlyRate), виручку, суму витрат кожного клієнта. Ціни за замовчуванням — з прайсу interski.ro, у `src/constants/pricing.ts`.
 
-When you're ready, run:
+## Перший запуск
+
+1. **Firebase**: створіть проєкт у [console.firebase.google.com](https://console.firebase.google.com) → увімкніть *Authentication → Email/Password* і *Firestore* (регіон `europe-west1` або інший у Європі) → додайте **Web app** → скопіюйте конфіг у `.env` (шаблон `.env.example`).
+2. **Правила й індекси**: `npm i -g firebase-tools`, `firebase login`, `firebase use --add`, потім `firebase deploy --only firestore`.
+3. **Перший акаунт (шеф)**: у *Authentication* створіть користувача, скопіюйте його UID → у Firestore створіть документ `users/<UID>`:
+   `role: "boss"`, `firstName`, `lastName`, `phone`, `email`, `active: true`, `pushTokens: []`.
+   Далі всі акаунти створюються в додатку, вкладка «Команда».
+4. **Запуск**: `npx @expo/agent-cli start`, відскануйте QR в Expo Go, або натисніть `w` для вебверсії.
+
+## Push-сповіщення інструкторам
+
+- Сервер: Cloud Function `functions/src/index.ts` (тригер на `lessons`): «Новий учень», «Резерв підтверджено/відхилено», «Заняття перенесено/скасовано». Потрібен тариф **Blaze**. Розгортання: `cd functions && npm install && cd .. && firebase deploy --only functions`.
+- Додаток: потрібен EAS projectId (`npx eas-cli@latest init`) і **development build** (`npx eas-cli@latest build --profile development`); в Expo Go на Android push не працює. Для iOS потрібен акаунт Apple Developer.
+
+## Вебсайт на GitHub Pages
+
+`.github/workflows/deploy-web.yml` збирає й публікує сайт при кожному push у `main`. Один раз: репозиторій назвати `InterSki` (або змінити `experiments.baseUrl` в `app.json`), *Settings → Pages → Source: GitHub Actions*, додати шість змінних `EXPO_PUBLIC_FIREBASE_*` у *Settings → Secrets and variables → Actions → Variables*, і домен `<user>.github.io` в *Firebase → Authentication → Authorized domains*.
+
+## Команди
 
 ```bash
-npm run reset-project
+npx @expo/agent-cli start        # dev-сервер
+npm run typecheck                # TypeScript
+npx expo lint                    # лінтер
+npm run export:web               # збірка сайту в dist/
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Структура
 
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```
+src/app/            маршрути (Expo Router)
+  sign-in.tsx, no-access.tsx
+  (staff)/          вкладки адміна/шефа: розклад, запити, клієнти, команда, статистика
+  book.tsx          запис клієнта (модальне вікно)
+  (instructor)/     my-schedule.tsx — екран інструктора
+src/components/     UI-компоненти
+src/lib/            firebase, auth, hooks, api, availability, notifications
+src/theme.tsx       палітра й теми indoor/outdoor
+functions/          Cloud Functions (push)
+firestore.rules     доступ за ролями
+```

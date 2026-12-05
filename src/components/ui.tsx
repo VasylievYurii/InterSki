@@ -1,0 +1,295 @@
+import { Image } from 'expo-image';
+import type { ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type TextProps,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+
+import { fonts, space, useTheme } from '@/theme';
+
+// ---------- Text ----------
+
+const variants = {
+  hero: { size: 34, font: fonts.black, lh: 1.05 },
+  title: { size: 26, font: fonts.bold, lh: 1.15 },
+  heading: { size: 19, font: fonts.bold, lh: 1.2 },
+  body: { size: 16, font: fonts.regular, lh: 1.4 },
+  label: { size: 15, font: fonts.semibold, lh: 1.3 },
+  caption: { size: 13, font: fonts.regular, lh: 1.3 },
+} as const;
+
+export type TxtVariant = keyof typeof variants;
+
+export function Txt({
+  variant = 'body',
+  color,
+  muted,
+  style,
+  ...rest
+}: TextProps & { variant?: TxtVariant; color?: string; muted?: boolean }) {
+  const t = useTheme();
+  const v = variants[variant];
+  const size = Math.round(v.size * t.fontScale);
+  return (
+    <Text
+      {...rest}
+      style={[
+        { fontFamily: v.font, fontSize: size, lineHeight: Math.round(size * v.lh), color: color ?? (muted ? t.textMuted : t.text) },
+        style,
+      ]}
+    />
+  );
+}
+
+// ---------- Button ----------
+
+type ButtonKind = 'primary' | 'secondary' | 'danger' | 'ghost';
+
+export function Button({
+  title,
+  onPress,
+  kind = 'primary',
+  disabled,
+  loading,
+  icon,
+  style,
+  testID,
+}: {
+  title: string;
+  onPress: () => void;
+  kind?: ButtonKind;
+  disabled?: boolean;
+  loading?: boolean;
+  icon?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}) {
+  const t = useTheme();
+  const colors: Record<ButtonKind, { bg: string; fg: string; border: string }> = {
+    primary: { bg: t.primary, fg: t.onPrimary, border: t.primary },
+    secondary: { bg: 'transparent', fg: t.text, border: t.text },
+    danger: { bg: 'transparent', fg: t.danger, border: t.danger },
+    ghost: { bg: 'transparent', fg: t.text, border: 'transparent' },
+  };
+  const c = colors[kind];
+  const off = disabled || loading;
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!off }}
+      disabled={off}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        {
+          minHeight: t.touch,
+          borderRadius: t.radius,
+          backgroundColor: c.bg,
+          borderColor: c.border,
+          opacity: off ? 0.45 : pressed ? 0.75 : 1,
+        },
+        style,
+      ]}>
+      {loading ? (
+        <ActivityIndicator color={c.fg} />
+      ) : (
+        <>
+          {icon}
+          <Txt variant="label" color={c.fg} style={{ fontFamily: fonts.bold }}>
+            {title}
+          </Txt>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+// ---------- Chip (selectable pill) ----------
+
+export function Chip({
+  label,
+  selected,
+  onPress,
+  style,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress: () => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.chip,
+        {
+          minHeight: Math.max(40, t.touch - 8),
+          backgroundColor: selected ? t.accent : t.surface,
+          borderColor: selected ? t.accent : t.line,
+          opacity: pressed ? 0.75 : 1,
+        },
+        style,
+      ]}>
+      <Txt variant="label" color={selected ? t.onAccent : t.text}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+// ---------- Field ----------
+
+export function Field({ label, style, ...input }: TextInputProps & { label: string }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: space.xs }}>
+      <Txt variant="caption" muted>
+        {label}
+      </Txt>
+      <TextInput
+        placeholderTextColor={t.textMuted}
+        {...input}
+        style={[
+          styles.input,
+          {
+            minHeight: t.touch,
+            borderRadius: t.radius,
+            borderColor: t.line,
+            backgroundColor: t.surface,
+            color: t.text,
+            fontSize: Math.round(16 * t.fontScale),
+          },
+          style as StyleProp<TextStyle>,
+        ]}
+      />
+    </View>
+  );
+}
+
+// ---------- Layout ----------
+
+export function Screen({
+  children,
+  scroll = true,
+  edges = ['top', 'left', 'right'],
+  contentStyle,
+}: {
+  children: ReactNode;
+  scroll?: boolean;
+  edges?: Edge[];
+  contentStyle?: StyleProp<ViewStyle>;
+}) {
+  const t = useTheme();
+  const inner = [styles.content, contentStyle];
+  return (
+    <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: t.bg }}>
+      {scroll ? (
+        <ScrollView contentContainerStyle={inner} keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
+      ) : (
+        <View style={[{ flex: 1 }, inner]}>{children}</View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const t = useTheme();
+  return (
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: t.surface, borderColor: t.line, borderRadius: t.radius },
+        style,
+      ]}>
+      {children}
+    </View>
+  );
+}
+
+export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.row, style]}>{children}</View>;
+}
+
+export function Empty({ text }: { text: string }) {
+  return (
+    <View style={styles.empty}>
+      <Txt muted style={{ textAlign: 'center' }}>
+        {text}
+      </Txt>
+    </View>
+  );
+}
+
+export function ErrorText({ text }: { text: string | null | undefined }) {
+  const t = useTheme();
+  if (!text) return null;
+  return (
+    <Txt variant="label" color={t.danger}>
+      {text}
+    </Txt>
+  );
+}
+
+export function Loading() {
+  const t = useTheme();
+  return (
+    <View style={styles.empty}>
+      <ActivityIndicator color={t.text} size="large" />
+    </View>
+  );
+}
+
+/** The interski.ro wordmark (navy background baked into the SVG). */
+export function Logo({ height = 40 }: { height?: number }) {
+  return (
+    <Image
+      source={require('@/assets/brand/interski-logo.svg')}
+      style={{ height, aspectRatio: 5 }}
+      contentFit="contain"
+      accessibilityLabel="InterSki"
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.xl,
+    borderWidth: 2,
+  },
+  chip: {
+    justifyContent: 'center',
+    paddingHorizontal: space.lg,
+    borderRadius: 999,
+    borderWidth: 1.5,
+  },
+  input: {
+    borderWidth: 1.5,
+    paddingHorizontal: space.lg,
+    fontFamily: fonts.regular,
+  },
+  content: { padding: space.lg, gap: space.lg, width: '100%', maxWidth: 1100, alignSelf: 'center' },
+  card: { padding: space.lg, gap: space.sm, borderWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
+  empty: { padding: space.xxl, alignItems: 'center', justifyContent: 'center' },
+});

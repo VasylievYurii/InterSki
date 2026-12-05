@@ -41,3 +41,10 @@ example
 # generated native folders
 /ios
 /android
+
+# InterSki
+.env
+functions/lib/
+functions/node_modules/
+.firebase/
+*-debug.log
