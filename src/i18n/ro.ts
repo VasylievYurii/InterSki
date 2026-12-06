@@ -133,6 +133,7 @@ export const ro: Record<StringKey, string> = {
   wa_number: 'Număr WhatsApp (opțional)',
   wa_short: 'WhatsApp: {phone}',
   contact_call: 'Sună',
+  contact_whatsappOnly: 'Apeluri și mesaje doar pe WhatsApp',
   contact_choose: '{phone}: sună sau scrie pe WhatsApp',
   team_tapToEdit: 'Deschide contul pentru editare',
   team_save: 'Salvează',

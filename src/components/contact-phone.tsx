@@ -12,7 +12,8 @@ const WHATSAPP_GREEN = '#25d366';
 
 /**
  * A phone number you can act on. Tapping it calls; when the person is on WhatsApp it
- * first opens two choices, "Call" and "WhatsApp".
+ * first opens two choices, "Call" and "WhatsApp". `whatsappOnly` (the owner) skips the
+ * phone: the tap opens WhatsApp, where they take both calls and messages.
  */
 export function ContactPhone({
   phone,
@@ -21,6 +22,7 @@ export function ContactPhone({
   kind = 'secondary',
   style,
   textColor,
+  whatsappOnly,
 }: {
   phone: string;
   /** Number to message on WhatsApp; '' when there is none. */
@@ -31,6 +33,7 @@ export function ContactPhone({
   kind?: 'primary' | 'secondary' | 'link';
   style?: Parameters<typeof Button>[0]['style'];
   textColor?: string;
+  whatsappOnly?: boolean;
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -39,7 +42,9 @@ export function ContactPhone({
   const hasWhatsApp = !!whatsapp;
   if (!phone && !whatsapp) return null;
 
-  const toggle = () => (hasWhatsApp ? setOpen(!open) : call());
+  const onlyWhatsApp = !!whatsappOnly && hasWhatsApp;
+  const toggle = () =>
+    onlyWhatsApp ? Linking.openURL(whatsappHref(whatsapp!)) : hasWhatsApp ? setOpen(!open) : call();
   const label = title ?? (phone || whatsapp || '');
 
   return (
@@ -47,7 +52,13 @@ export function ContactPhone({
       {kind === 'link' ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={hasWhatsApp ? tr('contact_choose', { phone: label }) : label}
+          accessibilityLabel={
+            onlyWhatsApp
+              ? `${label}: ${tr('contact_whatsappOnly')}`
+              : hasWhatsApp
+                ? tr('contact_choose', { phone: label })
+                : label
+          }
           onPress={toggle}
           hitSlop={8}
           style={({ pressed }) => ({
@@ -57,14 +68,23 @@ export function ContactPhone({
             opacity: pressed ? 0.6 : 1,
           })}>
           <Row style={{ gap: 8, flexWrap: 'nowrap' }}>
-            <Ionicons name="call-outline" size={18} color={t.text} />
+            <Ionicons
+              name={onlyWhatsApp ? 'logo-whatsapp' : 'call-outline'}
+              size={18}
+              color={onlyWhatsApp ? WHATSAPP_GREEN : t.text}
+            />
             <Txt variant="label" style={{ textDecorationLine: 'underline' }}>
               {label}
             </Txt>
-            {hasWhatsApp ? (
+            {hasWhatsApp && !onlyWhatsApp ? (
               <Ionicons name="logo-whatsapp" size={18} color={WHATSAPP_GREEN} />
             ) : null}
           </Row>
+          {onlyWhatsApp ? (
+            <Txt variant="caption" muted>
+              {tr('contact_whatsappOnly')}
+            </Txt>
+          ) : null}
         </Pressable>
       ) : (
         <Button
@@ -84,7 +104,7 @@ export function ContactPhone({
         />
       )}
       {open ? (
-        <Row style={{ flexWrap: 'nowrap' }}>
+        <Row style={{ flexWrap: 'nowrap', marginBottom: space.sm }}>
           {phone ? (
             <Button
               title={tr('contact_call')}

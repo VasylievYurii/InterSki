@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { ContactPhone } from '@/components/contact-phone';
 import { PhoneField } from '@/components/phone-field';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
@@ -9,7 +9,7 @@ import { useI18n } from '@/i18n';
 import { createStaffAccount, updateStaff } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useStaff } from '@/lib/hooks';
-import { optionalPhone } from '@/lib/phone';
+import { optionalPhone, whatsappOf } from '@/lib/phone';
 import { describePresence, presenceOf, useNow, type Presence } from '@/lib/presence';
 import { fullName, roleLabelKey, type Role, type UserProfile } from '@/lib/types';
 import { space, useTheme } from '@/theme';
@@ -176,13 +176,12 @@ function StaffCard({
   now: number;
   onError: (e: string | null) => void;
 }) {
-  const th = useTheme();
   const { t, locale } = useI18n();
   const presence = presenceOf(u, now);
   const [editing, setEditing] = useState(false);
   // Other staff can't touch the owner's account (firestore.rules); the owner can edit their own.
   const canEdit = isMe || !u.owner;
-  const whatsappNumber = u.phoneOnWhatsApp ? u.phone : u.whatsapp;
+  const whatsappNumber = whatsappOf(u);
 
   // Tap the card to edit it; while editing, taps go to the form instead.
   return (
@@ -211,20 +210,13 @@ function StaffCard({
         ) : (
           <>
             <View style={{ gap: 2 }}>
-              {u.phone ? (
-                <Row style={{ gap: 6 }}>
-                  <Txt muted>{u.phone}</Txt>
-                  {u.phoneOnWhatsApp ? (
-                    <Ionicons
-                      name="logo-whatsapp"
-                      size={16}
-                      color={th.success}
-                      accessibilityLabel="WhatsApp"
-                    />
-                  ) : null}
-                </Row>
-              ) : null}
-              {whatsappNumber && !u.phoneOnWhatsApp ? (
+              <ContactPhone
+                phone={u.phone ?? ''}
+                whatsapp={whatsappNumber}
+                whatsappOnly={!!u.owner}
+                kind="link"
+              />
+              {whatsappNumber && u.phone && !u.phoneOnWhatsApp ? (
                 <Txt muted>{t('wa_short', { phone: whatsappNumber })}</Txt>
               ) : null}
               <Txt muted>{u.email}</Txt>

@@ -132,6 +132,7 @@ export const en = {
   wa_number: 'WhatsApp number (optional)',
   wa_short: 'WhatsApp: {phone}',
   contact_call: 'Call',
+  contact_whatsappOnly: 'Calls and messages on WhatsApp only',
   contact_choose: '{phone}: call or message on WhatsApp',
   team_tapToEdit: 'Opens the account for editing',
   team_save: 'Save',
