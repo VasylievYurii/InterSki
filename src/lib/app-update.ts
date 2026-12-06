@@ -75,7 +75,7 @@ function useWebUpdate(): AvailableUpdate | null {
 function useNativeUpdate(signedIn: boolean): AvailableUpdate | null {
   const [release, setRelease] = useState<AppRelease | null>(null);
   useEffect(() => {
-    if (Platform.OS === 'web' || !signedIn) return;
+    if (__DEV__ || Platform.OS === 'web' || !signedIn) return;
     const unsub = onSnapshot(
       doc(db, 'settings', 'app'),
       (snap) => setRelease((snap.data() as AppRelease | undefined) ?? null),
@@ -84,7 +84,8 @@ function useNativeUpdate(signedIn: boolean): AvailableUpdate | null {
     return unsub;
   }, [signedIn]);
 
-  if (Platform.OS === 'web' || !release?.version) return null;
+  // The development build runs whatever code is on the dev server: nothing to update.
+  if (__DEV__ || Platform.OS === 'web' || !release?.version) return null;
   if (compareVersions(currentVersion(), release.version) >= 0) return null;
   const url = (Platform.OS === 'ios' ? release.iosUrl : release.androidUrl) || null;
   return { kind: 'native', version: release.version, url };
