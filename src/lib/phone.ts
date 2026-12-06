@@ -15,8 +15,18 @@ export function normalizePhone(input: string): string | null {
 
 export const isValidPhone = (input: string) => normalizePhone(input) !== null;
 
+/** '' for an empty optional number, null for a wrong one, else the normalized number. */
+export const optionalPhone = (v: string) => (v.trim() ? normalizePhone(v) : '');
+
 /** For tel: links: + and digits only. */
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
+
+/** Opens a WhatsApp chat with the number (app if installed, else the website). */
+export const whatsappHref = (phone: string) => `https://wa.me/${phone.replace(/\D/g, '')}`;
+
+/** The number to message on WhatsApp: the phone itself, a separate one, or ''. */
+export const whatsappOf = (p: { phone?: string; phoneOnWhatsApp?: boolean; whatsapp?: string }) =>
+  (p.phoneOnWhatsApp ? p.phone : p.whatsapp) || '';
 
 /**
  * Search by phone regardless of spaces, dashes or a leading 0:

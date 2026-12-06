@@ -3,13 +3,15 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable } from 'react-native';
 
 import { ClientProfilePicker } from '@/components/client-profile';
+import { ContactPhone } from '@/components/contact-phone';
 import { PhoneField } from '@/components/phone-field';
+import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { StatusBadge } from '@/components/status-badge';
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { updateClient, updateLesson } from '@/lib/api';
 import { useClient, useClientLessons } from '@/lib/hooks';
-import { normalizePhone } from '@/lib/phone';
+import { normalizePhone, optionalPhone, whatsappOf } from '@/lib/phone';
 import { fmtDayLong, fmtRange, todayISO } from '@/lib/time';
 import { clientCopy, isValidEmail, type Client, type Lesson } from '@/lib/types';
 
@@ -48,6 +50,7 @@ function ClientForm({ client }: { client: Client }) {
     firstName: client.firstName,
     lastName: client.lastName,
     phone: client.phone,
+    whatsapp: client.whatsapp ?? '',
     email: client.email ?? '',
     notes: client.notes ?? '',
   });
@@ -55,14 +58,18 @@ function ClientForm({ client }: { client: Client }) {
     level: client.level ?? null,
     ageGroup: client.ageGroup ?? null,
   });
+  const [onWhatsApp, setOnWhatsApp] = useState(client.phoneOnWhatsApp ?? false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const phone = normalizePhone(form.phone);
+  const whatsapp = onWhatsApp ? '' : optionalPhone(form.whatsapp);
   const next = {
     firstName: form.firstName.trim(),
     lastName: form.lastName.trim(),
     phone: phone ?? '',
+    phoneOnWhatsApp: onWhatsApp,
+    whatsapp: whatsapp ?? '',
     email: form.email.trim().toLowerCase(),
     notes: form.notes.trim(),
     ...profile,
@@ -71,11 +78,14 @@ function ClientForm({ client }: { client: Client }) {
     next.firstName !== client.firstName ||
     next.lastName !== client.lastName ||
     next.phone !== client.phone ||
+    next.phoneOnWhatsApp !== client.phoneOnWhatsApp ||
+    next.whatsapp !== (client.whatsapp ?? '') ||
     next.email !== (client.email ?? '') ||
     next.notes !== (client.notes ?? '') ||
     next.level !== (client.level ?? null) ||
     next.ageGroup !== (client.ageGroup ?? null);
-  const canSave = changed && !!next.firstName && !!phone && isValidEmail(next.email);
+  const canSave =
+    changed && !!next.firstName && !!phone && whatsapp !== null && isValidEmail(next.email);
 
   const save = async () => {
     setBusy(true);
@@ -92,6 +102,7 @@ function ClientForm({ client }: { client: Client }) {
           l.status !== 'cancelled' &&
           (l.clientName !== copy.clientName ||
             l.clientPhone !== copy.clientPhone ||
+            (l.clientWhatsApp ?? '') !== copy.clientWhatsApp ||
             (l.clientLevel ?? null) !== copy.clientLevel ||
             (l.clientAge ?? null) !== copy.clientAge ||
             (l.clientNotes ?? '') !== copy.clientNotes),
@@ -112,6 +123,7 @@ function ClientForm({ client }: { client: Client }) {
 
   return (
     <Screen edges={['left', 'right', 'bottom']}>
+      <ContactPhone phone={client.phone} whatsapp={whatsappOf(client)} />
       <Card>
         <Row style={{ alignItems: 'flex-start' }}>
           <Field label={t('firstName')} value={form.firstName} onChangeText={set('firstName')} />
@@ -126,6 +138,14 @@ function ClientForm({ client }: { client: Client }) {
             onChangeText={set('email')}
           />
         </Row>
+        <WhatsAppFields
+          phone={form.phone}
+          onWhatsApp={onWhatsApp}
+          setOnWhatsApp={setOnWhatsApp}
+          whatsapp={form.whatsapp}
+          setWhatsapp={set('whatsapp')}
+        />
+        {whatsapp === null ? <ErrorText text={t('phone_invalid')} /> : null}
         {isValidEmail(form.email) ? null : <ErrorText text={t('clients_invalidEmail')} />}
         <ClientProfilePicker value={profile} onChange={setProfile} />
         <Field label={t('client_notes')} value={form.notes} onChangeText={set('notes')} multiline />

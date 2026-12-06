@@ -10,13 +10,14 @@ import {
 import { DayStrip } from '@/components/day-strip';
 import { LessonAudit } from '@/components/lesson-audit';
 import { PhoneField } from '@/components/phone-field';
+import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { Button, Card, Chip, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { suggestedPrice } from '@/constants/pricing';
 import { useI18n } from '@/i18n';
 import { cancelLesson, createClient, createLesson, updateLesson } from '@/lib/api';
 import { freeInstructors, slotStarts } from '@/lib/availability';
 import { useClients, useLesson, useLessonsOnDate, useScheduleSettings, useStaff } from '@/lib/hooks';
-import { normalizePhone, phoneMatches } from '@/lib/phone';
+import { normalizePhone, optionalPhone, phoneMatches } from '@/lib/phone';
 import { fmtTime, todayISO } from '@/lib/time';
 import {
   clientCopy,
@@ -93,7 +94,14 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         }
       : null,
   );
-  const [newClient, setNewClient] = useState({ firstName: '', lastName: '', phone: '', email: '' });
+  const [newClient, setNewClient] = useState({
+    firstName: '',
+    lastName: '',
+    phone: '',
+    whatsapp: '',
+    email: '',
+  });
+  const [newOnWhatsApp, setNewOnWhatsApp] = useState(true);
   const [newProfile, setNewProfile] = useState<ClientProfile>({ level: null, ageGroup: null });
   const [instructorId, setInstructorId] = useState<string | null>(lesson?.instructorId ?? null);
 
@@ -133,7 +141,9 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   }, [search, clients.data]);
 
   const newPhone = normalizePhone(newClient.phone);
-  const newClientValid = newClient.firstName.trim() && newPhone && isValidEmail(newClient.email);
+  const newWhatsApp = newOnWhatsApp ? '' : optionalPhone(newClient.whatsapp);
+  const newClientValid =
+    newClient.firstName.trim() && newPhone && newWhatsApp !== null && isValidEmail(newClient.email);
   // An instructor's own reservation may have no client yet: editing can keep it that way.
   const canSave =
     startMin !== null && (client || newClientValid || editing) && Number(price) >= 0;
@@ -153,6 +163,8 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           firstName: newClient.firstName.trim(),
           lastName: newClient.lastName.trim(),
           phone: newPhone,
+          phoneOnWhatsApp: newOnWhatsApp,
+          whatsapp: newWhatsApp ?? '',
           email: newClient.email.trim().toLowerCase(),
           ...newProfile,
         };
@@ -262,6 +274,14 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
               onChangeText={(v) => setNewClient({ ...newClient, email: v })}
             />
           </Row>
+          <WhatsAppFields
+            phone={newClient.phone}
+            onWhatsApp={newOnWhatsApp}
+            setOnWhatsApp={setNewOnWhatsApp}
+            whatsapp={newClient.whatsapp}
+            setWhatsapp={(v) => setNewClient({ ...newClient, whatsapp: v })}
+          />
+          {newWhatsApp === null ? <ErrorText text={t('phone_invalid')} /> : null}
           {isValidEmail(newClient.email) ? null : <ErrorText text={t('clients_invalidEmail')} />}
           <ClientProfilePicker value={newProfile} onChange={setNewProfile} />
         </>

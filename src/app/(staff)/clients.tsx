@@ -1,21 +1,23 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import {
   ClientProfileInfo,
   ClientProfilePicker,
   type ClientProfile,
 } from '@/components/client-profile';
+import { ContactPhone } from '@/components/contact-phone';
 import { PhoneField } from '@/components/phone-field';
+import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { createClient } from '@/lib/api';
 import { useClients } from '@/lib/hooks';
-import { normalizePhone, phoneMatches } from '@/lib/phone';
+import { normalizePhone, optionalPhone, phoneMatches, whatsappOf } from '@/lib/phone';
 import { fullName, isValidEmail } from '@/lib/types';
 
-const EMPTY = { firstName: '', lastName: '', phone: '', email: '', notes: '' };
+const EMPTY = { firstName: '', lastName: '', phone: '', whatsapp: '', email: '', notes: '' };
 const NO_PROFILE = { level: null, ageGroup: null };
 
 export default function Clients() {
@@ -24,6 +26,7 @@ export default function Clients() {
   const [search, setSearch] = useState('');
   const [form, setForm] = useState(EMPTY);
   const [profile, setProfile] = useState<ClientProfile>(NO_PROFILE);
+  const [onWhatsApp, setOnWhatsApp] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,9 +43,10 @@ export default function Clients() {
 
   const emailOk = isValidEmail(form.email);
   const phone = normalizePhone(form.phone);
+  const whatsapp = onWhatsApp ? '' : optionalPhone(form.whatsapp);
 
   const add = async () => {
-    if (!phone) return;
+    if (!phone || whatsapp === null) return;
     setBusy(true);
     setError(null);
     try {
@@ -50,12 +54,15 @@ export default function Clients() {
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
         phone,
+        phoneOnWhatsApp: onWhatsApp,
+        whatsapp,
         email: form.email.trim().toLowerCase(),
         notes: form.notes.trim(),
         ...profile,
       });
       setForm(EMPTY);
       setProfile(NO_PROFILE);
+      setOnWhatsApp(true);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -88,6 +95,14 @@ export default function Clients() {
             onChangeText={(v) => setForm({ ...form, email: v })}
           />
         </Row>
+        <WhatsAppFields
+          phone={form.phone}
+          onWhatsApp={onWhatsApp}
+          setOnWhatsApp={setOnWhatsApp}
+          whatsapp={form.whatsapp}
+          setWhatsapp={(v) => setForm({ ...form, whatsapp: v })}
+        />
+        {whatsapp === null ? <ErrorText text={t('phone_invalid')} /> : null}
         <ClientProfilePicker value={profile} onChange={setProfile} />
         <Field
           label={t('client_notes')}
@@ -100,7 +115,7 @@ export default function Clients() {
           title={t('add')}
           onPress={add}
           loading={busy}
-          disabled={!form.firstName.trim() || !phone || !emailOk}
+          disabled={!form.firstName.trim() || !phone || whatsapp === null || !emailOk}
         />
       </Card>
 
@@ -126,7 +141,10 @@ export default function Clients() {
           style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
           <Card>
             <Txt variant="label">{fullName(c)}</Txt>
-            <Txt muted>{[c.phone, c.email].filter(Boolean).join(' · ')}</Txt>
+            <View style={{ alignItems: 'flex-start' }}>
+              <ContactPhone phone={c.phone} whatsapp={whatsappOf(c)} kind="link" />
+            </View>
+            {c.email ? <Txt muted>{c.email}</Txt> : null}
             <ClientProfileInfo level={c.level} ageGroup={c.ageGroup} notes={c.notes} />
           </Card>
         </Pressable>

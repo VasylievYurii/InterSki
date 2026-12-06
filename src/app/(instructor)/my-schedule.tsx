@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ClientProfileInfo } from '@/components/client-profile';
+import { ContactPhone } from '@/components/contact-phone';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { StatusBadge } from '@/components/status-badge';
 import { Button, Card, Chip, ErrorText, Field, Logo, Row, Screen, Txt } from '@/components/ui';
@@ -16,7 +17,6 @@ import {
 import { useAuth } from '@/lib/auth';
 import { isInstructorFree, slotStarts } from '@/lib/availability';
 import { useMyLessons, useScheduleSettings } from '@/lib/hooks';
-import { telHref } from '@/lib/phone';
 import { onNotificationOpened, registerForPush } from '@/lib/notifications';
 import {
   addDays,
@@ -152,9 +152,13 @@ function NextLesson({ lesson }: { lesson: Lesson }) {
         big
       />
       {lesson.clientPhone ? (
-        <Button
-          title={tr('me_call', { phone: lesson.clientPhone })}
-          onPress={() => Linking.openURL(telHref(lesson.clientPhone))}
+        <ContactPhone
+          phone={lesson.clientPhone}
+          whatsapp={lesson.clientWhatsApp}
+          // With WhatsApp the tap offers both, so the button shows just the number.
+          title={
+            lesson.clientWhatsApp ? lesson.clientPhone : tr('me_call', { phone: lesson.clientPhone })
+          }
           style={{ backgroundColor: t.bg, borderColor: t.bg }}
           textColor={t.text}
         />
@@ -219,11 +223,7 @@ function DayTimeline({
                 big
               />
               {covering.clientPhone ? (
-                <Button
-                  title={covering.clientPhone}
-                  kind="secondary"
-                  onPress={() => Linking.openURL(telHref(covering.clientPhone))}
-                />
+                <ContactPhone phone={covering.clientPhone} whatsapp={covering.clientWhatsApp} />
               ) : null}
               <ChangePanel lesson={covering} />
             </Card>

@@ -50,6 +50,10 @@ export type Client = {
   firstName: string;
   lastName: string;
   phone: string;
+  /** The phone number above is on WhatsApp. */
+  phoneOnWhatsApp?: boolean;
+  /** A separate WhatsApp number, when the phone isn't on WhatsApp. Empty = none. */
+  whatsapp?: string;
   email?: string;
   level?: SkiLevel | null;
   ageGroup?: AgeGroup | null;
@@ -145,6 +149,8 @@ export type Lesson = {
   clientId: string | null;
   clientName: string;
   clientPhone: string;
+  /** The client's number to message on WhatsApp ('' = not on WhatsApp). */
+  clientWhatsApp?: string;
   clientLevel?: SkiLevel | null;
   clientAge?: AgeGroup | null;
   clientNotes?: string;
@@ -201,6 +207,7 @@ export const clientCopy = (c: Omit<Client, 'id'> & { id: string | null }) => ({
   clientId: c.id,
   clientName: fullName(c),
   clientPhone: c.phone,
+  clientWhatsApp: (c.phoneOnWhatsApp ? c.phone : c.whatsapp) || '',
   clientLevel: c.level ?? null,
   clientAge: c.ageGroup ?? null,
   clientNotes: c.notes ?? '',

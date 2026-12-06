@@ -56,8 +56,18 @@ async function actor() {
 }
 
 /** A history entry. Client clock: serverTimestamp() is not allowed inside arrays. */
-function change(a: { id: string; name: string }, action: LessonAction, fields?: LessonField[]): LessonChange {
-  return { at: Timestamp.now(), by: a.id, byName: a.name, action, ...(fields?.length ? { fields } : {}) };
+function change(
+  a: { id: string; name: string },
+  action: LessonAction,
+  fields?: LessonField[],
+): LessonChange {
+  return {
+    at: Timestamp.now(),
+    by: a.id,
+    byName: a.name,
+    action,
+    ...(fields?.length ? { fields } : {}),
+  };
 }
 
 // ---------- Clients (staff only) ----------
@@ -78,7 +88,15 @@ export async function createClient(input: Omit<Client, 'id'>) {
 
 type ClientFields = Pick<
   Client,
-  'firstName' | 'lastName' | 'phone' | 'email' | 'notes' | 'level' | 'ageGroup'
+  | 'firstName'
+  | 'lastName'
+  | 'phone'
+  | 'phoneOnWhatsApp'
+  | 'whatsapp'
+  | 'email'
+  | 'notes'
+  | 'level'
+  | 'ageGroup'
 >;
 
 /** Staff edits a client; the change is signed like lesson edits. */
@@ -293,7 +311,11 @@ export async function createStaffAccount(params: {
     pushTokens: [],
   };
   if (data.payPercent === undefined) delete data.payPercent;
-  await setDoc(doc(db, 'users', cred.user.uid), { ...data, createdAt: serverTimestamp(), createdBy: uid() });
+  await setDoc(doc(db, 'users', cred.user.uid), {
+    ...data,
+    createdAt: serverTimestamp(),
+    createdBy: uid(),
+  });
   return cred.user.uid;
 }
 

@@ -76,7 +76,7 @@ service cloud.firestore {
     // Clients (names, phones, spend) are visible to staff only.
     match /clients/{id} {
       allow read, delete: if isStaff();
-      allow create, update: if isStaff() && phoneOk('phone', false);
+      allow create, update: if isStaff() && phoneOk('phone', false) && phoneOk('whatsapp', true);
     }
 
     match /settings/{id} {
@@ -101,10 +101,10 @@ service cloud.firestore {
 
       allow create: if isStaff()
         && request.resource.data.createdBy == request.auth.uid
-        && phoneOk('clientPhone', true);
+        && phoneOk('clientPhone', true) && phoneOk('clientWhatsApp', true);
 
       allow update: if isStaff()
-        && phoneOk('clientPhone', true)
+        && phoneOk('clientPhone', true) && phoneOk('clientWhatsApp', true)
         && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.get('createdByName', null) == resource.data.get('createdByName', null)

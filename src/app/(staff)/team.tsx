@@ -3,12 +3,13 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { PhoneField } from '@/components/phone-field';
-import { Button, Card, Checkbox, Chip, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
+import { WhatsAppFields } from '@/components/whatsapp-fields';
+import { Button, Card, Chip, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { createStaffAccount, updateStaff } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useStaff } from '@/lib/hooks';
-import { normalizePhone } from '@/lib/phone';
+import { optionalPhone } from '@/lib/phone';
 import { describePresence, presenceOf, useNow, type Presence } from '@/lib/presence';
 import { fullName, roleLabelKey, type Role, type UserProfile } from '@/lib/types';
 import { space, useTheme } from '@/theme';
@@ -29,9 +30,6 @@ const parsePercent = (v: string) => {
   const n = Number(v.trim().replace(',', '.'));
   return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
 };
-
-/** '' for an empty optional number, null for a wrong one, else the normalized number. */
-const optionalPhone = (v: string) => (v.trim() ? normalizePhone(v) : '');
 
 export default function Team() {
   const { t } = useI18n();
@@ -167,34 +165,6 @@ export default function Team() {
   );
 }
 
-/** "This number is on WhatsApp", or a separate WhatsApp number when it isn't. */
-function WhatsAppFields({
-  phone,
-  onWhatsApp,
-  setOnWhatsApp,
-  whatsapp,
-  setWhatsapp,
-}: {
-  phone: string;
-  onWhatsApp: boolean;
-  setOnWhatsApp: (v: boolean) => void;
-  whatsapp: string;
-  setWhatsapp: (v: string) => void;
-}) {
-  const { t } = useI18n();
-  if (!phone.trim()) return null;
-  return (
-    <>
-      <Checkbox label={t('team_phoneOnWhatsApp')} checked={onWhatsApp} onChange={setOnWhatsApp} />
-      {!onWhatsApp ? (
-        <Row style={{ alignItems: 'flex-start' }}>
-          <PhoneField label={t('team_whatsapp')} value={whatsapp} onChangeText={setWhatsapp} />
-        </Row>
-      ) : null}
-    </>
-  );
-}
-
 function StaffCard({
   user: u,
   isMe,
@@ -255,7 +225,7 @@ function StaffCard({
                 </Row>
               ) : null}
               {whatsappNumber && !u.phoneOnWhatsApp ? (
-                <Txt muted>{t('team_whatsappShort', { phone: whatsappNumber })}</Txt>
+                <Txt muted>{t('wa_short', { phone: whatsappNumber })}</Txt>
               ) : null}
               <Txt muted>{u.email}</Txt>
               {u.role === 'instructor' && u.payPercent ? (
