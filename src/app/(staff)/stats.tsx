@@ -1,10 +1,13 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { Button, Card, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { useLessonsBetween, useStaff } from '@/lib/hooks';
 import { addDays, fmtHours, fmtMonth, monthRange, todayISO } from '@/lib/time';
 import { fullName } from '@/lib/types';
+import { useTheme } from '@/theme';
 
 /**
  * Counts confirmed lessons up to today (past = worked).
@@ -12,6 +15,7 @@ import { fullName } from '@/lib/types';
  */
 export default function Stats() {
   const { t, locale } = useI18n();
+  const th = useTheme();
   const [anchor, setAnchor] = useState(todayISO());
   const { from, to } = monthRange(anchor);
   const lessons = useLessonsBetween(from, to);
@@ -54,12 +58,28 @@ export default function Stats() {
 
   return (
     <Screen edges={['left', 'right']}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Button title="‹" kind="secondary" onPress={() => setAnchor(addDays(from, -1))} />
-        <Txt variant="title" style={{ textTransform: 'capitalize' }}>
+      <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+        <Button
+          title=""
+          kind="secondary"
+          style={styles.navButton}
+          icon={<Ionicons name="chevron-back" size={24} color={th.text} />}
+          accessibilityLabel={t('calendar_prev')}
+          onPress={() => setAnchor(addDays(from, -1))}
+        />
+        <Txt
+          variant="title"
+          style={{ textTransform: 'capitalize', flexShrink: 1, textAlign: 'center' }}>
           {fmtMonth(anchor, locale)}
         </Txt>
-        <Button title="›" kind="secondary" onPress={() => setAnchor(addDays(to, 1))} />
+        <Button
+          title=""
+          kind="secondary"
+          style={styles.navButton}
+          icon={<Ionicons name="chevron-forward" size={24} color={th.text} />}
+          accessibilityLabel={t('calendar_next')}
+          onPress={() => setAnchor(addDays(to, 1))}
+        />
       </Row>
       <ErrorText text={lessons.error} />
 
@@ -113,3 +133,8 @@ export default function Stats() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  // Square month arrows, so the month name keeps the middle of the row.
+  navButton: { width: 64, paddingHorizontal: 0 },
+});

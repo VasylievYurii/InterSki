@@ -1,8 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import type { ComponentProps, ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,6 +21,9 @@ import {
   TextInput,
   useWindowDimensions,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
   type StyleProp,
   type TextInputProps,
   type TextProps,
@@ -121,9 +135,11 @@ export function Button({
       ) : (
         <>
           {icon}
-          <Txt variant="label" color={c.fg} style={{ fontFamily: fonts.bold }}>
-            {title}
-          </Txt>
+          {title ? (
+            <Txt variant="label" color={c.fg} style={{ fontFamily: fonts.bold }}>
+              {title}
+            </Txt>
+          ) : null}
         </>
       )}
     </Pressable>
@@ -219,6 +235,7 @@ export function useFieldWidth(): ViewStyle | undefined {
 export function Field({ label, style, ...input }: TextInputProps & { label: string }) {
   const t = useTheme();
   const width = useFieldWidth();
+  const revealFocused = useContext(KeyboardReveal);
   return (
     <View style={[{ gap: space.xs }, width]}>
       <Txt variant="caption" muted>
@@ -227,6 +244,10 @@ export function Field({ label, style, ...input }: TextInputProps & { label: stri
       <TextInput
         placeholderTextColor={t.textMuted}
         {...input}
+        onFocus={(e) => {
+          input.onFocus?.(e);
+          revealFocused();
+        }}
         style={[
           styles.input,
           {
@@ -246,6 +267,63 @@ export function Field({ label, style, ...input }: TextInputProps & { label: stri
 
 // ---------- Layout ----------
 
+/** Space kept between the focused field and the keyboard: room for a hint or error under it. */
+const KEYBOARD_GAP = 72;
+
+/** Lets a Field ask its Screen to scroll it above the keyboard when it gets focus. */
+const KeyboardReveal = createContext<() => void>(() => {});
+
+/**
+ * Keeps the focused field above the keyboard. Expo apps on Android are edge-to-edge,
+ * so the window no longer shrinks for the keyboard: the screen adds bottom room the
+ * size of the keyboard and scrolls the focused field up, measured in window
+ * coordinates so headers and tab bars need no offsets.
+ */
+function useKeyboardAwareScroll() {
+  const ref = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  const keyboardTop = useRef<number | null>(null);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  const reveal = useCallback(() => {
+    const top = keyboardTop.current;
+    if (top === null) return;
+    // Wait a frame so the added bottom room is laid out before scrolling into it.
+    setTimeout(() => {
+      const input = TextInput.State.currentlyFocusedInput();
+      input?.measureInWindow((_x, y, _w, h) => {
+        const overlap = y + h + KEYBOARD_GAP - top;
+        if (overlap > 0) {
+          ref.current?.scrollTo({ y: offset.current + overlap, animated: true });
+        }
+      });
+    }, 60);
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const show = Keyboard.addListener('keyboardDidShow', (e) => {
+      keyboardTop.current = e.endCoordinates.screenY;
+      setKeyboardHeight(e.endCoordinates.height);
+      reveal();
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
+      keyboardTop.current = null;
+      setKeyboardHeight(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [reveal]);
+
+  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    offset.current = e.nativeEvent.contentOffset.y;
+  }, []);
+
+  return { ref, keyboardHeight, reveal, onScroll };
+}
+
 export function Screen({
   children,
   scroll = true,
@@ -258,13 +336,24 @@ export function Screen({
   contentStyle?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
+  const { ref, keyboardHeight, reveal, onScroll } = useKeyboardAwareScroll();
   const inner = [styles.content, contentStyle];
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: t.bg }}>
       {scroll ? (
-        <ScrollView contentContainerStyle={inner} keyboardShouldPersistTaps="handled">
-          {children}
-        </ScrollView>
+        <KeyboardReveal.Provider value={reveal}>
+          <ScrollView
+            ref={ref}
+            contentContainerStyle={[
+              inner,
+              keyboardHeight ? { paddingBottom: keyboardHeight } : null,
+            ]}
+            keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
+            onScroll={onScroll}>
+            {children}
+          </ScrollView>
+        </KeyboardReveal.Provider>
       ) : (
         <View style={[{ flex: 1 }, inner]}>{children}</View>
       )}
