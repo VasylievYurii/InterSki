@@ -275,7 +275,7 @@ export async function createStaffAccount(params: {
   phone: string;
   phoneOnWhatsApp: boolean;
   whatsapp: string;
-  hourlyRate?: number;
+  payPercent?: number;
 }) {
   const { email, password, ...profile } = params;
   if (!secondaryAuth) {
@@ -292,7 +292,7 @@ export async function createStaffAccount(params: {
     active: true,
     pushTokens: [],
   };
-  if (data.hourlyRate === undefined) delete data.hourlyRate;
+  if (data.payPercent === undefined) delete data.payPercent;
   await setDoc(doc(db, 'users', cred.user.uid), { ...data, createdAt: serverTimestamp(), createdBy: uid() });
   return cred.user.uid;
 }

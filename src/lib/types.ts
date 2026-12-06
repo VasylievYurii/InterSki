@@ -22,8 +22,8 @@ export type UserProfile = {
   /** A separate WhatsApp number, when the phone isn't on WhatsApp. Empty = none. */
   whatsapp?: string;
   email: string;
-  /** What the school pays the instructor per worked hour, lei. */
-  hourlyRate?: number;
+  /** Instructor's share of the price of each lesson they teach, percent (0–100). */
+  payPercent?: number;
   active: boolean;
   /**
    * The school's owner. Set by hand in the Firebase console, never from the app;

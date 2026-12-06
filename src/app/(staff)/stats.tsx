@@ -37,9 +37,10 @@ export default function Stats() {
         byClient.set(l.clientId, c);
       }
     }
-    const rate = (id: string) => staff.data.find((u) => u.id === id)?.hourlyRate ?? 0;
+    // Each instructor gets their own percentage of the price of the lessons they taught.
+    const percent = (id: string) => staff.data.find((u) => u.id === id)?.payPercent ?? 0;
     const instructors = [...byInstructor.entries()]
-      .map(([id, s]) => ({ id, ...s, pay: Math.round((s.minutes / 60) * rate(id)) }))
+      .map(([id, s]) => ({ id, ...s, pay: Math.round((s.revenue * percent(id)) / 100) }))
       .sort((a, b) => b.minutes - a.minutes);
     const clients = [...byClient.entries()].map(([id, c]) => ({ id, ...c })).sort((a, b) => b.spent - a.spent);
     return {

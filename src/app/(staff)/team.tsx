@@ -20,7 +20,14 @@ const EMPTY = {
   whatsapp: '',
   email: '',
   password: '',
-  hourlyRate: '',
+  payPercent: '',
+};
+
+/** Instructor's share: undefined when empty, null when not 0–100, else the number ("27,5" works). */
+const parsePercent = (v: string) => {
+  if (!v.trim()) return undefined;
+  const n = Number(v.trim().replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
 };
 
 /** '' for an empty optional number, null for a wrong one, else the normalized number. */
@@ -47,9 +54,10 @@ export default function Team() {
   // Phone is optional for staff, but if given it must be a real number.
   const phone = optionalPhone(form.phone);
   const whatsapp = !phone || onWhatsApp ? '' : optionalPhone(form.whatsapp);
+  const percent = role === 'instructor' ? parsePercent(form.payPercent) : undefined;
 
   const add = async () => {
-    if (phone === null || whatsapp === null) return;
+    if (phone === null || whatsapp === null || percent === null) return;
     setBusy(true);
     setError(null);
     try {
@@ -62,7 +70,7 @@ export default function Team() {
         whatsapp,
         email: form.email,
         password: form.password,
-        hourlyRate: role === 'instructor' && form.hourlyRate ? Number(form.hourlyRate) : undefined,
+        payPercent: role === 'instructor' ? (percent ?? undefined) : undefined,
       });
       setForm(EMPTY);
       setOnWhatsApp(true);
@@ -125,12 +133,15 @@ export default function Team() {
           />
           {role === 'instructor' ? (
             <Field
-              label={t('team_hourlyRate')}
-              value={form.hourlyRate}
+              label={t('team_payPercent')}
+              value={form.payPercent}
               keyboardType="numeric"
-              onChangeText={set('hourlyRate')}
+              onChangeText={set('payPercent')}
             />
           ) : null}
+        </Row>
+        <Row>
+          <ErrorText text={percent === null ? t('team_percentInvalid') : null} />
         </Row>
         <ErrorText text={error} />
         <Button
@@ -142,7 +153,8 @@ export default function Team() {
             !form.email.trim() ||
             form.password.length < 6 ||
             phone === null ||
-            whatsapp === null
+            whatsapp === null ||
+            percent === null
           }
         />
       </Card>
@@ -246,8 +258,8 @@ function StaffCard({
                 <Txt muted>{t('team_whatsappShort', { phone: whatsappNumber })}</Txt>
               ) : null}
               <Txt muted>{u.email}</Txt>
-              {u.role === 'instructor' && u.hourlyRate ? (
-                <Txt muted>{t('team_perHour', { n: u.hourlyRate })}</Txt>
+              {u.role === 'instructor' && u.payPercent ? (
+                <Txt muted>{t('team_percent', { n: u.payPercent })}</Txt>
               ) : null}
             </View>
             <Txt variant="caption" muted>
@@ -279,7 +291,7 @@ function EditStaff({
     lastName: u.lastName,
     phone: u.phone ?? '',
     whatsapp: u.whatsapp ?? '',
-    hourlyRate: u.hourlyRate ? String(u.hourlyRate) : '',
+    payPercent: u.payPercent ? String(u.payPercent) : '',
   });
   const [role, setRole] = useState<Role>(u.role);
   const [onWhatsApp, setOnWhatsApp] = useState(u.phoneOnWhatsApp ?? false);
@@ -289,9 +301,10 @@ function EditStaff({
 
   const phone = optionalPhone(form.phone);
   const whatsapp = !phone || onWhatsApp ? '' : optionalPhone(form.whatsapp);
+  const percent = role === 'instructor' ? parsePercent(form.payPercent) : undefined;
 
   const save = async () => {
-    if (phone === null || whatsapp === null) return;
+    if (phone === null || whatsapp === null || percent === null) return;
     setBusy(true);
     setError(null);
     try {
@@ -302,9 +315,7 @@ function EditStaff({
         phoneOnWhatsApp: !!phone && onWhatsApp,
         whatsapp,
         role,
-        ...(role === 'instructor' && form.hourlyRate
-          ? { hourlyRate: Number(form.hourlyRate) }
-          : {}),
+        ...(percent !== undefined ? { payPercent: percent } : {}),
       });
       onDone();
     } catch (e) {
@@ -339,13 +350,14 @@ function EditStaff({
       {role === 'instructor' ? (
         <Row style={{ alignItems: 'flex-start' }}>
           <Field
-            label={t('team_hourlyRate')}
-            value={form.hourlyRate}
+            label={t('team_payPercent')}
+            value={form.payPercent}
             keyboardType="numeric"
-            onChangeText={set('hourlyRate')}
+            onChangeText={set('payPercent')}
           />
         </Row>
       ) : null}
+      <ErrorText text={percent === null ? t('team_percentInvalid') : null} />
       <Txt variant="caption" muted>
         {t('team_emailIsLogin', { email: u.email })}
       </Txt>
@@ -355,7 +367,9 @@ function EditStaff({
           title={t('team_save')}
           onPress={save}
           loading={busy}
-          disabled={!form.firstName.trim() || phone === null || whatsapp === null}
+          disabled={
+            !form.firstName.trim() || phone === null || whatsapp === null || percent === null
+          }
         />
         <Button title={t('cancel')} kind="ghost" onPress={onDone} />
       </Row>

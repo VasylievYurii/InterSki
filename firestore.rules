@@ -54,10 +54,18 @@ service cloud.firestore {
       }
 
       allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
+      // Instructor's share of the lesson price, percent.
+      function payPercentOk() {
+        let p = request.resource.data.get('payPercent', 0);
+        return p is number && p >= 0 && p <= 100;
+      }
+
       allow delete: if isStaff() && !isOwnerDoc();
       allow create: if isStaff() && phoneOk('phone', true) && phoneOk('whatsapp', true)
+        && payPercentOk()
         && !('owner' in request.resource.data);
       allow update: if (isStaff() && phoneOk('phone', true) && phoneOk('whatsapp', true)
+            && payPercentOk()
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['owner'])
             && (!isOwnerDoc() || request.auth.uid == uid))
         || (signedIn() && request.auth.uid == uid

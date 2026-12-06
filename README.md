@@ -23,12 +23,12 @@
 
 | Колекція | Поля |
 |---|---|
-| `users/{authUid}` | role (`admin`/`instructor`), firstName, lastName, phone, email, hourlyRate (оплата інструктору, lei/год), active, pushTokens, language (`en`/`ro`), online, lastSeenAt |
+| `users/{authUid}` | role (`admin`/`instructor`), firstName, lastName, phone, email, payPercent (частка інструктора, % від ціни уроку), active, pushTokens, language (`en`/`ro`), online, lastSeenAt |
 | `clients/{id}` | firstName, lastName, phone, email (необов'язково), notes |
 | `lessons/{id}` | date `YYYY-MM-DD`, startMin, durationMin, instructorId/Name, clientId/Name/Phone, discipline (`ski`/`snowboard`), participants, price (lei), status (`pending`/`confirmed`/`cancelled`), source (`admin`/`instructor`) |
 | `settings/schedule` | dayStartMin (540 = 09:00), dayEndMin (1020 = 17:00), slotMin (60) |
 
-Статистика (вкладка «Статистика») рахує підтверджені заняття до сьогодні за місяць: години й виплату інструкторам (години × hourlyRate), виручку, суму витрат кожного клієнта. Ціни за замовчуванням — з прайсу interski.ro, у `src/constants/pricing.ts`.
+Статистика (вкладка «Статистика») рахує підтверджені заняття до сьогодні за місяць: години й виплату інструкторам (виручка з їхніх уроків × payPercent %), виручку, суму витрат кожного клієнта. Ціни за замовчуванням — з прайсу interski.ro, у `src/constants/pricing.ts`.
 
 ## Перший запуск
 
