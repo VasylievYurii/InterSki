@@ -139,7 +139,6 @@ function ClientForm({ client }: { client: Client }) {
           />
         </Row>
         <WhatsAppFields
-          phone={form.phone}
           onWhatsApp={onWhatsApp}
           setOnWhatsApp={setOnWhatsApp}
           whatsapp={form.whatsapp}

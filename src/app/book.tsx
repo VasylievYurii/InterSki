@@ -101,7 +101,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
     whatsapp: '',
     email: '',
   });
-  const [newOnWhatsApp, setNewOnWhatsApp] = useState(true);
+  const [newOnWhatsApp, setNewOnWhatsApp] = useState(false);
   const [newProfile, setNewProfile] = useState<ClientProfile>({ level: null, ageGroup: null });
   const [instructorId, setInstructorId] = useState<string | null>(lesson?.instructorId ?? null);
 
@@ -275,7 +275,6 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
             />
           </Row>
           <WhatsAppFields
-            phone={newClient.phone}
             onWhatsApp={newOnWhatsApp}
             setOnWhatsApp={setNewOnWhatsApp}
             whatsapp={newClient.whatsapp}

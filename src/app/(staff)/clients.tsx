@@ -26,7 +26,7 @@ export default function Clients() {
   const [search, setSearch] = useState('');
   const [form, setForm] = useState(EMPTY);
   const [profile, setProfile] = useState<ClientProfile>(NO_PROFILE);
-  const [onWhatsApp, setOnWhatsApp] = useState(true);
+  const [onWhatsApp, setOnWhatsApp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,7 +62,7 @@ export default function Clients() {
       });
       setForm(EMPTY);
       setProfile(NO_PROFILE);
-      setOnWhatsApp(true);
+      setOnWhatsApp(false);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -96,7 +96,6 @@ export default function Clients() {
           />
         </Row>
         <WhatsAppFields
-          phone={form.phone}
           onWhatsApp={onWhatsApp}
           setOnWhatsApp={setOnWhatsApp}
           whatsapp={form.whatsapp}

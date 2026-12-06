@@ -38,7 +38,7 @@ export default function Team() {
   const now = useNow();
   const [role, setRole] = useState<Role>('instructor');
   const [form, setForm] = useState(EMPTY);
-  const [onWhatsApp, setOnWhatsApp] = useState(true);
+  const [onWhatsApp, setOnWhatsApp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,7 +51,7 @@ export default function Team() {
 
   // Phone is optional for staff, but if given it must be a real number.
   const phone = optionalPhone(form.phone);
-  const whatsapp = !phone || onWhatsApp ? '' : optionalPhone(form.whatsapp);
+  const whatsapp = onWhatsApp ? '' : optionalPhone(form.whatsapp);
   const percent = role === 'instructor' ? parsePercent(form.payPercent) : undefined;
 
   const add = async () => {
@@ -71,7 +71,7 @@ export default function Team() {
         payPercent: role === 'instructor' ? (percent ?? undefined) : undefined,
       });
       setForm(EMPTY);
-      setOnWhatsApp(true);
+      setOnWhatsApp(false);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -110,7 +110,6 @@ export default function Team() {
           <PhoneField value={form.phone} onChangeText={set('phone')} />
         </Row>
         <WhatsAppFields
-          phone={form.phone}
           onWhatsApp={onWhatsApp}
           setOnWhatsApp={setOnWhatsApp}
           whatsapp={form.whatsapp}
@@ -262,7 +261,7 @@ function EditStaff({
   const set = (k: keyof typeof form) => (v: string) => setForm({ ...form, [k]: v });
 
   const phone = optionalPhone(form.phone);
-  const whatsapp = !phone || onWhatsApp ? '' : optionalPhone(form.whatsapp);
+  const whatsapp = onWhatsApp ? '' : optionalPhone(form.whatsapp);
   const percent = role === 'instructor' ? parsePercent(form.payPercent) : undefined;
 
   const save = async () => {
@@ -303,7 +302,6 @@ function EditStaff({
         <PhoneField value={form.phone} onChangeText={set('phone')} />
       </Row>
       <WhatsAppFields
-        phone={form.phone}
         onWhatsApp={onWhatsApp}
         setOnWhatsApp={setOnWhatsApp}
         whatsapp={form.whatsapp}
