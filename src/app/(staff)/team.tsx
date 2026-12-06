@@ -176,6 +176,7 @@ function StaffCard({
   onError: (e: string | null) => void;
 }) {
   const { t, locale } = useI18n();
+  const th = useTheme();
   const presence = presenceOf(u, now);
   const [editing, setEditing] = useState(false);
   // Other staff can't touch the owner's account (firestore.rules); the owner can edit their own.
@@ -223,10 +224,11 @@ function StaffCard({
                 <Txt muted>{t('team_percent', { n: u.payPercent })}</Txt>
               ) : null}
             </View>
-            <Txt variant="caption" muted>
-              {u.pushTokens?.length ? t('team_pushOn') : t('team_pushOff')}
-              {u.active ? '' : ` · ${t('team_disabled')}`}
-            </Txt>
+            {u.active ? null : (
+              <Txt variant="caption" color={th.danger}>
+                {t('team_disabled')}
+              </Txt>
+            )}
           </>
         )}
       </Card>

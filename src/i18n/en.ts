@@ -121,8 +121,6 @@ export const en = {
   team_payPercent: "Instructor's share, % of lesson price",
   team_percent: '{n}% of lesson price',
   team_percentInvalid: 'Enter a percentage from 0 to 100.',
-  team_pushOn: 'Notifications on',
-  team_pushOff: 'Notifications not enabled yet',
   team_disabled: 'DISABLED',
   team_disable: 'Disable access',
   team_enable: 'Enable access',

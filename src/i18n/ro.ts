@@ -122,8 +122,6 @@ export const ro: Record<StringKey, string> = {
   team_payPercent: 'Cota instructorului, % din prețul lecției',
   team_percent: '{n}% din prețul lecției',
   team_percentInvalid: 'Introduceți un procent între 0 și 100.',
-  team_pushOn: 'Notificări activate',
-  team_pushOff: 'Notificările nu sunt încă activate',
   team_disabled: 'DEZACTIVAT',
   team_disable: 'Dezactivează accesul',
   team_enable: 'Activează accesul',
