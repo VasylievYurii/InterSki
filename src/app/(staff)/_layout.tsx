@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
-import { Pressable, type ColorValue } from 'react-native';
+import { Pressable, View, type ColorValue } from 'react-native';
+
+import { WeatherButton } from '@/components/weather';
 
 import { useI18n } from '@/i18n';
 import { useChangeRequests, usePendingLessons } from '@/lib/hooks';
@@ -13,6 +15,15 @@ const icon = (name: IconName) =>
   function TabIcon({ color, size }: { color: ColorValue; size: number }) {
     return <Ionicons name={name} color={typeof color === 'number' ? undefined : (color ?? undefined)} size={size} />;
   };
+
+function HeaderButtons() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <WeatherButton color={palette.white} />
+      <SettingsButton />
+    </View>
+  );
+}
 
 function SettingsButton() {
   const { t } = useI18n();
@@ -45,7 +56,7 @@ export default function StaffTabs() {
         tabBarActiveBackgroundColor: palette.lime,
         tabBarLabelStyle: { fontFamily: fonts.semibold },
         tabBarStyle: { backgroundColor: t.surface, borderTopColor: t.line },
-        headerRight: SettingsButton,
+        headerRight: HeaderButtons,
       }}>
       <Tabs.Screen name="index" options={{ title: tr('tab_schedule'), tabBarIcon: icon('calendar') }} />
       <Tabs.Screen

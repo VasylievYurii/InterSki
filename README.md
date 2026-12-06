@@ -49,6 +49,10 @@
 
 `.github/workflows/deploy-web.yml` збирає й публікує сайт при кожному push у `main`. Один раз: репозиторій назвати `InterSki` (або змінити `experiments.baseUrl` в `app.json`), *Settings → Pages → Source: GitHub Actions*, додати шість змінних `EXPO_PUBLIC_FIREBASE_*` у *Settings → Secrets and variables → Actions → Variables*, і домен `<user>.github.io` в *Firebase → Authentication → Authorized domains*.
 
+## Погода
+
+Прогноз для Пояни-Брашов з Open-Meteo (безкоштовно, без ключа), оновлюється кожні 30 хв. Іконка з температурою біля налаштувань відкриває екран погоди: за замовчуванням погодинно на 48 год, або на 7 днів. Інструктори бачать погодинну смужку над «Next lesson».
+
 ## Повідомлення про нову версію
 
 - **Сайт**: кожен деплой пише `version.json` з комітом збірки. Відкрита сторінка перевіряє його (при відкритті, повернувшись на вкладку і кожні 10 хв) і, якщо сайт оновився, показує банер «Reload».

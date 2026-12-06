@@ -67,6 +67,19 @@ function RootNavigator() {
           />
         </Stack.Protected>
 
+        <Stack.Protected guard={!!profile}>
+          <Stack.Screen
+            name="weather"
+            options={{
+              presentation: 'modal',
+              headerShown: true,
+              title: tr('wx_title'),
+              headerStyle: { backgroundColor: theme.surface },
+              headerTintColor: theme.text,
+            }}
+          />
+        </Stack.Protected>
+
         <Stack.Protected guard={isInstructor}>
           <Stack.Screen name="(instructor)" />
         </Stack.Protected>

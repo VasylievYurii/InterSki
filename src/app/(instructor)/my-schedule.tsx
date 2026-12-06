@@ -6,6 +6,7 @@ import { ClientProfileInfo } from '@/components/client-profile';
 import { ContactPhone } from '@/components/contact-phone';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { StatusBadge } from '@/components/status-badge';
+import { HourlyStrip, WeatherButton } from '@/components/weather';
 import { Button, Card, Chip, ErrorText, Field, Logo, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import {
@@ -81,13 +82,16 @@ export default function MySchedule() {
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}>
         <Logo height={36} />
-        <Button
-          title={tr('settings')}
-          kind="ghost"
-          onPress={() => router.push('/settings')}
-          style={{ paddingHorizontal: space.md }}
-          testID="open-settings"
-        />
+        <Row style={{ gap: 0, flexWrap: 'nowrap' }}>
+          <WeatherButton color={t.text} />
+          <Button
+            title={tr('settings')}
+            kind="ghost"
+            onPress={() => router.push('/settings')}
+            style={{ paddingHorizontal: space.md }}
+            testID="open-settings"
+          />
+        </Row>
       </Row>
       <Txt variant="title">{tr('me_hello', { name: profile?.firstName ?? '' })}</Txt>
 
@@ -99,6 +103,8 @@ export default function MySchedule() {
         </Card>
       ) : null}
 
+      {/* Hour by hour, right above the next lesson: what to dress for. */}
+      <HourlyStrip hours={12} />
       {next ? <NextLesson lesson={next} /> : null}
 
       <Txt variant="label" muted>
