@@ -1,6 +1,7 @@
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export const toISODate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const toISODate = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 export const fromISODate = (s: string) => {
   const [y, m, d] = s.split('-').map(Number);
@@ -48,6 +49,24 @@ export const monthRange = (s: string) => {
   const from = new Date(d.getFullYear(), d.getMonth(), 1);
   const to = new Date(d.getFullYear(), d.getMonth() + 1, 0);
   return { from: toISODate(from), to: toISODate(to) };
+};
+
+/**
+ * The ski season for `s`: 1 December to 30 April. `year` is the year it starts in
+ * (season 2026/27 → 2026). November already counts as the coming season; May to
+ * October show the one that just ended.
+ */
+export const seasonRange = (s: string) => {
+  const d = fromISODate(s);
+  const year = d.getMonth() >= 10 ? d.getFullYear() : d.getFullYear() - 1;
+  return { from: `${year}-12-01`, to: `${year + 1}-04-30`, year };
+};
+
+/** Every date from `from` to `to`, inclusive. */
+export const datesBetween = (from: string, to: string) => {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
 };
 
 export const fmtMonth = (s: string, locale: string) =>

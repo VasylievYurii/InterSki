@@ -28,7 +28,7 @@
 | `lessons/{id}` | date `YYYY-MM-DD`, startMin, durationMin, instructorId/Name, clientId/Name/Phone, discipline (`ski`/`snowboard`), participants, price (lei), status (`pending`/`confirmed`/`cancelled`), source (`admin`/`instructor`) |
 | `settings/schedule` | dayStartMin (540 = 09:00), dayEndMin (1020 = 17:00), slotMin (60) |
 
-Статистика (вкладка «Статистика») рахує підтверджені заняття до сьогодні за місяць: години й виплату інструкторам (виручка з їхніх уроків × payPercent %), виручку, суму витрат кожного клієнта. Ціни за замовчуванням — з прайсу interski.ro, у `src/constants/pricing.ts`.
+Статистика (вкладка «Статистика») має два режими. **День**: скільки видати кожному інструктору за цей день (кожен урок × його payPercent %) і загальна сума. **Місяць**: підтверджені заняття до сьогодні — години, виручка, скільки заробив кожен інструктор, суми витрат клієнтів. Ціни за замовчуванням — з прайсу interski.ro, у `src/constants/pricing.ts`.
 
 ## Перший запуск
 
