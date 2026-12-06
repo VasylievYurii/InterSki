@@ -128,7 +128,7 @@ export default function Team() {
               {u.pushTokens?.length ? t('team_pushOn') : t('team_pushOff')}
               {u.active ? '' : ` · ${t('team_disabled')}`}
             </Txt>
-            {!isMe ? (
+            {!isMe && !u.owner ? (
               <Button
                 title={u.active ? t('team_disable') : t('team_enable')}
                 kind={u.active ? 'danger' : 'secondary'}

@@ -3,7 +3,8 @@
 # InterSki project notes
 
 - Ski school scheduling app for Interski Poiana Brașov. Android + iOS + web (GitHub Pages) from one Expo codebase.
-- Roles: admin (reception and owner) has full access; instructors see only their own lessons, can reserve slots
+- Roles: admin (reception and owner) has full access; `users/{uid}.owner: true` (set only by hand in the console)
+  marks the owner, whom other staff can't change, disable or delete; instructors see only their own lessons, can reserve slots
   (status `pending`) that staff must confirm, and get push notifications. Access is enforced in `firestore.rules`;
   any new query an instructor runs must filter `instructorId == uid` or the rules reject it.
 - Two themes in `src/theme.tsx`: `indoor` (staff) and `outdoor` (instructor: dark navy, big type, 72 px targets

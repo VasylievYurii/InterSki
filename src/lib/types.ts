@@ -17,6 +17,11 @@ export type UserProfile = {
   /** What the school pays the instructor per worked hour, lei. */
   hourlyRate?: number;
   active: boolean;
+  /**
+   * The school's owner. Set by hand in the Firebase console, never from the app;
+   * other staff can't change or disable this account (firestore.rules).
+   */
+  owner?: boolean;
   pushTokens?: string[];
   language?: Lang;
   /** Presence, written by the app itself (see lib/presence.ts). */

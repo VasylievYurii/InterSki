@@ -297,7 +297,7 @@ export async function createStaffAccount(params: {
 
 export function updateStaff(
   id: string,
-  patch: Partial<Omit<UserProfile, 'id' | 'pushTokens' | 'online' | 'lastSeenAt'>>,
+  patch: Partial<Omit<UserProfile, 'id' | 'owner' | 'pushTokens' | 'online' | 'lastSeenAt'>>,
 ) {
   return updateDoc(doc(db, 'users', id), patch);
 }

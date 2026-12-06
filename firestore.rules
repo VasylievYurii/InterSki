@@ -46,10 +46,20 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
+      // owner: true marks the school's owner. It is set by hand in the Firebase
+      // console; nobody can set or clear it from the app, and other staff can't
+      // change, disable or delete the owner's account.
+      function isOwnerDoc() {
+        return resource.data.get('owner', false) == true;
+      }
+
       allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
-      allow delete: if isStaff();
-      allow create: if isStaff() && phoneOk('phone', true);
-      allow update: if (isStaff() && phoneOk('phone', true))
+      allow delete: if isStaff() && !isOwnerDoc();
+      allow create: if isStaff() && phoneOk('phone', true)
+        && !('owner' in request.resource.data);
+      allow update: if (isStaff() && phoneOk('phone', true)
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['owner'])
+            && (!isOwnerDoc() || request.auth.uid == uid))
         || (signedIn() && request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['pushTokens', 'language', 'online', 'lastSeenAt']));

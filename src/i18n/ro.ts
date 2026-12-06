@@ -23,7 +23,7 @@ export const ro: Record<StringKey, string> = {
 
   // Roles and statuses
   role_instructor: 'Instructor',
-  role_admin: 'Administrator',
+  role_admin: 'Admin',
   status_confirmed: 'Confirmat',
   status_pending: 'Așteaptă confirmarea',
   status_cancelled: 'Anulat',
