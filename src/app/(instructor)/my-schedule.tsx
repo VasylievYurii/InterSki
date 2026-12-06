@@ -7,7 +7,12 @@ import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { StatusBadge } from '@/components/status-badge';
 import { Button, Card, Chip, ErrorText, Field, Logo, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { requestLessonChange, requestSlot, withdrawLessonChange } from '@/lib/api';
+import {
+  requestLessonCancel,
+  requestLessonChange,
+  requestSlot,
+  withdrawLessonChange,
+} from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isInstructorFree, slotStarts } from '@/lib/availability';
 import { useMyLessons, useScheduleSettings } from '@/lib/hooks';
@@ -22,7 +27,7 @@ import {
   nowMin,
   todayISO,
 } from '@/lib/time';
-import type { Lesson } from '@/lib/types';
+import { CANCEL_REASONS, type CancelReason, type Lesson } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
 /**
@@ -259,6 +264,12 @@ function DayTimeline({
               {fmtRange(l.startMin, l.durationMin)} · {l.clientName || tr('me_reservation')}
             </Txt>
             <StatusBadge status={l.status} />
+            {l.cancelReason ? (
+              <Txt muted>
+                {tr('me_cancelReason', { reason: tr(`cancel_${l.cancelReason}`) })}
+                {l.cancelNote ? ` · ${l.cancelNote}` : ''}
+              </Txt>
+            ) : null}
           </Card>
         ))}
     </View>
@@ -268,15 +279,17 @@ function DayTimeline({
 const HOUR_CHOICES = [60, 120, 180, 240];
 
 /**
- * Instructor asks to change the hours or group size of their lesson. The lesson
- * keeps its current values until staff approves the request.
+ * Instructor asks to change the hours or group size of their lesson, or to cancel
+ * it with a reason. The lesson stays as it is until staff approves the request.
  */
 function ChangePanel({ lesson }: { lesson: Lesson }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<'closed' | 'change' | 'cancel'>('closed');
   const [duration, setDuration] = useState(lesson.durationMin);
   const [people, setPeople] = useState(lesson.participants);
+  const [reason, setReason] = useState<CancelReason | null>(null);
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -285,7 +298,7 @@ function ChangePanel({ lesson }: { lesson: Lesson }) {
     setError(null);
     try {
       await fn();
-      setOpen(false);
+      setMode('closed');
     } catch (e) {
       setError(String(e));
     } finally {
@@ -298,10 +311,13 @@ function ChangePanel({ lesson }: { lesson: Lesson }) {
     return (
       <View style={{ gap: space.sm }}>
         <Txt variant="label" color={t.warning}>
-          {tr('me_changePending', {
-            value: `${tr('hours', { n: ask.durationMin / 60 })} · ${tr('people', { n: ask.participants })}`,
-          })}
+          {ask.kind === 'cancel'
+            ? tr('me_cancelPending', { reason: tr(`cancel_${ask.reason ?? 'other'}`) })
+            : tr('me_changePending', {
+                value: `${tr('hours', { n: ask.durationMin / 60 })} · ${tr('people', { n: ask.participants })}`,
+              })}
         </Txt>
+        {ask.note ? <Txt muted>{ask.note}</Txt> : null}
         <ErrorText text={error} />
         <Button
           title={tr('me_changeWithdraw')}
@@ -313,17 +329,65 @@ function ChangePanel({ lesson }: { lesson: Lesson }) {
     );
   }
 
-  if (!open) {
+  const back = <Button title={tr('me_back')} kind="ghost" onPress={() => setMode('closed')} />;
+
+  if (mode === 'closed') {
     return (
-      <Button
-        title={tr('me_change')}
-        kind="secondary"
-        onPress={() => {
-          setDuration(lesson.durationMin);
-          setPeople(lesson.participants);
-          setOpen(true);
-        }}
-      />
+      <View style={{ gap: space.sm }}>
+        <Button
+          title={tr('me_change')}
+          kind="secondary"
+          onPress={() => {
+            setDuration(lesson.durationMin);
+            setPeople(lesson.participants);
+            setError(null);
+            setMode('change');
+          }}
+        />
+        <Button
+          title={tr('me_cancelLesson')}
+          kind="danger"
+          onPress={() => {
+            setReason(null);
+            setNote('');
+            setError(null);
+            setMode('cancel');
+          }}
+        />
+      </View>
+    );
+  }
+
+  if (mode === 'cancel') {
+    const needNote = reason === 'other';
+    return (
+      <View style={{ gap: space.md }}>
+        <Txt variant="label">{tr('me_cancelWhy')}</Txt>
+        <View style={{ gap: space.sm }}>
+          {CANCEL_REASONS.map((r) => (
+            <Button
+              key={r}
+              title={tr(`cancel_${r}`)}
+              kind={r === reason ? 'primary' : 'secondary'}
+              onPress={() => setReason(r)}
+            />
+          ))}
+        </View>
+        <Field
+          label={needNote ? tr('me_cancelNoteRequired') : tr('me_cancelNote')}
+          value={note}
+          onChangeText={setNote}
+        />
+        <ErrorText text={error} />
+        <Button
+          title={tr('me_cancelSend')}
+          kind="danger"
+          loading={busy}
+          disabled={!reason || (needNote && !note.trim())}
+          onPress={() => reason && run(() => requestLessonCancel(lesson, reason, note))}
+        />
+        {back}
+      </View>
     );
   }
 
@@ -373,7 +437,7 @@ function ChangePanel({ lesson }: { lesson: Lesson }) {
           run(() => requestLessonChange(lesson, { durationMin: duration, participants: people }))
         }
       />
-      <Button title={tr('cancel')} kind="ghost" onPress={() => setOpen(false)} />
+      {back}
     </View>
   );
 }

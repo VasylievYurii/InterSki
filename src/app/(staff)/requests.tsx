@@ -46,7 +46,7 @@ export default function Requests() {
       ) : null}
       {changes.data.map((l) => {
         const ask = l.changeRequest!;
-        const price = priceAfterChange(l, ask);
+        const price = ask.kind === 'cancel' ? l.price : priceAfterChange(l, ask);
         return (
           <Card key={l.id}>
             <Txt variant="heading">{l.instructorName}</Txt>
@@ -54,23 +54,37 @@ export default function Requests() {
               {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
             </Txt>
             {l.clientName ? <Txt muted>{l.clientName}</Txt> : null}
-            <Txt>
-              {t('requests_changeFrom', { value: sizeText(l.durationMin, l.participants, t) })}
-            </Txt>
-            <Txt variant="label">
-              {t('requests_changeTo', { value: sizeText(ask.durationMin, ask.participants, t) })}
-            </Txt>
-            {price !== l.price ? (
-              <Txt muted>{t('requests_changePrice', { from: l.price, to: price })}</Txt>
-            ) : null}
+            {ask.kind === 'cancel' ? (
+              <>
+                <Txt variant="label">
+                  {t('requests_cancelAsk', { reason: t(`cancel_${ask.reason ?? 'other'}`) })}
+                </Txt>
+                {ask.note ? <Txt muted>{ask.note}</Txt> : null}
+              </>
+            ) : (
+              <>
+                <Txt>
+                  {t('requests_changeFrom', { value: sizeText(l.durationMin, l.participants, t) })}
+                </Txt>
+                <Txt variant="label">
+                  {t('requests_changeTo', {
+                    value: sizeText(ask.durationMin, ask.participants, t),
+                  })}
+                </Txt>
+                {price !== l.price ? (
+                  <Txt muted>{t('requests_changePrice', { from: l.price, to: price })}</Txt>
+                ) : null}
+              </>
+            )}
             <Row>
               <Button
-                title={t('requests_approve')}
+                title={ask.kind === 'cancel' ? t('requests_approveCancel') : t('requests_approve')}
+                kind={ask.kind === 'cancel' ? 'danger' : 'primary'}
                 onPress={() => run(() => approveLessonChange(l))}
               />
               <Button
                 title={t('requests_decline')}
-                kind="danger"
+                kind={ask.kind === 'cancel' ? 'secondary' : 'danger'}
                 onPress={() => run(() => declineLessonChange(l.id))}
               />
             </Row>

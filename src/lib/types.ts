@@ -60,6 +60,7 @@ export type LessonAction =
   | 'declined'
   | 'cancelled'
   | 'changeRequested'
+  | 'cancelRequested'
   | 'changeWithdrawn'
   | 'changeApproved'
   | 'changeDeclined';
@@ -85,11 +86,28 @@ export type LessonChange = {
 };
 export type Discipline = 'ski' | 'snowboard';
 
+/** Why an instructor asks to cancel a lesson (labels: cancel_<reason> in i18n). */
+export const CANCEL_REASONS = [
+  'clientCancelled',
+  'clientNoShow',
+  'clientIll',
+  'weather',
+  'liftsClosed',
+  'instructorIll',
+  'other',
+] as const;
+export type CancelReason = (typeof CANCEL_REASONS)[number];
+
 /**
- * An instructor asks to change a lesson's length or group size. Nothing changes
+ * An instructor asks to change a lesson's length or group size (kind 'change',
+ * the default) or to cancel it (kind 'cancel', with a reason). Nothing changes
  * until staff approves it (Requests tab); declining just clears it.
  */
 export type ChangeRequest = {
+  kind?: 'change' | 'cancel';
+  reason?: CancelReason;
+  /** Free text; required when reason is 'other'. */
+  note?: string;
   durationMin: number;
   participants: number;
   by: string;
@@ -127,6 +145,9 @@ export type Lesson = {
   note?: string;
   /** Instructor's proposed change, waiting for staff. null or missing = none. */
   changeRequest?: ChangeRequest | null;
+  /** Set when staff approves an instructor's cancel request. */
+  cancelReason?: CancelReason | null;
+  cancelNote?: string;
   createdBy: string;
   createdByName?: string;
   createdAt?: Stamp;

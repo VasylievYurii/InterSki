@@ -28,6 +28,7 @@ import type {
   LessonAction,
   LessonChange,
   LessonField,
+  CancelReason,
   Lesson,
   LessonInput,
   Role,
@@ -148,7 +149,7 @@ export async function requestSlot(params: {
  */
 export async function updateLesson(
   id: string,
-  patch: Partial<LessonInput> & { changeRequest?: null },
+  patch: Partial<LessonInput> & Pick<Lesson, 'changeRequest' | 'cancelReason' | 'cancelNote'>,
   action: LessonAction = 'edited',
   fields?: LessonField[],
 ) {
@@ -189,6 +190,24 @@ export async function requestLessonChange(lesson: Lesson, ask: ChangeAsk) {
   });
 }
 
+/** Instructor asks staff to cancel their lesson, with a reason. */
+export async function requestLessonCancel(lesson: Lesson, reason: CancelReason, note: string) {
+  const a = await actor();
+  return updateDoc(doc(db, 'lessons', lesson.id), {
+    changeRequest: {
+      kind: 'cancel',
+      reason,
+      ...(note.trim() ? { note: note.trim() } : {}),
+      durationMin: lesson.durationMin,
+      participants: lesson.participants,
+      by: a.id,
+      byName: a.name,
+      at: Timestamp.now(),
+    },
+    history: arrayUnion(change(a, 'cancelRequested')),
+  });
+}
+
 export async function withdrawLessonChange(lessonId: string) {
   const a = await actor();
   return updateDoc(doc(db, 'lessons', lessonId), {
@@ -212,6 +231,18 @@ export function priceAfterChange(l: Lesson, ask: ChangeAsk) {
 export function approveLessonChange(l: Lesson) {
   const ask = l.changeRequest;
   if (!ask) return Promise.resolve();
+  if (ask.kind === 'cancel') {
+    return updateLesson(
+      l.id,
+      {
+        status: 'cancelled',
+        changeRequest: null,
+        cancelReason: ask.reason ?? 'other',
+        ...(ask.note ? { cancelNote: ask.note } : {}),
+      },
+      'cancelled',
+    );
+  }
   const price = priceAfterChange(l, ask);
   const fields = changedFields(l, ask);
   if (price !== l.price) fields.push('price');

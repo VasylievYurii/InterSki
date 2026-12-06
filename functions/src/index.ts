@@ -26,7 +26,7 @@ type Lesson = {
   participants: number;
   status: 'pending' | 'confirmed' | 'cancelled';
   source: 'admin' | 'instructor';
-  changeRequest?: { durationMin: number; participants: number } | null;
+  changeRequest?: { kind?: 'change' | 'cancel' } | null;
   history?: { action: string }[];
 };
 
@@ -43,7 +43,8 @@ type Kind =
   | 'cancelled'
   | 'moved'
   | 'changeApproved'
-  | 'changeDeclined';
+  | 'changeDeclined'
+  | 'cancelDeclined';
 
 const TEXT: Record<Lang, Record<Kind, string> & { client: string; people: string }> = {
   en: {
@@ -55,6 +56,7 @@ const TEXT: Record<Lang, Record<Kind, string> & { client: string; people: string
     moved: 'Lesson moved',
     changeApproved: 'Change approved',
     changeDeclined: 'Change declined',
+    cancelDeclined: 'Cancellation declined, the lesson stays',
     client: 'client',
     people: 'people',
   },
@@ -67,6 +69,7 @@ const TEXT: Record<Lang, Record<Kind, string> & { client: string; people: string
     moved: 'Lecție mutată',
     changeApproved: 'Modificare aprobată',
     changeDeclined: 'Modificare respinsă',
+    cancelDeclined: 'Anulare respinsă, lecția rămâne',
     client: 'client',
     people: 'pers.',
   },
@@ -99,10 +102,15 @@ function messagesFor(before: Lesson | undefined, after: Lesson | undefined): Mes
   // Staff answered the instructor's change request (withdrawing it themselves sends nothing).
   if (before.changeRequest && !after.changeRequest) {
     const last = after.history?.[after.history.length - 1]?.action;
-    if (last === 'changeApproved' || last === 'changeDeclined') {
+    if (last === 'changeApproved') {
       push(after.instructorId, last, after);
       return out;
     }
+    if (last === 'changeDeclined') {
+      push(after.instructorId, before.changeRequest.kind === 'cancel' ? 'cancelDeclined' : last, after);
+      return out;
+    }
+    // An approved cancel request falls through to the confirmed → cancelled push below.
   }
 
   if (before.status === 'pending' && after.status === 'confirmed') {

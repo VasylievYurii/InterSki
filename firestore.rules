@@ -6,8 +6,9 @@ rules_version = '2';
 //   instructor: reads only their own profile and their own lessons,
 //               can reserve a slot for themselves (status "pending"),
 //               can withdraw their own pending reservation,
-//               can ask to change the hours or group size of their lesson
-//               (lessons.changeRequest; staff approves or declines it),
+//               can ask to change the hours or group size of their lesson,
+//               or to cancel it with a reason (lessons.changeRequest;
+//               staff approves or declines it),
 //               can update their own push tokens, language and presence
 //               (online, lastSeenAt) on their profile.
 service cloud.firestore {
@@ -103,11 +104,15 @@ service cloud.firestore {
         && request.resource.data.durationMin > 0
         && request.resource.data.durationMin <= 480;
 
-      // Instructor asks to change hours or group size (or withdraws the ask).
+      // Instructor asks to change hours or group size, or to cancel (or withdraws the ask).
       // Only changeRequest and one signed history entry may change.
       function validChangeRequest(c) {
         return c == null || (
-          c.keys().hasOnly(['durationMin', 'participants', 'by', 'byName', 'at'])
+          c.keys().hasOnly(['kind', 'reason', 'note', 'durationMin', 'participants', 'by', 'byName', 'at'])
+          && c.get('kind', 'change') in ['change', 'cancel']
+          && (c.get('kind', 'change') == 'change' || c.get('reason', '') in
+               ['clientCancelled', 'clientNoShow', 'clientIll', 'weather', 'liftsClosed', 'instructorIll', 'other'])
+          && (c.get('note', '') is string && c.get('note', '').size() <= 300)
           && c.by == request.auth.uid
           && c.durationMin is int && c.durationMin > 0 && c.durationMin <= 480
           && c.participants is int && c.participants >= 1 && c.participants <= 20);
@@ -120,7 +125,7 @@ service cloud.firestore {
         && validChangeRequest(request.resource.data.get('changeRequest', null))
         && historyAppendedByMe()
         && request.resource.data.history[resource.data.get('history', []).size()].action
-             in ['changeRequested', 'changeWithdrawn'];
+             in ['changeRequested', 'cancelRequested', 'changeWithdrawn'];
 
       allow delete: if isInstructor()
         && resource.data.instructorId == request.auth.uid
