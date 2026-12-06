@@ -1,25 +1,87 @@
 import { useState } from 'react';
 
 import { Button, Card, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
-import { useI18n } from '@/i18n';
-import { cancelLesson, confirmLesson } from '@/lib/api';
-import { usePendingLessons } from '@/lib/hooks';
+import { useI18n, type Translate } from '@/i18n';
+import {
+  approveLessonChange,
+  cancelLesson,
+  confirmLesson,
+  declineLessonChange,
+  priceAfterChange,
+} from '@/lib/api';
+import { useChangeRequests, usePendingLessons } from '@/lib/hooks';
 import { fmtDayLong, fmtRange } from '@/lib/time';
 
-/** Slots instructors reserved for themselves. Nothing is final until staff confirms. */
+const sizeText = (durationMin: number, participants: number, t: Translate) =>
+  `${t('hours', { n: durationMin / 60 })} · ${t('people', { n: participants })}`;
+
+/**
+ * Everything instructors asked for: slots they reserved for themselves, and changes
+ * to the hours or group size of their lessons. Nothing is final until staff acts.
+ */
 export default function Requests() {
   const { t, locale } = useI18n();
   const pending = usePendingLessons();
+  const changes = useChangeRequests();
   const [error, setError] = useState<string | null>(null);
 
   const run = (fn: () => Promise<unknown>) => fn().catch((e) => setError(String(e)));
+  const loading = pending.loading || changes.loading;
+  const empty = !pending.data.length && !changes.data.length;
 
   return (
     <Screen edges={['left', 'right']}>
-      <ErrorText text={error ?? pending.error} />
-      {pending.data.length === 0 && !pending.loading ? (
+      <ErrorText text={error ?? pending.error ?? changes.error} />
+      {empty && !loading ? (
         <Empty icon="checkmark-done" title={t('requests_emptyTitle')} text={t('requests_empty')} />
-      ) : pending.data.length ? (
+      ) : null}
+
+      {changes.data.length ? (
+        <>
+          <Txt variant="heading">{t('requests_changes')}</Txt>
+          <Txt variant="caption" muted>
+            {t('requests_changesHint')}
+          </Txt>
+        </>
+      ) : null}
+      {changes.data.map((l) => {
+        const ask = l.changeRequest!;
+        const price = priceAfterChange(l, ask);
+        return (
+          <Card key={l.id}>
+            <Txt variant="heading">{l.instructorName}</Txt>
+            <Txt variant="label" style={{ textTransform: 'capitalize' }}>
+              {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
+            </Txt>
+            {l.clientName ? <Txt muted>{l.clientName}</Txt> : null}
+            <Txt>
+              {t('requests_changeFrom', { value: sizeText(l.durationMin, l.participants, t) })}
+            </Txt>
+            <Txt variant="label">
+              {t('requests_changeTo', { value: sizeText(ask.durationMin, ask.participants, t) })}
+            </Txt>
+            {price !== l.price ? (
+              <Txt muted>{t('requests_changePrice', { from: l.price, to: price })}</Txt>
+            ) : null}
+            <Row>
+              <Button
+                title={t('requests_approve')}
+                onPress={() => run(() => approveLessonChange(l))}
+              />
+              <Button
+                title={t('requests_decline')}
+                kind="danger"
+                onPress={() => run(() => declineLessonChange(l.id))}
+              />
+            </Row>
+          </Card>
+        );
+      })}
+
+      {pending.data.length && changes.data.length ? (
+        <Txt variant="heading">{t('requests_reservations')}</Txt>
+      ) : null}
+      {pending.data.length ? (
         <Txt variant="caption" muted>
           {t('requests_hint')}
         </Txt>

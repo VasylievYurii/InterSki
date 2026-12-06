@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { Pressable, type ColorValue } from 'react-native';
 
 import { useI18n } from '@/i18n';
-import { usePendingLessons } from '@/lib/hooks';
+import { useChangeRequests, usePendingLessons } from '@/lib/hooks';
 import { fonts, palette, useTheme } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -33,6 +33,7 @@ export default function StaffTabs() {
   const t = useTheme();
   const { t: tr } = useI18n();
   const pending = usePendingLessons();
+  const changes = useChangeRequests();
   return (
     <Tabs
       screenOptions={{
@@ -52,7 +53,7 @@ export default function StaffTabs() {
         options={{
           title: tr('tab_requests'),
           tabBarIcon: icon('hand-left'),
-          tabBarBadge: pending.data.length || undefined,
+          tabBarBadge: pending.data.length + changes.data.length || undefined,
         }}
       />
       <Tabs.Screen name="clients" options={{ title: tr('tab_clients'), tabBarIcon: icon('people') }} />

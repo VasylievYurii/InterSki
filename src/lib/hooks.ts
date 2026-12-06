@@ -125,6 +125,13 @@ export function usePendingLessons() {
   return { ...live, data: useMemo(() => [...live.data].sort(byStart), [live.data]) };
 }
 
+/** Staff: lessons where an instructor asked to change hours or group size. */
+export function useChangeRequests() {
+  const q = query(collection(db, 'lessons'), where('changeRequest', '!=', null));
+  const live = useLiveQuery<Lesson>(q, 'changeRequests');
+  return { ...live, data: useMemo(() => [...live.data].sort(byStart), [live.data]) };
+}
+
 /**
  * Instructor: only their own lessons. The `instructorId ==` filter is required:
  * firestore.rules reject any query an instructor runs without it.

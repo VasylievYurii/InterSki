@@ -3,17 +3,25 @@ import { useEffect, useMemo, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { ClientProfileInfo } from '@/components/client-profile';
-import { DayStrip } from '@/components/day-strip';
+import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { StatusBadge } from '@/components/status-badge';
 import { Button, Card, Chip, ErrorText, Field, Logo, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { requestSlot } from '@/lib/api';
+import { requestLessonChange, requestSlot, withdrawLessonChange } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isInstructorFree, slotStarts } from '@/lib/availability';
 import { useMyLessons, useScheduleSettings } from '@/lib/hooks';
 import { telHref } from '@/lib/phone';
 import { onNotificationOpened, registerForPush } from '@/lib/notifications';
-import { addDays, fmtDayLong, fmtRange, fmtTime, nowMin, todayISO } from '@/lib/time';
+import {
+  addDays,
+  fmtDayLong,
+  fmtRange,
+  fmtTime,
+  monthRange,
+  nowMin,
+  todayISO,
+} from '@/lib/time';
 import type { Lesson } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
@@ -31,7 +39,20 @@ export default function MySchedule() {
   const [pushProblem, setPushProblem] = useState<string | null>(null);
 
   const settings = useScheduleSettings();
-  const lessons = useMyLessons(profile?.id, addDays(today, -1), addDays(today, 21));
+  // The shown month, plus the next three weeks for the "next lesson" card.
+  const month = monthRange(date);
+  const soon = addDays(today, 21);
+  const lessons = useMyLessons(
+    profile?.id,
+    month.from < today ? month.from : today,
+    month.to > soon ? month.to : soon,
+  );
+  const monthLessons = useMemo(
+    () => lessons.data.filter((l) => l.date >= month.from && l.date <= month.to),
+    [lessons.data, month.from, month.to],
+  );
+  const load = useMemo(() => loadByDay(monthLessons), [monthLessons]);
+  const monthCount = monthLessons.filter((l) => l.status !== 'cancelled').length;
 
   useEffect(() => {
     registerForPush(tr).then((r) => setPushProblem(r.ok ? null : r.reason));
@@ -75,7 +96,15 @@ export default function MySchedule() {
 
       {next ? <NextLesson lesson={next} /> : null}
 
-      <DayStrip value={date} onChange={setDate} />
+      <Txt variant="label" muted>
+        {tr('me_month', { n: monthCount })}
+      </Txt>
+      <MonthCalendar
+        value={date}
+        onChange={setDate}
+        load={load}
+        capacityMin={settings.dayEndMin - settings.dayStartMin}
+      />
       <Txt variant="heading" style={{ textTransform: 'capitalize' }}>
         {fmtDayLong(date, locale)}
       </Txt>
@@ -191,6 +220,7 @@ function DayTimeline({
                   onPress={() => Linking.openURL(telHref(covering.clientPhone))}
                 />
               ) : null}
+              <ChangePanel lesson={covering} />
             </Card>
           );
         }
@@ -231,6 +261,119 @@ function DayTimeline({
             <StatusBadge status={l.status} />
           </Card>
         ))}
+    </View>
+  );
+}
+
+const HOUR_CHOICES = [60, 120, 180, 240];
+
+/**
+ * Instructor asks to change the hours or group size of their lesson. The lesson
+ * keeps its current values until staff approves the request.
+ */
+function ChangePanel({ lesson }: { lesson: Lesson }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [duration, setDuration] = useState(lesson.durationMin);
+  const [people, setPeople] = useState(lesson.participants);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      setOpen(false);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const ask = lesson.changeRequest;
+  if (ask) {
+    return (
+      <View style={{ gap: space.sm }}>
+        <Txt variant="label" color={t.warning}>
+          {tr('me_changePending', {
+            value: `${tr('hours', { n: ask.durationMin / 60 })} · ${tr('people', { n: ask.participants })}`,
+          })}
+        </Txt>
+        <ErrorText text={error} />
+        <Button
+          title={tr('me_changeWithdraw')}
+          kind="ghost"
+          loading={busy}
+          onPress={() => run(() => withdrawLessonChange(lesson.id))}
+        />
+      </View>
+    );
+  }
+
+  if (!open) {
+    return (
+      <Button
+        title={tr('me_change')}
+        kind="secondary"
+        onPress={() => {
+          setDuration(lesson.durationMin);
+          setPeople(lesson.participants);
+          setOpen(true);
+        }}
+      />
+    );
+  }
+
+  const hours = HOUR_CHOICES.includes(lesson.durationMin)
+    ? HOUR_CHOICES
+    : [...HOUR_CHOICES, lesson.durationMin].sort((a, b) => a - b);
+  const same = duration === lesson.durationMin && people === lesson.participants;
+  return (
+    <View style={{ gap: space.md }}>
+      <Txt variant="label">{tr('me_changeHours')}</Txt>
+      <Row>
+        {hours.map((d) => (
+          <Chip
+            key={d}
+            label={tr('hours', { n: d / 60 })}
+            selected={d === duration}
+            onPress={() => setDuration(d)}
+          />
+        ))}
+      </Row>
+      <Txt variant="label">{tr('me_changePeople')}</Txt>
+      <Row style={{ alignItems: 'center' }}>
+        <Button
+          title="−"
+          kind="secondary"
+          accessibilityLabel={tr('me_fewer')}
+          disabled={people <= 1}
+          onPress={() => setPeople((n) => Math.max(1, n - 1))}
+        />
+        <Txt variant="title" style={{ minWidth: 48, textAlign: 'center' }}>
+          {people}
+        </Txt>
+        <Button
+          title="+"
+          kind="secondary"
+          accessibilityLabel={tr('me_more')}
+          disabled={people >= 20}
+          onPress={() => setPeople((n) => Math.min(20, n + 1))}
+        />
+      </Row>
+      <ErrorText text={error} />
+      <Button
+        title={tr('me_changeSend')}
+        loading={busy}
+        disabled={same}
+        onPress={() =>
+          run(() => requestLessonChange(lesson, { durationMin: duration, participants: people }))
+        }
+      />
+      <Button title={tr('cancel')} kind="ghost" onPress={() => setOpen(false)} />
     </View>
   );
 }

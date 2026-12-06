@@ -31,8 +31,8 @@ function nameOf(
 }
 
 function describe(c: LessonChange, t: Translate) {
-  if (c.action !== 'edited') return t(`hist_${c.action}`);
   const fields = (c.fields ?? []).map((f) => t(`field_${f}`)).join(', ');
+  if (c.action !== 'edited') return t(`hist_${c.action}`) + (fields ? `: ${fields}` : '');
   return fields ? t('hist_editedFields', { fields }) : t('hist_edited');
 }
 

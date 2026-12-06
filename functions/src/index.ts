@@ -3,7 +3,8 @@
  * Fires on every write to lessons/{id} and tells the instructor when:
  *   - reception assigns them a lesson (new, or reassigned to them),
  *   - their pending reservation is confirmed or declined,
- *   - a confirmed lesson of theirs is moved or cancelled.
+ *   - a confirmed lesson of theirs is moved or cancelled,
+ *   - their request to change a lesson's hours or group size is approved or declined.
  * Sends through the Expo Push Service using tokens saved in users/{uid}.pushTokens.
  * Requires the Firebase Blaze (pay-as-you-go) plan.
  */
@@ -25,6 +26,8 @@ type Lesson = {
   participants: number;
   status: 'pending' | 'confirmed' | 'cancelled';
   source: 'admin' | 'instructor';
+  changeRequest?: { durationMin: number; participants: number } | null;
+  history?: { action: string }[];
 };
 
 const time = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -32,7 +35,15 @@ const when = (l: Lesson) => `${l.date.split('-').reverse().slice(0, 2).join('.')
 
 // Instructors pick the app language in Settings (users/{uid}.language); pushes follow it.
 type Lang = 'en' | 'ro';
-type Kind = 'assigned' | 'removed' | 'confirmed' | 'declined' | 'cancelled' | 'moved';
+type Kind =
+  | 'assigned'
+  | 'removed'
+  | 'confirmed'
+  | 'declined'
+  | 'cancelled'
+  | 'moved'
+  | 'changeApproved'
+  | 'changeDeclined';
 
 const TEXT: Record<Lang, Record<Kind, string> & { client: string; people: string }> = {
   en: {
@@ -42,6 +53,8 @@ const TEXT: Record<Lang, Record<Kind, string> & { client: string; people: string
     declined: 'Reservation declined',
     cancelled: 'Lesson cancelled',
     moved: 'Lesson moved',
+    changeApproved: 'Change approved',
+    changeDeclined: 'Change declined',
     client: 'client',
     people: 'people',
   },
@@ -52,6 +65,8 @@ const TEXT: Record<Lang, Record<Kind, string> & { client: string; people: string
     declined: 'Rezervare respinsă',
     cancelled: 'Lecție anulată',
     moved: 'Lecție mutată',
+    changeApproved: 'Modificare aprobată',
+    changeDeclined: 'Modificare respinsă',
     client: 'client',
     people: 'pers.',
   },
@@ -80,6 +95,15 @@ function messagesFor(before: Lesson | undefined, after: Lesson | undefined): Mes
     push(before.instructorId, 'removed', before);
   }
   if (!before || !after || !after.instructorId || before.instructorId !== after.instructorId) return out;
+
+  // Staff answered the instructor's change request (withdrawing it themselves sends nothing).
+  if (before.changeRequest && !after.changeRequest) {
+    const last = after.history?.[after.history.length - 1]?.action;
+    if (last === 'changeApproved' || last === 'changeDeclined') {
+      push(after.instructorId, last, after);
+      return out;
+    }
+  }
 
   if (before.status === 'pending' && after.status === 'confirmed') {
     push(after.instructorId, 'confirmed', after, false);

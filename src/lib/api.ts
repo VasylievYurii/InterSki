@@ -18,6 +18,8 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 
+import { suggestedPrice } from '@/constants/pricing';
+
 import { auth, db } from './firebase';
 import { firebaseConfig } from './firebase-config';
 import type {
@@ -26,6 +28,7 @@ import type {
   LessonAction,
   LessonChange,
   LessonField,
+  Lesson,
   LessonInput,
   Role,
   UserProfile,
@@ -145,7 +148,7 @@ export async function requestSlot(params: {
  */
 export async function updateLesson(
   id: string,
-  patch: Partial<LessonInput>,
+  patch: Partial<LessonInput> & { changeRequest?: null },
   action: LessonAction = 'edited',
   fields?: LessonField[],
 ) {
@@ -163,6 +166,65 @@ export const confirmLesson = (id: string) => updateLesson(id, { status: 'confirm
 /** `declined` for an instructor's reservation, `cancelled` for a booked lesson. */
 export const cancelLesson = (id: string, action: 'cancelled' | 'declined' = 'cancelled') =>
   updateLesson(id, { status: 'cancelled' }, action);
+
+// ---------- Instructor change requests ----------
+
+type ChangeAsk = { durationMin: number; participants: number };
+
+const changedFields = (l: ChangeAsk, ask: ChangeAsk): LessonField[] => [
+  ...(ask.durationMin !== l.durationMin ? (['duration'] as const) : []),
+  ...(ask.participants !== l.participants ? (['participants'] as const) : []),
+];
+
+/**
+ * Instructor asks to change the length or group size of their lesson. The lesson
+ * itself stays as it is until staff approves (firestore.rules allow the instructor
+ * to touch only `changeRequest` and one history entry).
+ */
+export async function requestLessonChange(lesson: Lesson, ask: ChangeAsk) {
+  const a = await actor();
+  return updateDoc(doc(db, 'lessons', lesson.id), {
+    changeRequest: { ...ask, by: a.id, byName: a.name, at: Timestamp.now() },
+    history: arrayUnion(change(a, 'changeRequested', changedFields(lesson, ask))),
+  });
+}
+
+export async function withdrawLessonChange(lessonId: string) {
+  const a = await actor();
+  return updateDoc(doc(db, 'lessons', lessonId), {
+    changeRequest: null,
+    history: arrayUnion(change(a, 'changeWithdrawn')),
+  });
+}
+
+/**
+ * The price after the change: recalculated from the price list when the lesson was
+ * at list price, otherwise (a discount, a deal) left for staff to adjust by hand.
+ */
+export function priceAfterChange(l: Lesson, ask: ChangeAsk) {
+  if (l.price === suggestedPrice(l.participants, l.durationMin)) {
+    return suggestedPrice(ask.participants, ask.durationMin);
+  }
+  return l.price;
+}
+
+/** Staff applies an instructor's change request. */
+export function approveLessonChange(l: Lesson) {
+  const ask = l.changeRequest;
+  if (!ask) return Promise.resolve();
+  const price = priceAfterChange(l, ask);
+  const fields = changedFields(l, ask);
+  if (price !== l.price) fields.push('price');
+  return updateLesson(
+    l.id,
+    { durationMin: ask.durationMin, participants: ask.participants, price, changeRequest: null },
+    'changeApproved',
+    fields,
+  );
+}
+
+export const declineLessonChange = (id: string) =>
+  updateLesson(id, { changeRequest: null }, 'changeDeclined');
 
 // ---------- Team ----------
 

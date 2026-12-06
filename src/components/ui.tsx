@@ -68,6 +68,7 @@ export function Button({
   style,
   textColor,
   testID,
+  accessibilityLabel,
 }: {
   title: string;
   onPress: () => void;
@@ -79,6 +80,8 @@ export function Button({
   /** For a button restyled with its own background. */
   textColor?: string;
   testID?: string;
+  /** For buttons whose title is a symbol, like "+". */
+  accessibilityLabel?: string;
 }) {
   const t = useTheme();
   const colors: Record<ButtonKind, { bg: string; fg: string; border: string }> = {
@@ -93,6 +96,7 @@ export function Button({
     <Pressable
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!off }}
       disabled={off}
       onPress={onPress}

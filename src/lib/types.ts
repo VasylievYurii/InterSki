@@ -53,7 +53,16 @@ export type LessonStatus = 'pending' | 'confirmed' | 'cancelled';
 /** Firestore Timestamp, or null for a moment while the server fills it in. */
 type Stamp = { toMillis: () => number } | null;
 
-export type LessonAction = 'created' | 'edited' | 'confirmed' | 'declined' | 'cancelled';
+export type LessonAction =
+  | 'created'
+  | 'edited'
+  | 'confirmed'
+  | 'declined'
+  | 'cancelled'
+  | 'changeRequested'
+  | 'changeWithdrawn'
+  | 'changeApproved'
+  | 'changeDeclined';
 /** What an edit touched, shown in the lesson history. */
 export type LessonField =
   | 'date'
@@ -75,6 +84,18 @@ export type LessonChange = {
   fields?: LessonField[];
 };
 export type Discipline = 'ski' | 'snowboard';
+
+/**
+ * An instructor asks to change a lesson's length or group size. Nothing changes
+ * until staff approves it (Requests tab); declining just clears it.
+ */
+export type ChangeRequest = {
+  durationMin: number;
+  participants: number;
+  by: string;
+  byName: string;
+  at: Stamp;
+};
 
 /**
  * Firestore: lessons/{id}
@@ -104,6 +125,8 @@ export type Lesson = {
   status: LessonStatus;
   source: 'admin' | 'instructor';
   note?: string;
+  /** Instructor's proposed change, waiting for staff. null or missing = none. */
+  changeRequest?: ChangeRequest | null;
   createdBy: string;
   createdByName?: string;
   createdAt?: Stamp;
@@ -116,7 +139,14 @@ export type Lesson = {
 
 export type LessonInput = Omit<
   Lesson,
-  'id' | 'createdByName' | 'createdAt' | 'updatedBy' | 'updatedByName' | 'updatedAt' | 'history'
+  | 'id'
+  | 'createdByName'
+  | 'createdAt'
+  | 'updatedBy'
+  | 'updatedByName'
+  | 'updatedAt'
+  | 'history'
+  | 'changeRequest'
 >;
 
 /** Firestore: settings/schedule */
