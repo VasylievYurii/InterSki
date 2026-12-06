@@ -1,7 +1,7 @@
 import { Button, Card, Chip, Row, Screen, Txt } from '@/components/ui';
 import { LANGUAGES, useI18n } from '@/i18n';
 import { useAuth } from '@/lib/auth';
-import { fullName } from '@/lib/types';
+import { fullName, roleLabelKey } from '@/lib/types';
 
 /** Per-user settings for every role: language and sign-out. */
 export default function Settings() {
@@ -16,7 +16,7 @@ export default function Settings() {
         </Txt>
         <Txt variant="heading">{profile ? fullName(profile) : ''}</Txt>
         <Txt muted>
-          {profile ? t(`role_${profile.role}`) : ''} · {profile?.email}
+          {profile ? t(roleLabelKey(profile)) : ''} · {profile?.email}
         </Txt>
       </Card>
 

@@ -273,6 +273,8 @@ export async function createStaffAccount(params: {
   firstName: string;
   lastName: string;
   phone: string;
+  phoneOnWhatsApp: boolean;
+  whatsapp: string;
   hourlyRate?: number;
 }) {
   const { email, password, ...profile } = params;

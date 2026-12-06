@@ -55,9 +55,9 @@ service cloud.firestore {
 
       allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
       allow delete: if isStaff() && !isOwnerDoc();
-      allow create: if isStaff() && phoneOk('phone', true)
+      allow create: if isStaff() && phoneOk('phone', true) && phoneOk('whatsapp', true)
         && !('owner' in request.resource.data);
-      allow update: if (isStaff() && phoneOk('phone', true)
+      allow update: if (isStaff() && phoneOk('phone', true) && phoneOk('whatsapp', true)
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['owner'])
             && (!isOwnerDoc() || request.auth.uid == uid))
         || (signedIn() && request.auth.uid == uid

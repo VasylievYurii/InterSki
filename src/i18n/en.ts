@@ -21,7 +21,9 @@ export const en = {
 
   // Roles and statuses
   role_instructor: 'Instructor',
-  role_admin: 'Admin',
+  role_admin: 'Administrator',
+  /** Shown instead of the role for the owner's account (users.owner). */
+  role_owner: 'Admin',
   status_confirmed: 'Confirmed',
   status_pending: 'Awaiting confirmation',
   status_cancelled: 'Cancelled',
@@ -125,6 +127,12 @@ export const en = {
   team_enable: 'Enable access',
   team_onlineNow: 'Online now',
   team_nobodyOnline: 'No instructors online',
+  team_phoneOnWhatsApp: 'This number is on WhatsApp',
+  team_whatsapp: 'WhatsApp number (optional)',
+  team_whatsappShort: 'WhatsApp: {phone}',
+  team_tapToEdit: 'Opens the account for editing',
+  team_save: 'Save',
+  team_emailIsLogin: "Email {email} is the login and can't be changed here.",
 
   // Presence
   presence_online: 'Online',

@@ -23,7 +23,8 @@ export const ro: Record<StringKey, string> = {
 
   // Roles and statuses
   role_instructor: 'Instructor',
-  role_admin: 'Admin',
+  role_admin: 'Administrator',
+  role_owner: 'Admin',
   status_confirmed: 'Confirmat',
   status_pending: 'Așteaptă confirmarea',
   status_cancelled: 'Anulat',
@@ -127,6 +128,12 @@ export const ro: Record<StringKey, string> = {
   team_enable: 'Activează accesul',
   team_onlineNow: 'Online acum',
   team_nobodyOnline: 'Niciun instructor online',
+  team_phoneOnWhatsApp: 'Acest număr are WhatsApp',
+  team_whatsapp: 'Număr WhatsApp (opțional)',
+  team_whatsappShort: 'WhatsApp: {phone}',
+  team_tapToEdit: 'Deschide contul pentru editare',
+  team_save: 'Salvează',
+  team_emailIsLogin: 'Emailul {email} este autentificarea și nu se poate schimba aici.',
 
   // Presence
   presence_online: 'Online',

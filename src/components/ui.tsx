@@ -47,7 +47,12 @@ export function Txt({
     <Text
       {...rest}
       style={[
-        { fontFamily: v.font, fontSize: size, lineHeight: Math.round(size * v.lh), color: color ?? (muted ? t.textMuted : t.text) },
+        {
+          fontFamily: v.font,
+          fontSize: size,
+          lineHeight: Math.round(size * v.lh),
+          color: color ?? (muted ? t.textMuted : t.text),
+        },
         style,
       ]}
     />
@@ -158,6 +163,43 @@ export function Chip({
         style,
       ]}>
       <Txt variant="label" color={selected ? t.onAccent : t.text}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+// ---------- Checkbox ----------
+
+export function Checkbox({
+  label,
+  checked,
+  onChange,
+  testID,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  testID?: string;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      onPress={() => onChange(!checked)}
+      hitSlop={8}
+      style={({ pressed }) => [
+        styles.checkbox,
+        { minHeight: Math.max(40, t.touch - 8), opacity: pressed ? 0.7 : 1 },
+      ]}>
+      <Ionicons
+        name={checked ? 'checkbox' : 'square-outline'}
+        size={26}
+        color={checked ? t.primary : t.textMuted}
+      />
+      <Txt variant="label" style={{ flexShrink: 1 }}>
         {label}
       </Txt>
     </Pressable>
@@ -315,6 +357,7 @@ export function Logo({ height = 40 }: { height?: number }) {
 }
 
 const styles = StyleSheet.create({
+  checkbox: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   button: {
     flexDirection: 'row',
     alignItems: 'center',

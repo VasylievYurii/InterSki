@@ -4,6 +4,10 @@ export type Role = 'admin' | 'instructor';
 /** UI language, chosen by each user in Settings. */
 export type Lang = 'en' | 'ro';
 
+/** i18n key for a user's role label: the owner shows as "Admin". */
+export const roleLabelKey = (u: Pick<UserProfile, 'role' | 'owner'>) =>
+  u.owner ? ('role_owner' as const) : (`role_${u.role}` as const);
+
 export const isStaffRole = (role?: Role | null) => role === 'admin';
 
 /** Firestore: users/{authUid} */
@@ -13,6 +17,10 @@ export type UserProfile = {
   firstName: string;
   lastName: string;
   phone: string;
+  /** The phone number above is on WhatsApp. */
+  phoneOnWhatsApp?: boolean;
+  /** A separate WhatsApp number, when the phone isn't on WhatsApp. Empty = none. */
+  whatsapp?: string;
   email: string;
   /** What the school pays the instructor per worked hour, lei. */
   hourlyRate?: number;
