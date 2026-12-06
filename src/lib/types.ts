@@ -1,10 +1,10 @@
-/** admin = reception, boss = owner. Both have full access. */
-export type Role = 'admin' | 'boss' | 'instructor';
+/** admin = reception and owner (full access); instructor = own lessons only. */
+export type Role = 'admin' | 'instructor';
 
 /** UI language, chosen by each user in Settings. */
 export type Lang = 'en' | 'ro';
 
-export const isStaffRole = (role?: Role | null) => role === 'admin' || role === 'boss';
+export const isStaffRole = (role?: Role | null) => role === 'admin';
 
 /** Firestore: users/{authUid} */
 export type UserProfile = {
@@ -100,7 +100,7 @@ export type Lesson = {
   participants: number;
   /** Total the client pays, lei. */
   price: number;
-  /** pending = instructor reserved it, waiting for admin or boss. */
+  /** pending = instructor reserved it, waiting for admin. */
   status: LessonStatus;
   source: 'admin' | 'instructor';
   note?: string;

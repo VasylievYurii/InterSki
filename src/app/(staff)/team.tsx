@@ -77,7 +77,7 @@ export default function Team() {
       <Card>
         <Txt variant="heading">{t('team_newAccount')}</Txt>
         <Row>
-          {(['instructor', 'admin', 'boss'] as Role[]).map((r) => (
+          {(['instructor', 'admin'] as Role[]).map((r) => (
             <Chip key={r} label={t(`role_${r}`)} selected={r === role} onPress={() => setRole(r)} />
           ))}
         </Row>

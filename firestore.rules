@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // InterSki access model
-//   admin (reception) and boss: read and write everything; every lesson change
+//   admin (reception and owner): read and write everything; every lesson change
 //               is signed (updatedBy) and appended to the lesson's history
 //   instructor: reads only their own profile and their own lessons,
 //               can reserve a slot for themselves (status "pending"),
@@ -20,7 +20,7 @@ service cloud.firestore {
     }
 
     function isStaff() {
-      return signedIn() && me().active == true && me().role in ['admin', 'boss'];
+      return signedIn() && me().active == true && me().role == 'admin';
     }
 
     function isInstructor() {

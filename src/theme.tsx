@@ -50,7 +50,7 @@ export type Theme = {
   radius: number;
 };
 
-/** Reception and boss: indoors, desk or tablet, dense information. */
+/** Reception (admin): indoors, desk or tablet, dense information. */
 export const indoor: Theme = {
   name: 'indoor',
   bg: palette.snow,

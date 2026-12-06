@@ -22,7 +22,6 @@ export const en = {
   // Roles and statuses
   role_instructor: 'Instructor',
   role_admin: 'Administrator',
-  role_boss: 'Boss',
   status_confirmed: 'Confirmed',
   status_pending: 'Awaiting confirmation',
   status_cancelled: 'Cancelled',

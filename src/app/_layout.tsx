@@ -30,7 +30,7 @@ function RootNavigator() {
 
   if (!ready) return null;
 
-  // Instructors get the high-contrast outdoor theme; reception and boss the indoor one.
+  // Instructors get the high-contrast outdoor theme; reception the indoor one.
   const theme = isInstructor ? outdoor : indoor;
 
   return (

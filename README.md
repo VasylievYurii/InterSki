@@ -23,7 +23,7 @@
 
 | Колекція | Поля |
 |---|---|
-| `users/{authUid}` | role (`admin`/`boss`/`instructor`), firstName, lastName, phone, email, hourlyRate (оплата інструктору, lei/год), active, pushTokens, language (`en`/`ro`), online, lastSeenAt |
+| `users/{authUid}` | role (`admin`/`instructor`), firstName, lastName, phone, email, hourlyRate (оплата інструктору, lei/год), active, pushTokens, language (`en`/`ro`), online, lastSeenAt |
 | `clients/{id}` | firstName, lastName, phone, email (необов'язково), notes |
 | `lessons/{id}` | date `YYYY-MM-DD`, startMin, durationMin, instructorId/Name, clientId/Name/Phone, discipline (`ski`/`snowboard`), participants, price (lei), status (`pending`/`confirmed`/`cancelled`), source (`admin`/`instructor`) |
 | `settings/schedule` | dayStartMin (540 = 09:00), dayEndMin (1020 = 17:00), slotMin (60) |
@@ -34,8 +34,8 @@
 
 1. **Firebase**: створіть проєкт у [console.firebase.google.com](https://console.firebase.google.com) → увімкніть *Authentication → Email/Password* і *Firestore* (регіон `europe-west1` або інший у Європі) → додайте **Web app** → скопіюйте конфіг у `.env` (шаблон `.env.example`).
 2. **Правила й індекси**: `npm i -g firebase-tools`, `firebase login`, `firebase use --add`, потім `firebase deploy --only firestore`.
-3. **Перший акаунт (шеф)**: у *Authentication* створіть користувача, скопіюйте його UID → у Firestore створіть документ `users/<UID>`:
-   `role: "boss"`, `firstName`, `lastName`, `phone`, `email`, `active: true`, `pushTokens: []`.
+3. **Перший акаунт (адміністратор)**: у *Authentication* створіть користувача, скопіюйте його UID → у Firestore створіть документ `users/<UID>`:
+   `role: "admin"`, `firstName`, `lastName`, `phone`, `email`, `active: true`, `pushTokens: []`.
    Далі всі акаунти створюються в додатку, вкладка «Команда».
 4. **Запуск**: `npx @expo/agent-cli start`, відскануйте QR в Expo Go, або натисніть `w` для вебверсії.
 
