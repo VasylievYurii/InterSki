@@ -21,4 +21,6 @@
   `.native.ts` stub until a dev build with native Google Sign-In); it only signs in to accounts staff created and
   deletes any brand-new Google user, so the email stays free for staff to create. `vasylievyurii.github.io` is an
   authorised auth domain.
+- New-version banner (`src/lib/app-update.ts`): web compares the bundled `EXPO_PUBLIC_BUILD_ID` with the deployed
+  `version.json`; native compares `app.json` `version` with Firestore `settings/app.version` (set by hand per release).
 - Before declaring work done: `npm run typecheck`, `npx expo lint`, `npx expo export -p web`.

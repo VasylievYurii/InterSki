@@ -27,6 +27,7 @@
 | `clients/{id}` | firstName, lastName, phone, email (необов'язково), notes |
 | `lessons/{id}` | date `YYYY-MM-DD`, startMin, durationMin, instructorId/Name, clientId/Name/Phone, discipline (`ski`/`snowboard`), participants, price (lei), status (`pending`/`confirmed`/`cancelled`), source (`admin`/`instructor`) |
 | `settings/schedule` | dayStartMin (540 = 09:00), dayEndMin (1020 = 17:00), slotMin (60) |
+| `settings/app` | version (остання випущена версія, напр. `"1.1.0"`), androidUrl, iosUrl (звідки її встановити) |
 
 Статистика (вкладка «Статистика») має два режими. **День**: скільки видати кожному інструктору за цей день (кожен урок × його payPercent %) і загальна сума. **Місяць**: підтверджені заняття до сьогодні — години, виручка, скільки заробив кожен інструктор, суми витрат клієнтів. Ціни за замовчуванням — з прайсу interski.ro, у `src/constants/pricing.ts`.
 
@@ -47,6 +48,11 @@
 ## Вебсайт на GitHub Pages
 
 `.github/workflows/deploy-web.yml` збирає й публікує сайт при кожному push у `main`. Один раз: репозиторій назвати `InterSki` (або змінити `experiments.baseUrl` в `app.json`), *Settings → Pages → Source: GitHub Actions*, додати шість змінних `EXPO_PUBLIC_FIREBASE_*` у *Settings → Secrets and variables → Actions → Variables*, і домен `<user>.github.io` в *Firebase → Authentication → Authorized domains*.
+
+## Повідомлення про нову версію
+
+- **Сайт**: кожен деплой пише `version.json` з комітом збірки. Відкрита сторінка перевіряє його (при відкритті, повернувшись на вкладку і кожні 10 хв) і, якщо сайт оновився, показує банер «Reload».
+- **Android / iOS**: після випуску нової збірки (`version` в `app.json` підвищено) впишіть у Firestore `settings/app` → `version` і посилання `androidUrl` / `iosUrl` (APK, Google Play або App Store). Застосунки зі старішою версією показують банер «Update». Банер ховається кнопкою «Later» до наступного запуску.
 
 ## Команди
 

@@ -10,6 +10,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import { UpdateBanner } from '@/components/update-banner';
 import { I18nProvider, useI18n } from '@/i18n';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { usePresenceHeartbeat } from '@/lib/presence';
@@ -74,6 +75,7 @@ function RootNavigator() {
           <Stack.Screen name="no-access" />
         </Stack.Protected>
       </Stack>
+      <UpdateBanner signedIn={status === 'signedIn'} />
     </ThemeProvider>
   );
 }

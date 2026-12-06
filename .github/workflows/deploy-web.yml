@@ -30,6 +30,9 @@ jobs:
       EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET }}
       EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
       EXPO_PUBLIC_FIREBASE_APP_ID: ${{ vars.EXPO_PUBLIC_FIREBASE_APP_ID }}
+      # Baked into the bundle and written to version.json: open pages compare the two
+      # and offer a reload after a new deploy (src/lib/app-update.ts).
+      EXPO_PUBLIC_BUILD_ID: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -40,6 +43,7 @@ jobs:
       - run: npx expo export -p web
       # Single-page app: let GitHub Pages serve index.html for deep links.
       - run: cp dist/index.html dist/404.html && touch dist/.nojekyll
+      - run: echo "{\"build\":\"$EXPO_PUBLIC_BUILD_ID\"}" > dist/version.json
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
