@@ -7,12 +7,15 @@ import { space, useTheme } from '@/theme';
 export type ChartPoint = { label: string; value: number };
 
 /**
- * Series colors, checked with the dataviz validator against the light card surface:
- * blue for what happened, a deliberate neutral gray for the forecast (it must read
- * as secondary). They stay apart under every color-vision deficiency (ΔE ≥ 8).
+ * Series colors, checked with the dataviz validator against each theme's card surface
+ * (light #ffffff, outdoor navy #0b222b): blue for what happened, a deliberate neutral
+ * gray for the forecast (it must read as secondary). They stay apart under every
+ * color-vision deficiency (ΔE ≥ 8).
  */
-const ACTUAL = '#257de0';
-const FORECAST = '#7d878b';
+const SERIES = {
+  indoor: { actual: '#257de0', forecast: '#7d878b' },
+  outdoor: { actual: '#338ced', forecast: '#8a959a' },
+} as const;
 
 const HEIGHT = 180;
 const LEFT = 52; // room for y-axis labels
@@ -59,6 +62,7 @@ export function ProfitChart({
   accessibilityLabel: string;
 }) {
   const th = useTheme();
+  const { actual: ACTUAL, forecast: FORECAST } = SERIES[th.name];
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState<number | null>(null);
 

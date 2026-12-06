@@ -5,24 +5,20 @@ import { StyleSheet, View } from 'react-native';
 import { ProfitChart } from '@/components/profit-chart';
 import { Button, Card, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
+import { lessonPay, periodTicks, shiftPeriod, shortDate, type Period } from '@/lib/earnings';
 import { useLessonsBetween, useStaff } from '@/lib/hooks';
 import {
-  addDays,
   datesBetween,
   fmtDayLong,
   fmtHours,
   fmtMonth,
   fmtRange,
-  fromISODate,
   monthRange,
   seasonRange,
   todayISO,
-  toISODate,
 } from '@/lib/time';
 import { fullName, type Lesson, type UserProfile } from '@/lib/types';
 import { useTheme } from '@/theme';
-
-type Period = 'day' | 'month' | 'season';
 
 /** One instructor's lessons and earnings in the shown period. */
 type InstructorTotal = {
@@ -114,37 +110,14 @@ export default function Stats() {
       })),
     [stats.forecast, locale],
   );
-  const chartTicks = useMemo(() => {
-    const dates = datesBetween(range.from, range.to);
-    return period === 'season'
-      ? // Season: the 1st of each month.
-        dates.flatMap((d, index) =>
-          d.endsWith('-01')
-            ? [{ index, label: fromISODate(d).toLocaleDateString(locale, { month: 'short' }) }]
-            : [],
-        )
-      : // Month: every week.
-        dates.flatMap((d, index) =>
-          [1, 8, 15, 22, 29].includes(Number(d.slice(8)))
-            ? [{ index, label: String(Number(d.slice(8))) }]
-            : [],
-        );
-  }, [range.from, range.to, period, locale]);
+  const chartTicks = useMemo(
+    () => periodTicks(period, range.from, range.to, locale),
+    [range.from, range.to, period, locale],
+  );
   const chartSlots = datesBetween(range.from, range.to).length;
   const profit = stats.revenue - stats.pay;
 
-  const shift = (n: number) => {
-    if (period === 'day') return setAnchor(addDays(anchor, n));
-    if (period === 'season') {
-      const start = `${season.year + n}-12-01`;
-      // The current season → land on today.
-      return setAnchor(seasonRange(today).from === start ? today : start);
-    }
-    const d = fromISODate(anchor);
-    const iso = toISODate(new Date(d.getFullYear(), d.getMonth() + n, 1));
-    // Same month as today → land on today, so switching to Day shows today.
-    setAnchor(iso.slice(0, 7) === today.slice(0, 7) ? today : iso);
-  };
+  const shift = (n: number) => setAnchor(shiftPeriod(period, anchor, today, n));
 
   return (
     <Screen edges={['left', 'right']}>
@@ -343,15 +316,6 @@ export default function Stats() {
 }
 
 /** Each lesson pays the instructor their percentage of its price, rounded per lesson. */
-const lessonPay = (l: Lesson, percent: number) => Math.round((l.price * percent) / 100);
-
-/**
- * Company profit (lesson price minus the instructor's share) added up day by day,
- * from the start of the period to today or its end, whichever comes first.
- */
-const shortDate = (d: string, locale: string) =>
-  fromISODate(d).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
-
 /** Profit the company keeps from one lesson: its price minus the instructor's share. */
 function lessonProfit(l: Lesson, staff: UserProfile[]) {
   const percent = staff.find((u) => u.id === l.instructorId)?.payPercent ?? 0;
