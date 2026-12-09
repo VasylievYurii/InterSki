@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Txt } from '@/components/ui';
@@ -5,7 +6,10 @@ import { useI18n } from '@/i18n';
 import { addDays, fmtDayShort, todayISO } from '@/lib/time';
 import { space, useTheme } from '@/theme';
 
-/** Horizontal row of days: yesterday plus the next `days` days. */
+/**
+ * Horizontal row of days from today on. A past day given at first (editing an old
+ * lesson) starts the row instead, so it stays visible.
+ */
 export function DayStrip({
   value,
   onChange,
@@ -18,7 +22,8 @@ export function DayStrip({
   const t = useTheme();
   const { locale } = useI18n();
   const today = todayISO();
-  const list = Array.from({ length: days + 1 }, (_, i) => addDays(today, i - 1));
+  const [first] = useState(() => (value < today ? value : today));
+  const list = Array.from({ length: days + 1 }, (_, i) => addDays(first, i));
   const size = Math.max(56, t.touch);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>

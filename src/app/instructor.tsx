@@ -6,7 +6,8 @@ import { ClientProfileInfo } from '@/components/client-profile';
 import { ContactPhone } from '@/components/contact-phone';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { StatusBadge } from '@/components/status-badge';
-import { Card, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
+import { MyEarnings } from '@/components/my-earnings';
+import { Card, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { slotStarts } from '@/lib/availability';
 import { useInstructorLessons, useScheduleSettings, useStaff } from '@/lib/hooks';
@@ -16,8 +17,8 @@ import { fullName, type Lesson } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
 /**
- * `/instructor?id=…`: staff looks at one instructor's month. Tap a lesson to edit it,
- * or a free hour to book that instructor.
+ * `/instructor?id=…`: staff looks at one instructor. Calendar: their month; tap a lesson
+ * to edit it, or a free hour to book that instructor. Earnings: what they earned.
  */
 export default function InstructorCalendar() {
   const { t, locale } = useI18n();
@@ -26,6 +27,7 @@ export default function InstructorCalendar() {
   const staff = useStaff();
   const settings = useScheduleSettings();
   const instructor = staff.data.find((u) => u.id === id);
+  const [tab, setTab] = useState<'calendar' | 'earnings'>('calendar');
   const [date, setDate] = useState(todayISO());
   const month = monthRange(date);
   const lessons = useInstructorLessons(id, month.from, month.to);
@@ -74,60 +76,78 @@ export default function InstructorCalendar() {
         {instructor.phone ? (
           <ContactPhone phone={instructor.phone} whatsapp={whatsappOf(instructor)} kind="link" />
         ) : null}
-        <Txt muted>{t('instr_month', { n: active.length, hours: fmtHours(monthMin) })}</Txt>
         {instructor.active ? null : (
           <Txt variant="caption" color={th.danger}>
             {t('team_disabled')}
           </Txt>
         )}
       </View>
+      <Row>
+        <Chip
+          label={t('instr_tabCalendar')}
+          selected={tab === 'calendar'}
+          onPress={() => setTab('calendar')}
+        />
+        <Chip
+          label={t('instr_tabEarnings')}
+          selected={tab === 'earnings'}
+          onPress={() => setTab('earnings')}
+        />
+      </Row>
 
-      <MonthCalendar
-        value={date}
-        onChange={setDate}
-        load={load}
-        capacityMin={settings.dayEndMin - settings.dayStartMin}
-      />
-      <Txt variant="heading" style={{ textTransform: 'capitalize' }}>
-        {fmtDayLong(date, locale)}
-      </Txt>
-      <ErrorText text={lessons.error} />
+      {tab === 'earnings' ? <MyEarnings profile={instructor} forStaff /> : null}
+      {tab === 'calendar' ? (
+        <>
+          <Txt muted>{t('instr_month', { n: active.length, hours: fmtHours(monthMin) })}</Txt>
 
-      {rows.map((r) =>
-        r.lesson ? (
-          <LessonCard key={r.key} lesson={r.lesson} />
-        ) : (
-          <Pressable
-            key={r.key}
-            disabled={isPast || !instructor.active}
-            accessibilityRole="button"
-            onPress={() =>
-              router.push({
-                pathname: '/book',
-                params: { date, start: String(r.free), instructor: instructor.id },
-              })
-            }
-            style={({ pressed }) => ({
-              borderWidth: 1,
-              borderStyle: 'dashed',
-              borderColor: th.line,
-              borderRadius: th.radius,
-              padding: space.md,
-              opacity: pressed ? 0.7 : 1,
-            })}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Txt variant="label" muted>
-                {t('instr_free', { time: fmtTime(r.free ?? 0) })}
-              </Txt>
-              {isPast || !instructor.active ? null : (
-                <Txt variant="caption" muted>
-                  {t('instr_tapToBook')}
-                </Txt>
-              )}
-            </Row>
-          </Pressable>
-        ),
-      )}
+          <MonthCalendar
+            value={date}
+            onChange={setDate}
+            load={load}
+            capacityMin={settings.dayEndMin - settings.dayStartMin}
+          />
+          <Txt variant="heading" style={{ textTransform: 'capitalize' }}>
+            {fmtDayLong(date, locale)}
+          </Txt>
+          <ErrorText text={lessons.error} />
+
+          {rows.map((r) =>
+            r.lesson ? (
+              <LessonCard key={r.key} lesson={r.lesson} />
+            ) : (
+              <Pressable
+                key={r.key}
+                disabled={isPast || !instructor.active}
+                accessibilityRole="button"
+                onPress={() =>
+                  router.push({
+                    pathname: '/book',
+                    params: { date, start: String(r.free), instructor: instructor.id },
+                  })
+                }
+                style={({ pressed }) => ({
+                  borderWidth: 1,
+                  borderStyle: 'dashed',
+                  borderColor: th.line,
+                  borderRadius: th.radius,
+                  padding: space.md,
+                  opacity: pressed ? 0.7 : 1,
+                })}>
+                <Row style={{ justifyContent: 'space-between' }}>
+                  <Txt variant="label" muted>
+                    {t('instr_free', { time: fmtTime(r.free ?? 0) })}
+                  </Txt>
+                  {isPast || !instructor.active ? null : (
+                    <Txt variant="caption" muted>
+                      {t('instr_tapToBook')}
+                    </Txt>
+                  )}
+                </Row>
+              </Pressable>
+            ),
+          )}
+        </>
+      ) : null}
     </Screen>
   );
 }

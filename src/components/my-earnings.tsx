@@ -20,11 +20,19 @@ import type { UserProfile } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
 /**
- * Instructor's own money, in Settings: their percentage, what they earned for a day,
- * month or season (confirmed lessons), how many lessons and hours, and a running-total
- * chart with a gray forecast from lessons already booked. Reads only their own lessons.
+ * An instructor's money: their percentage, what they earned for a day, month or season
+ * (confirmed lessons), how many lessons and hours, and a running-total chart with a gray
+ * forecast from lessons already booked. Reads only that instructor's lessons.
+ * In the instructor's Settings it speaks to them; `forStaff` words it for reception
+ * looking at the instructor's profile.
  */
-export function MyEarnings({ profile }: { profile: UserProfile }) {
+export function MyEarnings({
+  profile,
+  forStaff = false,
+}: {
+  profile: UserProfile;
+  forStaff?: boolean;
+}) {
   const th = useTheme();
   const { t, locale } = useI18n();
   const today = todayISO();
@@ -84,14 +92,20 @@ export function MyEarnings({ profile }: { profile: UserProfile }) {
 
   return (
     <View style={{ gap: space.md }}>
-      <Txt variant="heading">{t('earn_title')}</Txt>
+      {forStaff ? null : <Txt variant="heading">{t('earn_title')}</Txt>}
 
       <Card>
         <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
           <View style={{ flexShrink: 1 }}>
-            <Txt muted>{t('earn_rate')}</Txt>
+            <Txt muted>{forStaff ? t('earn_rateStaff') : t('earn_rate')}</Txt>
             <Txt variant="caption" muted>
-              {profile.payPercent ? t('earn_rateHint') : t('earn_rateMissing')}
+              {profile.payPercent
+                ? forStaff
+                  ? t('earn_rateHintStaff')
+                  : t('earn_rateHint')
+                : forStaff
+                  ? t('earn_rateMissingStaff')
+                  : t('earn_rateMissing')}
             </Txt>
           </View>
           <Txt variant="title">{profile.payPercent ? `${percent}%` : '—'}</Txt>
@@ -219,7 +233,7 @@ export function MyEarnings({ profile }: { profile: UserProfile }) {
             {period === 'season' ? t('earn_chartSeason') : t('earn_chartMonth')}
           </Txt>
           <Txt variant="caption" muted>
-            {t('earn_chartHint')}
+            {forStaff ? t('earn_chartHintStaff') : t('earn_chartHint')}
           </Txt>
           {points.length || forecast.length > 1 ? (
             <ProfitChart

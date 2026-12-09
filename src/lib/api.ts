@@ -129,23 +129,25 @@ export async function createLesson(input: Omit<LessonInput, 'createdBy' | 'sourc
 }
 
 /**
- * Staff books the same lesson on several days at once, as one series. All lessons
- * are written together, so a failure leaves none of them behind.
+ * Staff books the same lesson on several days at once, as one series. Each day has its
+ * own start (usually the same). All lessons are written together, so a failure leaves
+ * none of them behind.
  */
 export async function createLessonSeries(
-  input: Omit<LessonInput, 'createdBy' | 'source' | 'status' | 'date'>,
-  dates: string[],
+  input: Omit<LessonInput, 'createdBy' | 'source' | 'status' | 'date' | 'startMin'>,
+  days: { date: string; startMin: number }[],
 ) {
   const a = await actor();
   const batch = writeBatch(db);
   const seriesId = doc(collection(db, 'lessons')).id;
-  dates.forEach((date, i) =>
+  days.forEach(({ date, startMin }, i) =>
     batch.set(doc(collection(db, 'lessons')), {
       ...input,
       date,
+      startMin,
       seriesId,
       seriesIndex: i + 1,
-      seriesCount: dates.length,
+      seriesCount: days.length,
       status: 'confirmed',
       source: 'admin',
       createdBy: a.id,

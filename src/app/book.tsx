@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable } from 'react-native';
+import { Fragment, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import {
   ClientProfileInfo,
@@ -29,6 +29,7 @@ import {
   slotStarts,
   type AlmostOption,
   type DatesOption,
+  type DayTimes as DayTimesMap,
 } from '@/lib/availability';
 import {
   useClients,
@@ -123,6 +124,14 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   const [date, setDate] = useState(lesson?.date ?? params.date ?? todayISO());
   // The series' days, always starting with `date`. Editing keeps one lesson.
   const [dates, setDates] = useState<string[]>(() => [date]);
+  // Series days the client takes at another hour than the rest.
+  const [dayTimesAll, setDayTimes] = useState<DayTimesMap>({});
+  const dayTimes = useMemo(
+    () => Object.fromEntries(Object.entries(dayTimesAll).filter(([d]) => dates.includes(d))),
+    [dayTimesAll, dates],
+  );
+  // "+ Different time for a day": the day being given its own hour.
+  const [dayTimeFor, setDayTimeFor] = useState<string | null | undefined>(undefined);
   const [startMin, setStartMin] = useState<number | null>(
     lesson ? lesson.startMin : params.start ? Number(params.start) : null,
   );
@@ -177,13 +186,16 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
     [instructors, onlyId],
   );
   const free = useMemo(
-    () => (startMin === null ? [] : freeOnDates(pool, byDate, dates, startMin, durationMin)),
-    [pool, byDate, dates, startMin, durationMin],
+    () =>
+      startMin === null ? [] : freeOnDates(pool, byDate, dates, startMin, durationMin, dayTimes),
+    [pool, byDate, dates, startMin, durationMin, dayTimes],
   );
   const picked = instructors.find((i) => i.id === instructorId);
   const pickedBusy =
     picked && startMin !== null && !free.some((i) => i.id === picked.id)
-      ? dates.filter((d) => !freeOnDates([picked], byDate, [d], startMin, durationMin).length)
+      ? dates.filter(
+          (d) => !freeOnDates([picked], byDate, [d], startMin, durationMin, dayTimes).length,
+        )
       : [];
   // Nobody fits, or the chosen instructor doesn't: offer alternatives.
   const stuck = free.length === 0 || pickedBusy.length > 0;
@@ -199,8 +211,9 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
             startMin,
             durationMin,
             lastDate,
+            dayTimes,
           }),
-    [settings, pool, byDate, dates, startMin, durationMin, lastDate, lessons.loading, stuck],
+    [settings, pool, byDate, dates, startMin, durationMin, lastDate, dayTimes, lessons.loading, stuck],
   );
   const series = dates.length > 1;
   const price = priceText ?? String(suggestedPrice(participants, durationMin));
@@ -215,6 +228,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   const pickDay = (d: string) => {
     setDate(d);
     setDates(consecutive(d, dates.length));
+    setDayTimes({});
     resetInstructor();
   };
   // The first day stays: it is the day picked above.
@@ -223,9 +237,21 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
     setDates(dates.includes(d) ? dates.filter((x) => x !== d) : [...dates, d].sort());
     resetInstructor();
   };
+  // Other days at the same time start over; swapping one busy day keeps the days' own hours.
   const applyDates = (next: string[], instructor?: UserProfile) => {
     setDate(next[0]);
     setDates(next);
+    if (instructor) setInstructorId(instructor.id);
+    else {
+      setDayTimes({});
+      resetInstructor();
+    }
+  };
+  const setDayTime = (d: string, s: number | null, instructor?: UserProfile) => {
+    const next = { ...dayTimesAll };
+    if (s === null || s === startMin) delete next[d];
+    else next[d] = s;
+    setDayTimes(next);
     if (instructor) setInstructorId(instructor.id);
     else resetInstructor();
   };
@@ -296,7 +322,6 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       if (series) {
         await createLessonSeries(
           {
-            startMin,
             durationMin,
             instructorId: instructor?.id ?? null,
             instructorName: instructor ? fullName(instructor) : '',
@@ -305,7 +330,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
             participants,
             price: Number(price),
           },
-          dates,
+          dates.map((d) => ({ date: d, startMin: dayTimes[d] ?? startMin })),
         );
         goBack();
         return;
@@ -366,7 +391,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
                 key={n}
                 label={String(n)}
                 selected={n === dates.length}
-                onPress={() => { setDates(consecutive(date, n)); resetInstructor(); }}
+                onPress={() => { setDates(consecutive(date, n)); setDayTimes({}); resetInstructor(); }}
                 testID={`series-days-${n}`}
               />
             ))}
@@ -378,9 +403,23 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
               </Txt>
               <Row>
                 {consecutive(date, SERIES_WINDOW).map((d) => (
-                  <Chip key={d} label={dayLabel(d)} selected={dates.includes(d)} onPress={() => toggleDay(d)} />
+                  <Chip
+                    key={d}
+                    label={dayTimes[d] !== undefined ? `${dayLabel(d)} · ${fmtTime(dayTimes[d])}` : dayLabel(d)}
+                    selected={dates.includes(d)}
+                    onPress={() => toggleDay(d)}
+                  />
                 ))}
               </Row>
+              <DayTimes
+                dates={dates}
+                dayTimes={dayTimes}
+                slots={slotStarts(settings).filter((s) => s + durationMin <= settings.dayEndMin)}
+                baseStart={startMin}
+                editing={dayTimeFor}
+                setEditing={setDayTimeFor}
+                onSet={(d, s) => setDayTime(d, s)}
+              />
             </>
           ) : null}
         </>
@@ -503,8 +542,9 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           s={suggestions}
           startMin={startMin}
           durationMin={durationMin}
-          onTime={(s) => { setStartMin(s); resetInstructor(); }}
+          onTime={(s) => { setStartMin(s); setDayTimes({}); resetInstructor(); }}
           onDates={applyDates}
+          onShift={(d, s, i) => setDayTime(d, s, i)}
         />
       ) : null}
 
@@ -541,12 +581,14 @@ function Suggestions({
   durationMin,
   onTime,
   onDates,
+  onShift,
 }: {
   s: NonNullable<ReturnType<typeof seriesSuggestions>>;
   startMin: number;
   durationMin: number;
   onTime: (startMin: number) => void;
   onDates: (dates: string[], instructor?: UserProfile) => void;
+  onShift: (date: string, startMin: number, instructor: UserProfile) => void;
 }) {
   const { t } = useI18n();
   const dayLabel = useDayLabel();
@@ -557,15 +599,15 @@ function Suggestions({
       : o.kind === 'skip'
         ? t('book_skipDay', { day: dayLabel(o.day ?? '') })
         : '';
-  const almostText = (o: AlmostOption) => {
-    const busy = t('book_busyOn', {
+  const busyText = (o: AlmostOption) =>
+    t('book_busyOn', {
       day: dayLabel(o.busyDate),
       time: o.busyLesson ? fmtRange(o.busyLesson.startMin, o.busyLesson.durationMin) : '',
     }).trim();
-    return o.replacement
-      ? `${busy} → ${t('book_replaceWith', { day: dayLabel(o.replacement) })}`
-      : `${busy} → ${t('book_withoutDay', { n: o.dates.length })}`;
-  };
+  const swapText = (o: AlmostOption) =>
+    o.replacement
+      ? `${busyText(o)} → ${t('book_replaceWith', { day: dayLabel(o.replacement) })}`
+      : `${busyText(o)} → ${t('book_withoutDay', { n: o.dates.length })}`;
   if (!s.times.length && !s.other.length && !s.almost.length) {
     return <Txt muted>{t('book_noSuggestions')}</Txt>;
   }
@@ -596,13 +638,108 @@ function Suggestions({
       ))}
       {s.almost.length ? <Txt variant="label">{t('book_almost', { time })}</Txt> : null}
       {s.almost.map((o) => (
-        <Option
-          key={o.instructor.id}
-          title={fullName(o.instructor)}
-          text={almostText(o)}
-          onPress={() => onDates(o.dates, o.instructor)}
-        />
+        <Fragment key={o.instructor.id}>
+          {o.shift !== null ? (
+            <Option
+              title={fullName(o.instructor)}
+              text={`${busyText(o)} → ${t('book_shiftTo', {
+                day: dayLabel(o.busyDate),
+                time: fmtRange(o.shift, durationMin),
+                base: fmtTime(startMin),
+              })}`}
+              onPress={() => o.shift !== null && onShift(o.busyDate, o.shift, o.instructor)}
+            />
+          ) : null}
+          <Option
+            title={fullName(o.instructor)}
+            text={swapText(o)}
+            onPress={() => onDates(o.dates, o.instructor)}
+          />
+        </Fragment>
       ))}
+    </>
+  );
+}
+
+/**
+ * Series days at their own hour: each one as a removable chip, and "+ Different time
+ * for a day" to pick a day of the series, then its hour.
+ */
+function DayTimes({
+  dates,
+  dayTimes,
+  slots,
+  baseStart,
+  editing,
+  setEditing,
+  onSet,
+}: {
+  dates: string[];
+  dayTimes: DayTimesMap;
+  slots: number[];
+  baseStart: number | null;
+  /** undefined = closed, null = choosing the day, a date = choosing its hour. */
+  editing: string | null | undefined;
+  setEditing: (v: string | null | undefined) => void;
+  onSet: (date: string, startMin: number | null) => void;
+}) {
+  const { t } = useI18n();
+  const dayLabel = useDayLabel();
+  const moved = dates.filter((d) => dayTimes[d] !== undefined);
+  return (
+    <>
+      {moved.length ? <Txt variant="label">{t('book_dayTimes')}</Txt> : null}
+      {moved.length ? (
+        <Row>
+          {moved.map((d) => (
+            <Chip
+              key={d}
+              label={`${t('book_dayAt', { day: dayLabel(d), time: fmtTime(dayTimes[d]) })}  ✕`}
+              selected
+              onPress={() => onSet(d, null)}
+            />
+          ))}
+        </Row>
+      ) : null}
+      {editing === undefined ? (
+        baseStart === null ? null : (
+          <View style={{ alignItems: 'flex-start' }}>
+            <Button title={t('book_addDayTime')} kind="ghost" onPress={() => setEditing(null)} />
+          </View>
+        )
+      ) : editing === null ? (
+        <>
+          <Txt variant="caption" muted>
+            {t('book_pickDay')}
+          </Txt>
+          <Row>
+            {dates.map((d) => (
+              <Chip key={d} label={dayLabel(d)} onPress={() => setEditing(d)} />
+            ))}
+            <Chip label={t('cancel')} onPress={() => setEditing(undefined)} />
+          </Row>
+        </>
+      ) : (
+        <>
+          <Txt variant="caption" muted>
+            {t('book_pickHour', { day: dayLabel(editing) })}
+          </Txt>
+          <Row>
+            {slots.map((s) => (
+              <Chip
+                key={s}
+                label={fmtTime(s)}
+                selected={(dayTimes[editing] ?? baseStart) === s}
+                onPress={() => {
+                  onSet(editing, s);
+                  setEditing(undefined);
+                }}
+              />
+            ))}
+            <Chip label={t('cancel')} onPress={() => setEditing(undefined)} />
+          </Row>
+        </>
+      )}
     </>
   );
 }
