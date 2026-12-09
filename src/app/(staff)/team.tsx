@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -184,15 +185,24 @@ function StaffCard({
   const canEdit = isMe || !u.owner;
   const whatsappNumber = whatsappOf(u);
 
-  // Tap the card's text to edit it. Phone and Calendar are buttons of their own, so they
-  // sit outside that tap area (a button inside a button is invalid on the web).
+  // Tap the card's text to edit it. Calendar and the phone are buttons of their own, so
+  // they sit between and below the two tap areas (a button inside a button is invalid on
+  // the web). The login email shows in the edit form.
+  const editable = {
+    disabled: !canEdit || editing,
+    onPress: () => setEditing(true),
+    accessibilityRole: canEdit && !editing ? ('button' as const) : undefined,
+    accessibilityHint: canEdit && !editing ? t('team_tapToEdit') : undefined,
+  };
+  const details =
+    !editing &&
+    ((whatsappNumber && u.phone && !u.phoneOnWhatsApp) ||
+      (u.role === 'instructor' && u.payPercent) ||
+      !u.active);
   return (
     <Card>
       <Pressable
-        disabled={!canEdit || editing}
-        onPress={() => setEditing(true)}
-        accessibilityRole={canEdit && !editing ? 'button' : undefined}
-        accessibilityHint={canEdit && !editing ? t('team_tapToEdit') : undefined}
+        {...editable}
         style={({ pressed }) => ({ gap: space.sm, opacity: pressed ? 0.7 : 1 })}>
         <Row style={{ justifyContent: 'space-between' }}>
           <Txt variant="label">{fullName(u)}</Txt>
@@ -206,42 +216,46 @@ function StaffCard({
             </Txt>
           </Row>
         ) : null}
-        {editing ? null : (
-          <View style={{ gap: 2 }}>
-            {whatsappNumber && u.phone && !u.phoneOnWhatsApp ? (
-              <Txt muted>{t('wa_short', { phone: whatsappNumber })}</Txt>
-            ) : null}
-            <Txt muted>{u.email}</Txt>
-            {u.role === 'instructor' && u.payPercent ? (
-              <Txt muted>{t('team_percent', { n: u.payPercent })}</Txt>
-            ) : null}
-            {u.active ? null : (
-              <Txt variant="caption" color={th.danger}>
-                {t('team_disabled')}
-              </Txt>
-            )}
-          </View>
-        )}
       </Pressable>
+
+      {!editing && u.role === 'instructor' ? (
+        <View style={{ alignItems: 'flex-start' }}>
+          <Button
+            title={t('team_calendar')}
+            kind="secondary"
+            icon={<Ionicons name="calendar-outline" size={20} color={th.text} />}
+            onPress={() => router.push({ pathname: '/instructor', params: { id: u.id } })}
+          />
+        </View>
+      ) : null}
+
+      {details ? (
+        <Pressable {...editable} style={({ pressed }) => ({ gap: 2, opacity: pressed ? 0.7 : 1 })}>
+          {whatsappNumber && u.phone && !u.phoneOnWhatsApp ? (
+            <Txt muted>{t('wa_short', { phone: whatsappNumber })}</Txt>
+          ) : null}
+          {u.role === 'instructor' && u.payPercent ? (
+            <Txt muted>{t('team_percent', { n: u.payPercent })}</Txt>
+          ) : null}
+          {u.active ? null : (
+            <Txt variant="caption" color={th.danger}>
+              {t('team_disabled')}
+            </Txt>
+          )}
+        </Pressable>
+      ) : null}
 
       {editing ? (
         <EditStaff user={u} isMe={isMe} onDone={() => setEditing(false)} onError={onError} />
       ) : (
-        <Row style={{ alignItems: 'center' }}>
+        <View style={{ alignItems: 'flex-start' }}>
           <ContactPhone
             phone={u.phone ?? ''}
             whatsapp={whatsappNumber}
             whatsappOnly={!!u.owner}
             kind="link"
           />
-          {u.role === 'instructor' ? (
-            <Button
-              title={t('team_calendar')}
-              kind="secondary"
-              onPress={() => router.push({ pathname: '/instructor', params: { id: u.id } })}
-            />
-          ) : null}
-        </Row>
+        </View>
       )}
     </Card>
   );
