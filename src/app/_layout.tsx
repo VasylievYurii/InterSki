@@ -9,7 +9,9 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
+import { HeaderBack } from '@/components/header-back';
 import { UpdateBanner } from '@/components/update-banner';
 import { I18nProvider, useI18n } from '@/i18n';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -22,7 +24,12 @@ function RootNavigator() {
   const { status, profile, isStaff, isInstructor } = useAuth();
   const { t: tr } = useI18n();
   usePresenceHeartbeat(profile?.id);
-  const [fontsLoaded] = useFonts({ Archivo_400Regular, Archivo_600SemiBold, Archivo_700Bold, Archivo_900Black });
+  const [fontsLoaded] = useFonts({
+    Archivo_400Regular,
+    Archivo_600SemiBold,
+    Archivo_700Bold,
+    Archivo_900Black,
+  });
   const ready = fontsLoaded && status !== 'loading';
 
   useEffect(() => {
@@ -34,6 +41,13 @@ function RootNavigator() {
   // Instructors get the high-contrast outdoor theme; reception the indoor one.
   const theme = isInstructor ? outdoor : indoor;
 
+  // On the web a modal opened by its URL has no history: give it its own back arrow.
+  const modal = {
+    presentation: 'modal' as const,
+    headerShown: true,
+    ...(Platform.OS === 'web' ? { headerLeft: HeaderBack } : {}),
+  };
+
   return (
     <ThemeProvider theme={theme}>
       <StatusBar style={theme.name === 'outdoor' ? 'light' : 'dark'} />
@@ -44,26 +58,16 @@ function RootNavigator() {
 
         <Stack.Protected guard={isStaff}>
           <Stack.Screen name="(staff)" />
-          <Stack.Screen
-            name="book"
-            options={{ presentation: 'modal', headerShown: true, title: tr('book_title') }}
-          />
-          <Stack.Screen
-            name="client"
-            options={{ presentation: 'modal', headerShown: true, title: tr('client_title') }}
-          />
-          <Stack.Screen
-            name="instructor"
-            options={{ presentation: 'modal', headerShown: true, title: tr('instr_title') }}
-          />
+          <Stack.Screen name="book" options={{ ...modal, title: tr('book_title') }} />
+          <Stack.Screen name="client" options={{ ...modal, title: tr('client_title') }} />
+          <Stack.Screen name="instructor" options={{ ...modal, title: tr('instr_title') }} />
         </Stack.Protected>
 
         <Stack.Protected guard={!!profile}>
           <Stack.Screen
             name="settings"
             options={{
-              presentation: 'modal',
-              headerShown: true,
+              ...modal,
               title: tr('settings'),
               headerStyle: { backgroundColor: theme.surface },
               headerTintColor: theme.text,
@@ -75,8 +79,7 @@ function RootNavigator() {
           <Stack.Screen
             name="weather"
             options={{
-              presentation: 'modal',
-              headerShown: true,
+              ...modal,
               title: tr('wx_title'),
               headerStyle: { backgroundColor: theme.surface },
               headerTintColor: theme.text,

@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable } from 'react-native';
 
 import { ClientProfilePicker } from '@/components/client-profile';
 import { ContactPhone } from '@/components/contact-phone';
+import { goBack } from '@/components/header-back';
 import { PhoneField } from '@/components/phone-field';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { StatusBadge } from '@/components/status-badge';
@@ -110,7 +111,7 @@ function ClientForm({ client }: { client: Client }) {
       for (const l of stale) {
         await updateLesson(l.id, copy, 'edited', ['client']);
       }
-      router.back();
+      goBack();
     } catch (e) {
       setError(String(e));
       setBusy(false);

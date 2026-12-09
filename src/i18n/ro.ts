@@ -5,6 +5,7 @@ export const ro: Record<StringKey, string> = {
   // Common
   signOut: 'Deconectare',
   cancel: 'Anulează',
+  back: 'Înapoi',
   add: 'Adaugă',
   create: 'Creează',
   change: 'Schimbă',

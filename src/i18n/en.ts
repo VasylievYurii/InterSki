@@ -3,6 +3,7 @@ export const en = {
   // Common
   signOut: 'Sign out',
   cancel: 'Cancel',
+  back: 'Back',
   add: 'Add',
   create: 'Create',
   change: 'Change',

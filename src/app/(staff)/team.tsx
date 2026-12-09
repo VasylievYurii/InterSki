@@ -184,15 +184,16 @@ function StaffCard({
   const canEdit = isMe || !u.owner;
   const whatsappNumber = whatsappOf(u);
 
-  // Tap the card to edit it; while editing, taps go to the form instead.
+  // Tap the card's text to edit it. Phone and Calendar are buttons of their own, so they
+  // sit outside that tap area (a button inside a button is invalid on the web).
   return (
-    <Pressable
-      disabled={!canEdit || editing}
-      onPress={() => setEditing(true)}
-      accessibilityRole={canEdit && !editing ? 'button' : undefined}
-      accessibilityHint={canEdit && !editing ? t('team_tapToEdit') : undefined}
-      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-      <Card>
+    <Card>
+      <Pressable
+        disabled={!canEdit || editing}
+        onPress={() => setEditing(true)}
+        accessibilityRole={canEdit && !editing ? 'button' : undefined}
+        accessibilityHint={canEdit && !editing ? t('team_tapToEdit') : undefined}
+        style={({ pressed }) => ({ gap: space.sm, opacity: pressed ? 0.7 : 1 })}>
         <Row style={{ justifyContent: 'space-between' }}>
           <Txt variant="label">{fullName(u)}</Txt>
           <Txt muted>{t(roleLabelKey(u))}</Txt>
@@ -205,44 +206,44 @@ function StaffCard({
             </Txt>
           </Row>
         ) : null}
-
-        {editing ? (
-          <EditStaff user={u} isMe={isMe} onDone={() => setEditing(false)} onError={onError} />
-        ) : (
-          <>
-            <View style={{ gap: 2 }}>
-              <ContactPhone
-                phone={u.phone ?? ''}
-                whatsapp={whatsappNumber}
-                whatsappOnly={!!u.owner}
-                kind="link"
-              />
-              {whatsappNumber && u.phone && !u.phoneOnWhatsApp ? (
-                <Txt muted>{t('wa_short', { phone: whatsappNumber })}</Txt>
-              ) : null}
-              <Txt muted>{u.email}</Txt>
-              {u.role === 'instructor' && u.payPercent ? (
-                <Txt muted>{t('team_percent', { n: u.payPercent })}</Txt>
-              ) : null}
-            </View>
+        {editing ? null : (
+          <View style={{ gap: 2 }}>
+            {whatsappNumber && u.phone && !u.phoneOnWhatsApp ? (
+              <Txt muted>{t('wa_short', { phone: whatsappNumber })}</Txt>
+            ) : null}
+            <Txt muted>{u.email}</Txt>
+            {u.role === 'instructor' && u.payPercent ? (
+              <Txt muted>{t('team_percent', { n: u.payPercent })}</Txt>
+            ) : null}
             {u.active ? null : (
               <Txt variant="caption" color={th.danger}>
                 {t('team_disabled')}
               </Txt>
             )}
-            {u.role === 'instructor' ? (
-              <View style={{ alignItems: 'flex-start' }}>
-                <Button
-                  title={t('team_calendar')}
-                  kind="secondary"
-                  onPress={() => router.push({ pathname: '/instructor', params: { id: u.id } })}
-                />
-              </View>
-            ) : null}
-          </>
+          </View>
         )}
-      </Card>
-    </Pressable>
+      </Pressable>
+
+      {editing ? (
+        <EditStaff user={u} isMe={isMe} onDone={() => setEditing(false)} onError={onError} />
+      ) : (
+        <Row style={{ alignItems: 'center' }}>
+          <ContactPhone
+            phone={u.phone ?? ''}
+            whatsapp={whatsappNumber}
+            whatsappOnly={!!u.owner}
+            kind="link"
+          />
+          {u.role === 'instructor' ? (
+            <Button
+              title={t('team_calendar')}
+              kind="secondary"
+              onPress={() => router.push({ pathname: '/instructor', params: { id: u.id } })}
+            />
+          ) : null}
+        </Row>
+      )}
+    </Card>
   );
 }
 

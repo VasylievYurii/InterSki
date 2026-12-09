@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable } from 'react-native';
 
@@ -7,6 +7,7 @@ import {
   ClientProfilePicker,
   type ClientProfile,
 } from '@/components/client-profile';
+import { goBack } from '@/components/header-back';
 import { DayStrip } from '@/components/day-strip';
 import { LessonAudit } from '@/components/lesson-audit';
 import { PhoneField } from '@/components/phone-field';
@@ -288,7 +289,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         };
         const fields = changedFields(lesson, next);
         if (fields.length) await updateLesson(lesson.id, next, 'edited', fields);
-        router.back();
+        goBack();
         return;
       }
       if (!c) return;
@@ -306,7 +307,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           },
           dates,
         );
-        router.back();
+        goBack();
         return;
       }
       await createLesson({
@@ -320,7 +321,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         participants,
         price: Number(price),
       });
-      router.back();
+      goBack();
     } catch (e) {
       setError(String(e));
       setBusy(false);
@@ -333,7 +334,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
     setError(null);
     try {
       await cancelLesson(lesson.id, lesson.status === 'pending' ? 'declined' : 'cancelled');
-      router.back();
+      goBack();
     } catch (e) {
       setError(String(e));
       setBusy(false);
@@ -642,7 +643,7 @@ function SeriesInfo({ lesson }: { lesson: Lesson }) {
     setError(null);
     try {
       await Promise.all(open.map((l) => cancelLesson(l.id)));
-      router.back();
+      goBack();
     } catch (e) {
       setError(String(e));
       setBusy(false);
