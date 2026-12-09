@@ -16,6 +16,7 @@ import {
   setDoc,
   Timestamp,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 
 import { suggestedPrice } from '@/constants/pricing';
@@ -125,6 +126,36 @@ export async function createLesson(input: Omit<LessonInput, 'createdBy' | 'sourc
     history: [change(a, 'created')],
   });
   return ref.id;
+}
+
+/**
+ * Staff books the same lesson on several days at once, as one series. All lessons
+ * are written together, so a failure leaves none of them behind.
+ */
+export async function createLessonSeries(
+  input: Omit<LessonInput, 'createdBy' | 'source' | 'status' | 'date'>,
+  dates: string[],
+) {
+  const a = await actor();
+  const batch = writeBatch(db);
+  const seriesId = doc(collection(db, 'lessons')).id;
+  dates.forEach((date, i) =>
+    batch.set(doc(collection(db, 'lessons')), {
+      ...input,
+      date,
+      seriesId,
+      seriesIndex: i + 1,
+      seriesCount: dates.length,
+      status: 'confirmed',
+      source: 'admin',
+      createdBy: a.id,
+      createdByName: a.name,
+      createdAt: serverTimestamp(),
+      history: [change(a, 'created')],
+    }),
+  );
+  await batch.commit();
+  return seriesId;
 }
 
 /** Instructor reserves a slot for themselves. Shows as pending until staff confirms. */

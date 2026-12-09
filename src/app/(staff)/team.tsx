@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -229,6 +230,15 @@ function StaffCard({
                 {t('team_disabled')}
               </Txt>
             )}
+            {u.role === 'instructor' ? (
+              <View style={{ alignItems: 'flex-start' }}>
+                <Button
+                  title={t('team_calendar')}
+                  kind="secondary"
+                  onPress={() => router.push({ pathname: '/instructor', params: { id: u.id } })}
+                />
+              </View>
+            ) : null}
           </>
         )}
       </Card>

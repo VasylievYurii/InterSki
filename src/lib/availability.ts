@@ -1,4 +1,4 @@
-import { overlaps } from './time';
+import { addDays, overlaps } from './time';
 import type { Lesson, ScheduleSettings, UserProfile } from './types';
 
 /** Lessons that occupy an instructor's time (pending reservations count too). */
@@ -47,4 +47,151 @@ export function dayAvailability(
     startMin,
     free: freeInstructors(instructors, lessons, startMin, settings.slotMin),
   }));
+}
+
+// ---------- Series: the same time with the same instructor on several days ----------
+
+const NO_LESSONS: Lesson[] = [];
+
+export function lessonsByDate(lessons: Lesson[]) {
+  const out = new Map<string, Lesson[]>();
+  for (const l of lessons) out.set(l.date, [...(out.get(l.date) ?? []), l]);
+  return out;
+}
+
+type ByDate = Map<string, Lesson[]>;
+
+const freeOn = (id: string, byDate: ByDate, date: string, startMin: number, durationMin: number) =>
+  isInstructorFree(id, byDate.get(date) ?? NO_LESSONS, startMin, durationMin);
+
+/** Active instructors free at this time on every one of `dates`. */
+export function freeOnDates(
+  instructors: UserProfile[],
+  byDate: ByDate,
+  dates: string[],
+  startMin: number,
+  durationMin: number,
+) {
+  return instructors.filter(
+    (i) => i.active && dates.every((d) => freeOn(i.id, byDate, d, startMin, durationMin)),
+  );
+}
+
+/** Same days, another time. */
+export type TimeOption = { startMin: number; instructors: UserProfile[] };
+/** Same time, other days: every other day, skipping one day, or starting later. */
+export type DatesOption = {
+  kind: 'everyOther' | 'skip' | 'later';
+  /** The skipped day ('skip') or the new first day ('later'). */
+  day?: string;
+  dates: string[];
+  instructors: UserProfile[];
+};
+/** An instructor free on all days but one; `dates` swaps that day for the next free one. */
+export type AlmostOption = {
+  instructor: UserProfile;
+  busyDate: string;
+  busyLesson: Lesson | null;
+  replacement: string | null;
+  dates: string[];
+};
+
+/**
+ * What reception can offer when nobody is free at the chosen time on all chosen days.
+ * `byDate` must hold the lessons of every day up to `lastDate`.
+ */
+export function seriesSuggestions({
+  settings,
+  instructors,
+  byDate,
+  dates,
+  startMin,
+  durationMin,
+  lastDate,
+}: {
+  settings: ScheduleSettings;
+  instructors: UserProfile[];
+  byDate: ByDate;
+  dates: string[];
+  startMin: number;
+  durationMin: number;
+  lastDate: string;
+}) {
+  const n = dates.length;
+  const start = dates[0];
+  const days = (from: number, count: number, step = 1) =>
+    Array.from({ length: count }, (_, k) => addDays(start, from + k * step));
+
+  // Nearest other start times first, then shown in clock order.
+  const times: TimeOption[] = slotStarts(settings)
+    .filter((s) => s !== startMin && s + durationMin <= settings.dayEndMin)
+    .map((s) => ({
+      startMin: s,
+      instructors: freeOnDates(instructors, byDate, dates, s, durationMin),
+    }))
+    .filter((o) => o.instructors.length > 0)
+    .sort(
+      (a, b) =>
+        Math.abs(a.startMin - startMin) - Math.abs(b.startMin - startMin) ||
+        a.startMin - b.startMin,
+    )
+    .slice(0, 4)
+    .sort((a, b) => a.startMin - b.startMin);
+
+  const candidates: Omit<DatesOption, 'instructors'>[] = [];
+  if (n > 1) {
+    candidates.push({ kind: 'everyOther', dates: days(0, n, 2) });
+    for (let k = 1; k < n; k++) {
+      candidates.push({
+        kind: 'skip',
+        day: addDays(start, k),
+        dates: days(0, n + 1).filter((_, j) => j !== k),
+      });
+    }
+  }
+  for (let s = 1; s <= 3; s++)
+    candidates.push({ kind: 'later', day: addDays(start, s), dates: days(s, n) });
+  const seen = new Set([dates.join()]);
+  const other: DatesOption[] = [];
+  for (const c of candidates) {
+    const key = c.dates.join();
+    if (seen.has(key) || c.dates[c.dates.length - 1] > lastDate) continue;
+    seen.add(key);
+    const free = freeOnDates(instructors, byDate, c.dates, startMin, durationMin);
+    if (free.length) other.push({ ...c, instructors: free });
+  }
+
+  const almost: AlmostOption[] = [];
+  if (n > 1) {
+    for (const i of instructors) {
+      if (!i.active) continue;
+      const busy = dates.filter((d) => !freeOn(i.id, byDate, d, startMin, durationMin));
+      if (busy.length !== 1) continue;
+      const busyDate = busy[0];
+      const busyLesson =
+        (byDate.get(busyDate) ?? NO_LESSONS).find(
+          (l) =>
+            blocking(l) &&
+            l.instructorId === i.id &&
+            overlaps(l.startMin, l.durationMin, startMin, durationMin),
+        ) ?? null;
+      let replacement: string | null = null;
+      for (let d = addDays(dates[n - 1], 1); d <= lastDate; d = addDays(d, 1)) {
+        if (freeOn(i.id, byDate, d, startMin, durationMin)) {
+          replacement = d;
+          break;
+        }
+      }
+      const kept = dates.filter((d) => d !== busyDate);
+      almost.push({
+        instructor: i,
+        busyDate,
+        busyLesson,
+        replacement,
+        dates: replacement ? [...kept, replacement] : kept,
+      });
+    }
+  }
+
+  return { times, other: other.slice(0, 5), almost };
 }

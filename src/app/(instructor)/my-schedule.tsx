@@ -17,7 +17,7 @@ import {
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isInstructorFree, slotStarts } from '@/lib/availability';
-import { useMyLessons, useScheduleSettings } from '@/lib/hooks';
+import { useInstructorLessons, useScheduleSettings } from '@/lib/hooks';
 import { onNotificationOpened, registerForPush } from '@/lib/notifications';
 import {
   addDays,
@@ -48,7 +48,7 @@ export default function MySchedule() {
   // The shown month, plus the next three weeks for the "next lesson" card.
   const month = monthRange(date);
   const soon = addDays(today, 21);
-  const lessons = useMyLessons(
+  const lessons = useInstructorLessons(
     profile?.id,
     month.from < today ? month.from : today,
     month.to > soon ? month.to : soon,

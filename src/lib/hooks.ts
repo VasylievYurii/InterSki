@@ -118,6 +118,13 @@ export function useLessonsBetween(from: string, to: string) {
   return { ...live, data: useMemo(() => [...live.data].sort(byStart), [live.data]) };
 }
 
+/** Staff: every lesson booked together as one series. */
+export function useSeriesLessons(seriesId: string | undefined) {
+  const q = seriesId ? query(collection(db, 'lessons'), where('seriesId', '==', seriesId)) : null;
+  const live = useLiveQuery<Lesson>(q, `series:${seriesId}`);
+  return { ...live, data: useMemo(() => [...live.data].sort(byStart), [live.data]) };
+}
+
 /** Staff: instructor reservations waiting for confirmation. */
 export function usePendingLessons() {
   const q = query(collection(db, 'lessons'), where('status', '==', 'pending'));
@@ -133,10 +140,11 @@ export function useChangeRequests() {
 }
 
 /**
- * Instructor: only their own lessons. The `instructorId ==` filter is required:
+ * One instructor's lessons: an instructor's own schedule, or staff looking at an
+ * instructor. The `instructorId ==` filter is required for instructors:
  * firestore.rules reject any query an instructor runs without it.
  */
-export function useMyLessons(instructorId: string | undefined, from: string, to: string) {
+export function useInstructorLessons(instructorId: string | undefined, from: string, to: string) {
   const q = instructorId
     ? query(
         collection(db, 'lessons'),

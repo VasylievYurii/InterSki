@@ -14,7 +14,7 @@ import {
   shortDate,
   type Period,
 } from '@/lib/earnings';
-import { useMyLessons } from '@/lib/hooks';
+import { useInstructorLessons } from '@/lib/hooks';
 import { datesBetween, fmtDayLong, fmtHours, fmtMonth, fmtRange, todayISO } from '@/lib/time';
 import type { UserProfile } from '@/lib/types';
 import { space, useTheme } from '@/theme';
@@ -31,7 +31,7 @@ export function MyEarnings({ profile }: { profile: UserProfile }) {
   const [period, setPeriod] = useState<Period>('day');
   const [anchor, setAnchor] = useState(today);
   const range = periodRange(period, anchor);
-  const lessons = useMyLessons(profile.id, range.from, range.to);
+  const lessons = useInstructorLessons(profile.id, range.from, range.to);
   const percent = profile.payPercent ?? 0;
 
   const s = useMemo(() => {

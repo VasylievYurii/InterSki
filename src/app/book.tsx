@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, Pressable } from 'react-native';
 
 import {
   ClientProfileInfo,
@@ -14,11 +14,31 @@ import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { Button, Card, Chip, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { suggestedPrice } from '@/constants/pricing';
 import { useI18n } from '@/i18n';
-import { cancelLesson, createClient, createLesson, updateLesson } from '@/lib/api';
-import { freeInstructors, slotStarts } from '@/lib/availability';
-import { useClients, useLesson, useLessonsOnDate, useScheduleSettings, useStaff } from '@/lib/hooks';
+import {
+  cancelLesson,
+  createClient,
+  createLesson,
+  createLessonSeries,
+  updateLesson,
+} from '@/lib/api';
+import {
+  freeOnDates,
+  lessonsByDate,
+  seriesSuggestions,
+  slotStarts,
+  type AlmostOption,
+  type DatesOption,
+} from '@/lib/availability';
+import {
+  useClients,
+  useLesson,
+  useLessonsBetween,
+  useScheduleSettings,
+  useSeriesLessons,
+  useStaff,
+} from '@/lib/hooks';
 import { normalizePhone, optionalPhone, phoneMatches } from '@/lib/phone';
-import { fmtTime, todayISO } from '@/lib/time';
+import { addDays, fmtDayShort, fmtRange, fmtTime, todayISO } from '@/lib/time';
 import {
   clientCopy,
   fullName,
@@ -28,9 +48,33 @@ import {
   type Lesson,
   type LessonField,
   type LessonInput,
+  type UserProfile,
 } from '@/lib/types';
+import { space, useTheme } from '@/theme';
 
 const DURATIONS = [60, 120, 180];
+/** A series is booked within two weeks of its first day. */
+const SERIES_WINDOW = 14;
+const MAX_SERIES = 7;
+
+const consecutive = (from: string, n: number) =>
+  Array.from({ length: n }, (_, i) => addDays(from, i));
+
+/** "Thu 12" */
+function useDayLabel() {
+  const { locale } = useI18n();
+  return (d: string) => {
+    const { weekday, day } = fmtDayShort(d, locale);
+    return `${weekday} ${day}`;
+  };
+}
+
+/** "Ion, Maria, Andrei +2" */
+const names = (list: UserProfile[]) =>
+  list
+    .slice(0, 3)
+    .map((i) => i.firstName)
+    .join(', ') + (list.length > 3 ? ` +${list.length - 3}` : '');
 
 /** `/book` books a new lesson; `/book?id=…` edits an existing one. */
 export default function BookRoute() {
@@ -61,16 +105,23 @@ export default function BookRoute() {
   return <BookForm key={lesson.id} lesson={lesson} />;
 }
 
-/** Reception books or edits a lesson: time → client → instructor. */
+/**
+ * Reception books or edits a lesson: time → client → instructor. A new booking can
+ * cover several days with the same instructor and time (a series).
+ * `instructor` param: booking from that instructor's calendar.
+ */
 function BookForm({ lesson }: { lesson?: Lesson }) {
   const { t } = useI18n();
-  const params = useLocalSearchParams<{ date?: string; start?: string }>();
+  const dayLabel = useDayLabel();
+  const params = useLocalSearchParams<{ date?: string; start?: string; instructor?: string }>();
   const settings = useScheduleSettings();
   const { instructors, data: staff } = useStaff();
   const clients = useClients();
   const editing = !!lesson;
 
   const [date, setDate] = useState(lesson?.date ?? params.date ?? todayISO());
+  // The series' days, always starting with `date`. Editing keeps one lesson.
+  const [dates, setDates] = useState<string[]>(() => [date]);
   const [startMin, setStartMin] = useState<number | null>(
     lesson ? lesson.startMin : params.start ? Number(params.start) : null,
   );
@@ -103,21 +154,54 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   });
   const [newOnWhatsApp, setNewOnWhatsApp] = useState(false);
   const [newProfile, setNewProfile] = useState<ClientProfile>({ level: null, ageGroup: null });
-  const [instructorId, setInstructorId] = useState<string | null>(lesson?.instructorId ?? null);
+  const [instructorId, setInstructorId] = useState<string | null>(
+    lesson?.instructorId ?? params.instructor ?? null,
+  );
+  // Opened from an instructor's calendar: offer only them, until reception asks for everyone.
+  const [onlyId, setOnlyId] = useState(editing ? undefined : params.instructor);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const lessons = useLessonsOnDate(date);
+  // Every day a series (or a suggestion for one) can reach.
+  const lastDate = addDays(date, SERIES_WINDOW - 1);
+  const lessons = useLessonsBetween(date, lastDate);
   // The lesson being edited must not block its own instructor.
-  const others = useMemo(
-    () => (lesson ? lessons.data.filter((l) => l.id !== lesson.id) : lessons.data),
+  const byDate = useMemo(
+    () => lessonsByDate(lesson ? lessons.data.filter((l) => l.id !== lesson.id) : lessons.data),
     [lessons.data, lesson],
   );
-  const free = useMemo(
-    () => (startMin === null ? [] : freeInstructors(instructors, others, startMin, durationMin)),
-    [instructors, others, startMin, durationMin],
+  const pool = useMemo(
+    () => (onlyId ? instructors.filter((i) => i.id === onlyId) : instructors),
+    [instructors, onlyId],
   );
+  const free = useMemo(
+    () => (startMin === null ? [] : freeOnDates(pool, byDate, dates, startMin, durationMin)),
+    [pool, byDate, dates, startMin, durationMin],
+  );
+  const picked = instructors.find((i) => i.id === instructorId);
+  const pickedBusy =
+    picked && startMin !== null && !free.some((i) => i.id === picked.id)
+      ? dates.filter((d) => !freeOnDates([picked], byDate, [d], startMin, durationMin).length)
+      : [];
+  // Nobody fits, or the chosen instructor doesn't: offer alternatives.
+  const stuck = free.length === 0 || pickedBusy.length > 0;
+  const suggestions = useMemo(
+    () =>
+      startMin === null || lessons.loading || !stuck
+        ? null
+        : seriesSuggestions({
+            settings,
+            instructors: pool,
+            byDate,
+            dates,
+            startMin,
+            durationMin,
+            lastDate,
+          }),
+    [settings, pool, byDate, dates, startMin, durationMin, lastDate, lessons.loading, stuck],
+  );
+  const series = dates.length > 1;
   const price = priceText ?? String(suggestedPrice(participants, durationMin));
   const durations =
     lesson && !DURATIONS.includes(lesson.durationMin)
@@ -125,7 +209,24 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       : DURATIONS;
   // Moving a lesson keeps its instructor; saving checks they are still free.
   const resetInstructor = () => {
-    if (!editing) setInstructorId(null);
+    if (!editing && !onlyId) setInstructorId(null);
+  };
+  const pickDay = (d: string) => {
+    setDate(d);
+    setDates(consecutive(d, dates.length));
+    resetInstructor();
+  };
+  // The first day stays: it is the day picked above.
+  const toggleDay = (d: string) => {
+    if (d === date) return;
+    setDates(dates.includes(d) ? dates.filter((x) => x !== d) : [...dates, d].sort());
+    resetInstructor();
+  };
+  const applyDates = (next: string[], instructor?: UserProfile) => {
+    setDate(next[0]);
+    setDates(next);
+    if (instructor) setInstructorId(instructor.id);
+    else resetInstructor();
   };
 
   const matches = useMemo(() => {
@@ -191,6 +292,23 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         return;
       }
       if (!c) return;
+      if (series) {
+        await createLessonSeries(
+          {
+            startMin,
+            durationMin,
+            instructorId: instructor?.id ?? null,
+            instructorName: instructor ? fullName(instructor) : '',
+            ...clientCopy(c),
+            discipline,
+            participants,
+            price: Number(price),
+          },
+          dates,
+        );
+        router.back();
+        return;
+      }
       await createLesson({
         date,
         startMin,
@@ -227,7 +345,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       {editing ? <Stack.Screen options={{ title: t('edit_title') }} /> : null}
       {lesson?.status === 'cancelled' ? <ErrorText text={t('edit_isCancelled')} /> : null}
       <Txt variant="heading">{t('book_step1')}</Txt>
-      <DayStrip value={date} onChange={(d) => { setDate(d); resetInstructor(); }} />
+      <DayStrip value={date} onChange={pickDay} />
       <Row>
         {slotStarts(settings).map((s) => (
           <Chip key={s} label={fmtTime(s)} selected={s === startMin} onPress={() => { setStartMin(s); resetInstructor(); }} />
@@ -238,6 +356,34 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           <Chip key={d} label={t('hours', { n: d / 60 })} selected={d === durationMin} onPress={() => setDurationMin(d)} />
         ))}
       </Row>
+      {editing ? null : (
+        <>
+          <Txt variant="label">{t('book_days')}</Txt>
+          <Row>
+            {Array.from({ length: MAX_SERIES }, (_, i) => i + 1).map((n) => (
+              <Chip
+                key={n}
+                label={String(n)}
+                selected={n === dates.length}
+                onPress={() => { setDates(consecutive(date, n)); resetInstructor(); }}
+                testID={`series-days-${n}`}
+              />
+            ))}
+          </Row>
+          {series ? (
+            <>
+              <Txt variant="caption" muted>
+                {t('book_daysHint')}
+              </Txt>
+              <Row>
+                {consecutive(date, SERIES_WINDOW).map((d) => (
+                  <Chip key={d} label={dayLabel(d)} selected={dates.includes(d)} onPress={() => toggleDay(d)} />
+                ))}
+              </Row>
+            </>
+          ) : null}
+        </>
+      )}
 
       <Txt variant="heading">{t('book_step2')}</Txt>
       {client ? (
@@ -301,13 +447,29 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           />
         ))}
       </Row>
-      <Field label={t('book_price')} value={price} keyboardType="numeric" onChangeText={setPriceText} />
+      <Field
+        label={series ? t('book_pricePerLesson') : t('book_price')}
+        value={price}
+        keyboardType="numeric"
+        onChangeText={setPriceText}
+      />
+      {series && Number(price) > 0 ? (
+        <Txt variant="caption" muted>
+          {t('book_total', { n: dates.length, sum: Number(price) * dates.length })}
+        </Txt>
+      ) : null}
 
       <Txt variant="heading">{t('book_step4')}</Txt>
       {startMin === null ? (
         <Txt muted>{t('book_pickTimeFirst')}</Txt>
       ) : free.length === 0 ? (
-        <Txt muted>{t('book_noFreeInstructors')}</Txt>
+        <Txt muted>
+          {onlyId && picked
+            ? t('book_instructorNotFree', { name: fullName(picked) })
+            : series
+              ? t('book_noFreeSeries')
+              : t('book_noFreeInstructors')}
+        </Txt>
       ) : (
         <Row>
           {free.map((i) => (
@@ -320,10 +482,34 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           ))}
         </Row>
       )}
+      {picked && pickedBusy.length && !onlyId ? (
+        <ErrorText
+          text={t('book_pickedBusy', {
+            name: fullName(picked),
+            days: pickedBusy.map(dayLabel).join(', '),
+          })}
+        />
+      ) : null}
+      {onlyId ? (
+        <Button
+          title={t('book_allInstructors')}
+          kind="ghost"
+          onPress={() => setOnlyId(undefined)}
+        />
+      ) : null}
+      {suggestions && startMin !== null ? (
+        <Suggestions
+          s={suggestions}
+          startMin={startMin}
+          durationMin={durationMin}
+          onTime={(s) => { setStartMin(s); resetInstructor(); }}
+          onDates={applyDates}
+        />
+      ) : null}
 
       <ErrorText text={error} />
       <Button
-        title={editing ? t('edit_save') : t('book_save')}
+        title={editing ? t('edit_save') : series ? t('book_saveSeries', { n: dates.length }) : t('book_save')}
         onPress={save}
         loading={busy}
         disabled={!canSave}
@@ -332,6 +518,8 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         <Button title={t('edit_cancelLesson')} kind="danger" onPress={cancel} disabled={busy} />
       ) : null}
 
+      {lesson?.seriesId ? <SeriesInfo lesson={lesson} /> : null}
+
       {lesson ? (
         <>
           <Txt variant="heading">{t('audit_title')}</Txt>
@@ -339,6 +527,148 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         </>
       ) : null}
     </Screen>
+  );
+}
+
+/**
+ * Nobody is free at the chosen time on all chosen days: what else reception can
+ * offer the client. Tapping an option applies it to the form.
+ */
+function Suggestions({
+  s,
+  startMin,
+  durationMin,
+  onTime,
+  onDates,
+}: {
+  s: NonNullable<ReturnType<typeof seriesSuggestions>>;
+  startMin: number;
+  durationMin: number;
+  onTime: (startMin: number) => void;
+  onDates: (dates: string[], instructor?: UserProfile) => void;
+}) {
+  const { t } = useI18n();
+  const dayLabel = useDayLabel();
+  const time = fmtRange(startMin, durationMin);
+  const tag = (o: DatesOption) =>
+    o.kind === 'everyOther'
+      ? t('book_everyOther')
+      : o.kind === 'skip'
+        ? t('book_skipDay', { day: dayLabel(o.day ?? '') })
+        : '';
+  const almostText = (o: AlmostOption) => {
+    const busy = t('book_busyOn', {
+      day: dayLabel(o.busyDate),
+      time: o.busyLesson ? fmtRange(o.busyLesson.startMin, o.busyLesson.durationMin) : '',
+    }).trim();
+    return o.replacement
+      ? `${busy} → ${t('book_replaceWith', { day: dayLabel(o.replacement) })}`
+      : `${busy} → ${t('book_withoutDay', { n: o.dates.length })}`;
+  };
+  if (!s.times.length && !s.other.length && !s.almost.length) {
+    return <Txt muted>{t('book_noSuggestions')}</Txt>;
+  }
+  return (
+    <>
+      <Txt variant="heading">{t('book_suggestions')}</Txt>
+      {s.times.length ? <Txt variant="label">{t('book_otherTimes')}</Txt> : null}
+      {s.times.map((o) => (
+        <Option
+          key={o.startMin}
+          title={fmtRange(o.startMin, durationMin)}
+          text={names(o.instructors)}
+          onPress={() => onTime(o.startMin)}
+        />
+      ))}
+      {s.other.length ? <Txt variant="label">{t('book_otherDays', { time })}</Txt> : null}
+      {s.other.map((o) => (
+        <Option
+          key={o.dates.join()}
+          title={
+            o.kind === 'later'
+              ? o.dates.map(dayLabel).join(', ')
+              : `${tag(o)}: ${o.dates.map(dayLabel).join(', ')}`
+          }
+          text={names(o.instructors)}
+          onPress={() => onDates(o.dates)}
+        />
+      ))}
+      {s.almost.length ? <Txt variant="label">{t('book_almost', { time })}</Txt> : null}
+      {s.almost.map((o) => (
+        <Option
+          key={o.instructor.id}
+          title={fullName(o.instructor)}
+          text={almostText(o)}
+          onPress={() => onDates(o.dates, o.instructor)}
+        />
+      ))}
+    </>
+  );
+}
+
+function Option({ title, text, onPress }: { title: string; text: string; onPress: () => void }) {
+  const th = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        borderWidth: 1.5,
+        borderColor: th.primary,
+        borderRadius: th.radius,
+        padding: space.md,
+        gap: 2,
+        opacity: pressed ? 0.7 : 1,
+      })}>
+      <Txt variant="label">{title}</Txt>
+      <Txt variant="caption" muted>
+        {text}
+      </Txt>
+    </Pressable>
+  );
+}
+
+/** Editing one lesson of a series: where it sits, and cancelling the rest in one go. */
+function SeriesInfo({ lesson }: { lesson: Lesson }) {
+  const { t } = useI18n();
+  const dayLabel = useDayLabel();
+  const series = useSeriesLessons(lesson.seriesId);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const open = series.data.filter((l) => l.status !== 'cancelled');
+
+  const cancelAll = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await Promise.all(open.map((l) => cancelLesson(l.id)));
+      router.back();
+    } catch (e) {
+      setError(String(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Txt variant="heading">
+        {t('series_label', { i: lesson.seriesIndex ?? 1, n: lesson.seriesCount ?? 1 })}
+      </Txt>
+      <Txt muted>
+        {series.data
+          .map((l) => (l.status === 'cancelled' ? `${dayLabel(l.date)} ✕` : dayLabel(l.date)))
+          .join(' · ')}
+      </Txt>
+      <ErrorText text={error ?? series.error} />
+      {open.length > 1 ? (
+        <Button
+          title={t('series_cancelAll', { n: open.length })}
+          kind="danger"
+          onPress={cancelAll}
+          loading={busy}
+        />
+      ) : null}
+    </>
   );
 }
 

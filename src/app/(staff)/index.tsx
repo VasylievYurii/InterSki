@@ -133,6 +133,9 @@ export default function Schedule() {
                 <Txt muted>
                   {l.instructorName || tr('schedule_noInstructor')} · {tr(l.discipline)} · {l.price}{' '}
                   lei
+                  {l.seriesCount
+                    ? ` · ${tr('series_short', { i: l.seriesIndex ?? 1, n: l.seriesCount })}`
+                    : ''}
                 </Txt>
                 {l.clientPhone ? (
                   <View style={{ alignItems: 'flex-start' }}>

@@ -175,6 +175,11 @@ export type Lesson = {
   updatedAt?: Stamp;
   /** Oldest first. Lessons booked before the history existed have none. */
   history?: LessonChange[];
+  /** Booked together as a series (same client, instructor and time on several days). */
+  seriesId?: string;
+  /** Position in the series, 1-based, and how many lessons it had when booked. */
+  seriesIndex?: number;
+  seriesCount?: number;
 };
 
 export type LessonInput = Omit<

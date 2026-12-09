@@ -1,7 +1,8 @@
 /**
  * Push notifications for instructors.
  * Fires on every write to lessons/{id} and tells the instructor when:
- *   - reception assigns them a lesson (new, or reassigned to them),
+ *   - reception assigns them a lesson (new, or reassigned to them); a series booked
+ *     at once sends one push for all its lessons,
  *   - their pending reservation is confirmed or declined,
  *   - a confirmed lesson of theirs is moved or cancelled,
  *   - their request to change a lesson's hours or group size is approved or declined.
@@ -28,6 +29,8 @@ type Lesson = {
   source: 'admin' | 'instructor';
   changeRequest?: { kind?: 'change' | 'cancel' } | null;
   history?: { action: string }[];
+  seriesIndex?: number;
+  seriesCount?: number;
 };
 
 const time = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -37,6 +40,7 @@ const when = (l: Lesson) => `${l.date.split('-').reverse().slice(0, 2).join('.')
 type Lang = 'en' | 'ro';
 type Kind =
   | 'assigned'
+  | 'assignedSeries'
   | 'removed'
   | 'confirmed'
   | 'declined'
@@ -49,6 +53,7 @@ type Kind =
 const TEXT: Record<Lang, Record<Kind, string> & { client: string; people: string }> = {
   en: {
     assigned: 'New student',
+    assignedSeries: 'New student: {n} lessons',
     removed: 'Lesson taken off your schedule',
     confirmed: 'Reservation confirmed',
     declined: 'Reservation declined',
@@ -62,6 +67,7 @@ const TEXT: Record<Lang, Record<Kind, string> & { client: string; people: string
   },
   ro: {
     assigned: 'Elev nou',
+    assignedSeries: 'Elev nou: {n} lecții',
     removed: 'Lecție scoasă din programul tău',
     confirmed: 'Rezervare confirmată',
     declined: 'Rezervare respinsă',
@@ -81,7 +87,7 @@ function render(m: Message, lang: Lang) {
   const tx = TEXT[lang];
   const l = m.lesson;
   const who = (l.clientName || tx.client) + (l.participants > 1 ? ` (${l.participants} ${tx.people})` : '');
-  return { title: tx[m.kind], body: m.withClient ? `${who} · ${when(l)}` : when(l), date: l.date };
+  return { title: tx[m.kind].replace('{n}', String(l.seriesCount ?? 1)), body: m.withClient ? `${who} · ${when(l)}` : when(l), date: l.date };
 }
 
 function messagesFor(before: Lesson | undefined, after: Lesson | undefined): Message[] {
@@ -90,8 +96,11 @@ function messagesFor(before: Lesson | undefined, after: Lesson | undefined): Mes
     out.push({ instructorId, kind, lesson, withClient });
 
   // Assigned to someone new (created by reception, or instructor changed).
+  // A new series: only its first lesson announces the whole series.
   if (after?.instructorId && after.status === 'confirmed' && before?.instructorId !== after.instructorId) {
-    push(after.instructorId, 'assigned', after);
+    const series = !before && (after.seriesCount ?? 1) > 1;
+    if (!series) push(after.instructorId, 'assigned', after);
+    else if (after.seriesIndex === 1) push(after.instructorId, 'assignedSeries', after);
   }
   // Taken away from the previous instructor.
   if (before?.instructorId && before.status === 'confirmed' && before.instructorId !== after?.instructorId) {
