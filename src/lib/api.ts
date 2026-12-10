@@ -23,17 +23,18 @@ import { suggestedPrice } from '@/constants/pricing';
 
 import { auth, db } from './firebase';
 import { firebaseConfig } from './firebase-config';
-import type {
-  Client,
-  Lang,
-  LessonAction,
-  LessonChange,
-  LessonField,
-  CancelReason,
-  Lesson,
-  LessonInput,
-  Role,
-  UserProfile,
+import {
+  instructorsCopy,
+  type Client,
+  type Lang,
+  type LessonAction,
+  type LessonChange,
+  type LessonField,
+  type CancelReason,
+  type Lesson,
+  type LessonInput,
+  type Role,
+  type UserProfile,
 } from './types';
 
 const uid = () => {
@@ -174,8 +175,7 @@ export async function requestSlot(params: {
     date,
     startMin,
     durationMin,
-    instructorId: instructor.id,
-    instructorName: `${instructor.firstName} ${instructor.lastName}`.trim(),
+    ...instructorsCopy([instructor]),
     clientId: null,
     clientName: note?.trim() ?? '',
     clientPhone: '',

@@ -28,7 +28,7 @@ import {
   nowMin,
   todayISO,
 } from '@/lib/time';
-import { CANCEL_REASONS, type CancelReason, type Lesson } from '@/lib/types';
+import { CANCEL_REASONS, lessonInstructorIds, type CancelReason, type Lesson } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
 /**
@@ -150,6 +150,11 @@ function NextLesson({ lesson }: { lesson: Lesson }) {
         {tr(lesson.discipline)}
         {` · ${lesson.participants > 1 ? tr('people', { n: lesson.participants }) : tr('me_privateLesson')}`}
       </Txt>
+      {lessonInstructorIds(lesson).length > 1 ? (
+        <Txt variant="label" color={t.onAccent}>
+          {tr('me_team', { names: lesson.instructorName })}
+        </Txt>
+      ) : null}
       <ClientProfileInfo
         level={lesson.clientLevel}
         ageGroup={lesson.clientAge}
@@ -231,7 +236,13 @@ function DayTimeline({
               {covering.clientPhone ? (
                 <ContactPhone phone={covering.clientPhone} whatsapp={covering.clientWhatsApp} />
               ) : null}
-              <ChangePanel lesson={covering} />
+              {lessonInstructorIds(covering).length > 1 ? (
+                <Txt variant="label" muted>
+                  {tr('me_team', { names: covering.instructorName })}
+                </Txt>
+              ) : null}
+              {/* Only the lead instructor asks for changes (firestore.rules). */}
+              {covering.instructorId === profile?.id ? <ChangePanel lesson={covering} /> : null}
             </Card>
           );
         }

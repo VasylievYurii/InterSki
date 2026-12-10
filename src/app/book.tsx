@@ -44,6 +44,8 @@ import { addDays, fmtDayShort, fmtRange, fmtTime, todayISO } from '@/lib/time';
 import {
   clientCopy,
   fullName,
+  instructorsCopy,
+  lessonInstructorIds,
   isValidEmail,
   type Client,
   type Discipline,
@@ -164,9 +166,13 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   });
   const [newOnWhatsApp, setNewOnWhatsApp] = useState(false);
   const [newProfile, setNewProfile] = useState<ClientProfile>({ level: null, ageGroup: null });
-  const [instructorId, setInstructorId] = useState<string | null>(
-    lesson?.instructorId ?? params.instructor ?? null,
+  // Everyone teaching the lesson, lead first. A big group can have several instructors.
+  const [instructorIds, setInstructorIds] = useState<string[]>(() =>
+    lesson ? lessonInstructorIds(lesson) : params.instructor ? [params.instructor] : [],
   );
+  const setInstructor = (id: string) => setInstructorIds([id]);
+  const toggleInstructor = (id: string) =>
+    setInstructorIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   // Opened from an instructor's calendar: offer only them, until reception asks for everyone.
   const [onlyId, setOnlyId] = useState(editing ? undefined : params.instructor);
 
@@ -190,14 +196,21 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       startMin === null ? [] : freeOnDates(pool, byDate, dates, startMin, durationMin, dayTimes),
     [pool, byDate, dates, startMin, durationMin, dayTimes],
   );
-  const picked = instructors.find((i) => i.id === instructorId);
+  const pickedList = instructorIds.flatMap((id) => instructors.filter((i) => i.id === id));
+  const picked = pickedList[0];
+  // Chosen instructors who are busy on some of the days, and on which.
   const pickedBusy =
-    picked && startMin !== null && !free.some((i) => i.id === picked.id)
-      ? dates.filter(
-          (d) => !freeOnDates([picked], byDate, [d], startMin, durationMin, dayTimes).length,
-        )
-      : [];
-  // Nobody fits, or the chosen instructor doesn't: offer alternatives.
+    startMin === null
+      ? []
+      : pickedList
+          .filter((p) => !free.some((i) => i.id === p.id))
+          .map((p) => ({
+            instructor: p,
+            days: dates.filter(
+              (d) => !freeOnDates([p], byDate, [d], startMin, durationMin, dayTimes).length,
+            ),
+          }));
+  // Nobody fits, or a chosen instructor doesn't: offer alternatives.
   const stuck = free.length === 0 || pickedBusy.length > 0;
   const suggestions = useMemo(
     () =>
@@ -223,7 +236,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       : DURATIONS;
   // Moving a lesson keeps its instructor; saving checks they are still free.
   const resetInstructor = () => {
-    if (!editing && !onlyId) setInstructorId(null);
+    if (!editing && !onlyId) setInstructorIds([]);
   };
   const pickDay = (d: string) => {
     setDate(d);
@@ -241,7 +254,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   const applyDates = (next: string[], instructor?: UserProfile) => {
     setDate(next[0]);
     setDates(next);
-    if (instructor) setInstructorId(instructor.id);
+    if (instructor) setInstructor(instructor.id);
     else {
       setDayTimes({});
       resetInstructor();
@@ -252,7 +265,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
     if (s === null || s === startMin) delete next[d];
     else next[d] = s;
     setDayTimes(next);
-    if (instructor) setInstructorId(instructor.id);
+    if (instructor) setInstructor(instructor.id);
     else resetInstructor();
   };
 
@@ -278,7 +291,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
 
   const save = async () => {
     if (startMin === null) return;
-    if (instructorId && !free.some((i) => i.id === instructorId)) {
+    if (instructorIds.some((id) => !free.some((i) => i.id === id))) {
       setError(t('book_instructorBusy'));
       return;
     }
@@ -300,14 +313,13 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       }
       // The lesson keeps a copy of the client: take the current one from the clients list.
       if (c) c = clients.data.find((x) => x.id === c?.id) ?? c;
-      const instructor = instructors.find((i) => i.id === instructorId);
+      const who = instructorsCopy(pickedList);
       if (lesson) {
         const next: Partial<LessonInput> = {
           date,
           startMin,
           durationMin,
-          instructorId: instructor?.id ?? null,
-          instructorName: instructor ? fullName(instructor) : '',
+          ...who,
           discipline,
           participants,
           price: Number(price),
@@ -323,8 +335,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         await createLessonSeries(
           {
             durationMin,
-            instructorId: instructor?.id ?? null,
-            instructorName: instructor ? fullName(instructor) : '',
+            ...who,
             ...clientCopy(c),
             discipline,
             participants,
@@ -339,8 +350,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         date,
         startMin,
         durationMin,
-        instructorId: instructor?.id ?? null,
-        instructorName: instructor ? fullName(instructor) : '',
+        ...who,
         ...clientCopy(c),
         discipline,
         participants,
@@ -511,25 +521,42 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
               : t('book_noFreeInstructors')}
         </Txt>
       ) : (
-        <Row>
-          {free.map((i) => (
-            <Chip
-              key={i.id}
-              label={fullName(i)}
-              selected={i.id === instructorId}
-              onPress={() => setInstructorId(i.id === instructorId ? null : i.id)}
-            />
-          ))}
-        </Row>
+        <>
+          <Row>
+            {free.map((i) => (
+              <Chip
+                key={i.id}
+                label={
+                  instructorIds.length > 1 && i.id === instructorIds[0]
+                    ? `${fullName(i)} · ${t('book_lead')}`
+                    : fullName(i)
+                }
+                selected={instructorIds.includes(i.id)}
+                onPress={() => toggleInstructor(i.id)}
+                testID={`instructor-${i.id}`}
+              />
+            ))}
+          </Row>
+          {free.length > 1 ? (
+            <Txt variant="caption" muted>
+              {instructorIds.length > 1
+                ? t('book_instructorsPicked', { n: instructorIds.length })
+                : t('book_severalHint')}
+            </Txt>
+          ) : null}
+        </>
       )}
-      {picked && pickedBusy.length && !onlyId ? (
-        <ErrorText
-          text={t('book_pickedBusy', {
-            name: fullName(picked),
-            days: pickedBusy.map(dayLabel).join(', '),
-          })}
-        />
-      ) : null}
+      {!onlyId
+        ? pickedBusy.map((b) => (
+            <ErrorText
+              key={b.instructor.id}
+              text={t('book_pickedBusy', {
+                name: fullName(b.instructor),
+                days: b.days.map(dayLabel).join(', '),
+              })}
+            />
+          ))
+        : null}
       {onlyId ? (
         <Button
           title={t('book_allInstructors')}
@@ -816,7 +843,11 @@ function changedFields(before: Lesson, next: Partial<LessonInput>): LessonField[
   if (next.date !== before.date) out.push('date');
   if (next.startMin !== before.startMin) out.push('time');
   if (next.durationMin !== before.durationMin) out.push('duration');
-  if ((next.instructorId ?? null) !== (before.instructorId ?? null)) out.push('instructor');
+  if (
+    next.instructorIds !== undefined &&
+    next.instructorIds.join() !== lessonInstructorIds(before).join()
+  )
+    out.push('instructor');
   if (next.clientId !== undefined && next.clientId !== before.clientId) out.push('client');
   if (next.discipline !== before.discipline) out.push('discipline');
   if (next.participants !== before.participants) out.push('participants');

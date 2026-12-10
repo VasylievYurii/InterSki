@@ -1,5 +1,5 @@
 import { addDays, overlaps } from './time';
-import type { Lesson, ScheduleSettings, UserProfile } from './types';
+import { lessonInstructorIds, type Lesson, type ScheduleSettings, type UserProfile } from './types';
 
 /** Lessons that occupy an instructor's time (pending reservations count too). */
 const blocking = (l: Lesson) => l.status !== 'cancelled';
@@ -21,7 +21,7 @@ export function isInstructorFree(
     (l) =>
       l.id !== ignoreLessonId &&
       blocking(l) &&
-      l.instructorId === instructorId &&
+      lessonInstructorIds(l).includes(instructorId) &&
       overlaps(l.startMin, l.durationMin, startMin, durationMin),
   );
 }
@@ -191,7 +191,7 @@ export function seriesSuggestions({
         (byDate.get(busyDate) ?? NO_LESSONS).find(
           (l) =>
             blocking(l) &&
-            l.instructorId === i.id &&
+            lessonInstructorIds(l).includes(i.id) &&
             overlaps(l.startMin, l.durationMin, timeOf(busyDate), durationMin),
         ) ?? null;
       const shift =

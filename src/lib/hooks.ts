@@ -141,20 +141,31 @@ export function useChangeRequests() {
 
 /**
  * One instructor's lessons: an instructor's own schedule, or staff looking at an
- * instructor. The `instructorId ==` filter is required for instructors:
- * firestore.rules reject any query an instructor runs without it.
+ * instructor. Two queries, merged: lessons they lead (`instructorId ==`, which also
+ * covers lessons booked before `instructorIds` existed) and lessons they share
+ * (`instructorIds array-contains`). firestore.rules reject any instructor query
+ * without one of these filters.
  */
 export function useInstructorLessons(instructorId: string | undefined, from: string, to: string) {
-  const q = instructorId
+  const range = [where('date', '>=', from), where('date', '<=', to)] as const;
+  const lead = instructorId
+    ? query(collection(db, 'lessons'), where('instructorId', '==', instructorId), ...range)
+    : null;
+  const shared = instructorId
     ? query(
         collection(db, 'lessons'),
-        where('instructorId', '==', instructorId),
-        where('date', '>=', from),
-        where('date', '<=', to),
+        where('instructorIds', 'array-contains', instructorId),
+        ...range,
       )
     : null;
-  const live = useLiveQuery<Lesson>(q, `mine:${instructorId}:${from}:${to}`);
-  return { ...live, data: useMemo(() => [...live.data].sort(byStart), [live.data]) };
+  const a = useLiveQuery<Lesson>(lead, `mine:${instructorId}:${from}:${to}`);
+  const b = useLiveQuery<Lesson>(shared, `shared:${instructorId}:${from}:${to}`);
+  const data = useMemo(() => {
+    const byId = new Map<string, Lesson>();
+    for (const l of [...a.data, ...b.data]) byId.set(l.id, l);
+    return [...byId.values()].sort(byStart);
+  }, [a.data, b.data]);
+  return { data, loading: a.loading || b.loading, error: a.error ?? b.error };
 }
 
 export function useStaff() {

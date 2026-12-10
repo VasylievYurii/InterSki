@@ -17,7 +17,7 @@ import {
   seasonRange,
   todayISO,
 } from '@/lib/time';
-import { fullName, type Lesson, type UserProfile } from '@/lib/types';
+import { fullName, lessonInstructorIds, type Lesson, type UserProfile } from '@/lib/types';
 import { useTheme } from '@/theme';
 
 /** One instructor's lessons and earnings in the shown period. */
@@ -318,8 +318,11 @@ export default function Stats() {
 /** Each lesson pays the instructor their percentage of its price, rounded per lesson. */
 /** Profit the company keeps from one lesson: its price minus the instructor's share. */
 function lessonProfit(l: Lesson, staff: UserProfile[]) {
-  const percent = staff.find((u) => u.id === l.instructorId)?.payPercent ?? 0;
-  return l.price - (l.instructorId ? lessonPay(l, percent) : 0);
+  const pay = lessonInstructorIds(l).reduce(
+    (sum, id) => sum + lessonPay(l, staff.find((u) => u.id === id)?.payPercent ?? 0),
+    0,
+  );
+  return l.price - pay;
 }
 
 function profitByDay(lessons: Lesson[], staff: UserProfile[]) {
@@ -374,22 +377,25 @@ function profitSeries(
 function totalsByInstructor(lessons: Lesson[], staff: UserProfile[]): InstructorTotal[] {
   const out = new Map<string, InstructorTotal>();
   for (const l of lessons) {
-    if (!l.instructorId) continue;
-    const percent = staff.find((u) => u.id === l.instructorId)?.payPercent ?? 0;
-    const s = out.get(l.instructorId) ?? {
-      id: l.instructorId,
-      name: l.instructorName,
-      percent,
-      lessons: [],
-      minutes: 0,
-      revenue: 0,
-      pay: 0,
-    };
-    s.lessons.push(l);
-    s.minutes += l.durationMin;
-    s.revenue += l.price;
-    s.pay += lessonPay(l, percent);
-    out.set(l.instructorId, s);
+    for (const id of lessonInstructorIds(l)) {
+      const profile = staff.find((u) => u.id === id);
+      const percent = profile?.payPercent ?? 0;
+      const s = out.get(id) ?? {
+        id,
+        name: profile ? fullName(profile) : l.instructorName,
+        percent,
+        lessons: [],
+        minutes: 0,
+        revenue: 0,
+        pay: 0,
+      };
+      s.lessons.push(l);
+      s.minutes += l.durationMin;
+      // A shared lesson's price counts once per instructor, split like the pay.
+      s.revenue += Math.round(l.price / lessonInstructorIds(l).length);
+      s.pay += lessonPay(l, percent);
+      out.set(id, s);
+    }
   }
   return [...out.values()].sort((a, b) => b.pay - a.pay || b.minutes - a.minutes);
 }

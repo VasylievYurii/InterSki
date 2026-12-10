@@ -23,11 +23,13 @@ type Lesson = {
   startMin: number;
   durationMin: number;
   instructorId: string | null;
+  /** Everyone teaching, lead first; missing on older lessons (then just instructorId). */
+  instructorIds?: string[];
   clientName: string;
   participants: number;
   status: 'pending' | 'confirmed' | 'cancelled';
   source: 'admin' | 'instructor';
-  changeRequest?: { kind?: 'change' | 'cancel' } | null;
+  changeRequest?: { kind?: 'change' | 'cancel'; by?: string } | null;
   history?: { action: string }[];
   seriesIndex?: number;
   seriesCount?: number;
@@ -90,49 +92,60 @@ function render(m: Message, lang: Lang) {
   return { title: tx[m.kind].replace('{n}', String(l.seriesCount ?? 1)), body: m.withClient ? `${who} · ${when(l)}` : when(l), date: l.date };
 }
 
+const teachers = (l: Lesson | undefined) =>
+  !l ? [] : l.instructorIds?.length ? l.instructorIds : l.instructorId ? [l.instructorId] : [];
+
 function messagesFor(before: Lesson | undefined, after: Lesson | undefined): Message[] {
   const out: Message[] = [];
   const push = (instructorId: string, kind: Kind, lesson: Lesson, withClient = true) =>
     out.push({ instructorId, kind, lesson, withClient });
+  const was = teachers(before);
+  const now = teachers(after);
 
-  // Assigned to someone new (created by reception, or instructor changed).
+  // Assigned to someone new (created by reception, or an instructor added).
   // A new series: only its first lesson announces the whole series.
-  if (after?.instructorId && after.status === 'confirmed' && before?.instructorId !== after.instructorId) {
+  if (after?.status === 'confirmed') {
     const series = !before && (after.seriesCount ?? 1) > 1;
-    if (!series) push(after.instructorId, 'assigned', after);
-    else if (after.seriesIndex === 1) push(after.instructorId, 'assignedSeries', after);
+    for (const id of now.filter((x) => !was.includes(x))) {
+      if (!series) push(id, 'assigned', after);
+      else if (after.seriesIndex === 1) push(id, 'assignedSeries', after);
+    }
   }
-  // Taken away from the previous instructor.
-  if (before?.instructorId && before.status === 'confirmed' && before.instructorId !== after?.instructorId) {
-    push(before.instructorId, 'removed', before);
+  // Taken away from an instructor.
+  if (before?.status === 'confirmed') {
+    for (const id of was.filter((x) => !now.includes(x))) push(id, 'removed', before);
   }
-  if (!before || !after || !after.instructorId || before.instructorId !== after.instructorId) return out;
+  if (!before || !after) return out;
+  // Instructors who stay on the lesson hear about what happened to it.
+  const stayed = now.filter((x) => was.includes(x));
+  if (!stayed.length) return out;
 
   // Staff answered the instructor's change request (withdrawing it themselves sends nothing).
+  // Only whoever asked hears the answer.
   if (before.changeRequest && !after.changeRequest) {
     const last = after.history?.[after.history.length - 1]?.action;
-    if (last === 'changeApproved') {
-      push(after.instructorId, last, after);
-      return out;
-    }
-    if (last === 'changeDeclined') {
-      push(after.instructorId, before.changeRequest.kind === 'cancel' ? 'cancelDeclined' : last, after);
+    const asker = before.changeRequest.by ?? after.instructorId;
+    if (last === 'changeApproved' || last === 'changeDeclined') {
+      const kind = last === 'changeDeclined' && before.changeRequest.kind === 'cancel' ? 'cancelDeclined' : last;
+      if (asker && stayed.includes(asker)) push(asker, kind, after);
       return out;
     }
     // An approved cancel request falls through to the confirmed → cancelled push below.
   }
 
-  if (before.status === 'pending' && after.status === 'confirmed') {
-    push(after.instructorId, 'confirmed', after, false);
-  } else if (before.status === 'pending' && after.status === 'cancelled') {
-    push(after.instructorId, 'declined', after, false);
-  } else if (before.status === 'confirmed' && after.status === 'cancelled') {
-    push(after.instructorId, 'cancelled', after);
-  } else if (
-    after.status === 'confirmed' &&
-    (before.date !== after.date || before.startMin !== after.startMin || before.durationMin !== after.durationMin)
-  ) {
-    push(after.instructorId, 'moved', after);
+  for (const id of stayed) {
+    if (before.status === 'pending' && after.status === 'confirmed') {
+      push(id, 'confirmed', after, false);
+    } else if (before.status === 'pending' && after.status === 'cancelled') {
+      push(id, 'declined', after, false);
+    } else if (before.status === 'confirmed' && after.status === 'cancelled') {
+      push(id, 'cancelled', after);
+    } else if (
+      after.status === 'confirmed' &&
+      (before.date !== after.date || before.startMin !== after.startMin || before.durationMin !== after.durationMin)
+    ) {
+      push(id, 'moved', after);
+    }
   }
   return out;
 }

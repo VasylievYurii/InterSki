@@ -83,14 +83,7 @@ export type LessonAction =
   | 'changeDeclined';
 /** What an edit touched, shown in the lesson history. */
 export type LessonField =
-  | 'date'
-  | 'time'
-  | 'duration'
-  | 'instructor'
-  | 'client'
-  | 'discipline'
-  | 'participants'
-  | 'price';
+  'date' | 'time' | 'duration' | 'instructor' | 'client' | 'discipline' | 'participants' | 'price';
 
 /** One entry of lessons/{id}.history: who did what, and when. Append-only (firestore.rules). */
 export type LessonChange = {
@@ -144,8 +137,15 @@ export type Lesson = {
   /** Minutes from midnight. */
   startMin: number;
   durationMin: number;
+  /** The lead instructor (the first of `instructorIds`); only they can ask for changes. */
   instructorId: string | null;
+  /** Every instructor's name, comma separated, in `instructorIds` order. */
   instructorName: string;
+  /**
+   * All instructors teaching the lesson, lead first (a big group can have several).
+   * Missing on lessons booked before this existed: then just `instructorId`.
+   */
+  instructorIds?: string[];
   clientId: string | null;
   clientName: string;
   clientPhone: string;
@@ -216,6 +216,17 @@ export const clientCopy = (c: Omit<Client, 'id'> & { id: string | null }) => ({
   clientLevel: c.level ?? null,
   clientAge: c.ageGroup ?? null,
   clientNotes: c.notes ?? '',
+});
+
+/** Everyone teaching a lesson, lead first. */
+export const lessonInstructorIds = (l: Pick<Lesson, 'instructorId' | 'instructorIds'>) =>
+  l.instructorIds?.length ? l.instructorIds : l.instructorId ? [l.instructorId] : [];
+
+/** The instructor fields of a lesson taught by `list` (lead first). */
+export const instructorsCopy = (list: Pick<UserProfile, 'id' | 'firstName' | 'lastName'>[]) => ({
+  instructorId: list[0]?.id ?? null,
+  instructorIds: list.map((i) => i.id),
+  instructorName: list.map(fullName).join(', '),
 });
 
 export const fullName = (p: { firstName: string; lastName: string }) =>

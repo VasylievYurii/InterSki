@@ -85,9 +85,13 @@ service cloud.firestore {
     }
 
     match /lessons/{id} {
-      // Instructor queries must filter on instructorId == their uid, or they are rejected.
+      // A lesson can have several instructors (instructorIds, lead first in instructorId).
+      // Instructor queries must filter on instructorId == their uid or
+      // instructorIds array-contains their uid, or they are rejected.
+      // Only the lead (instructorId) may ask for changes or withdraw a reservation.
       allow read: if isStaff()
-        || (isInstructor() && resource.data.instructorId == request.auth.uid);
+        || (isInstructor() && (resource.data.instructorId == request.auth.uid
+            || request.auth.uid in resource.data.get('instructorIds', [])));
 
       // Audit trail: who booked a lesson can't be rewritten, every update is signed
       // by the person making it, and history only grows by one entry of theirs.
@@ -113,6 +117,7 @@ service cloud.firestore {
 
       allow create: if isInstructor()
         && request.resource.data.instructorId == request.auth.uid
+        && request.resource.data.get('instructorIds', [request.auth.uid]) == [request.auth.uid]
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.source == 'instructor'

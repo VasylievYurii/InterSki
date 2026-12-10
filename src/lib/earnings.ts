@@ -1,11 +1,15 @@
 // Shared by Statistics (staff) and My earnings (instructor Settings).
 import { addDays, datesBetween, fromISODate, monthRange, seasonRange, toISODate } from '@/lib/time';
-import type { Lesson } from '@/lib/types';
+import { lessonInstructorIds, type Lesson } from '@/lib/types';
 
 export type Period = 'day' | 'month' | 'season';
 
-/** The instructor's share of one lesson: their percentage of its price, rounded per lesson. */
-export const lessonPay = (l: Lesson, percent: number) => Math.round((l.price * percent) / 100);
+/**
+ * One instructor's share of a lesson: their percentage of its price, rounded per lesson.
+ * A lesson taught by several instructors splits its price between them equally.
+ */
+export const lessonPay = (l: Lesson, percent: number) =>
+  Math.round((l.price * percent) / 100 / Math.max(1, lessonInstructorIds(l).length));
 
 /** Date range shown for a period around `anchor`. */
 export const periodRange = (period: Period, anchor: string) =>
