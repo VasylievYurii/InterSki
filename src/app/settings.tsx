@@ -4,7 +4,7 @@ import { LANGUAGES, useI18n } from '@/i18n';
 import { useAuth } from '@/lib/auth';
 import { fullName, roleLabelKey } from '@/lib/types';
 
-/** Per-user settings for every role: language and sign-out; instructors also see their earnings. */
+/** Per-user settings for every role: language and sign-out; instructors also see today's earnings. */
 export default function Settings() {
   const { profile, signOut } = useAuth();
   const { t, lang, setLang } = useI18n();

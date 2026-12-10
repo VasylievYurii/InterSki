@@ -23,8 +23,8 @@ import { space, useTheme } from '@/theme';
  * An instructor's money: their percentage, what they earned for a day, month or season
  * (confirmed lessons), how many lessons and hours, and a running-total chart with a gray
  * forecast from lessons already booked. Reads only that instructor's lessons.
- * In the instructor's Settings it speaks to them; `forStaff` words it for reception
- * looking at the instructor's profile.
+ * Instructors (Settings) see today only: no other days, months or the season.
+ * `forStaff` (reception on the instructor's profile) gets day / month / season.
  */
 export function MyEarnings({
   profile,
@@ -36,8 +36,10 @@ export function MyEarnings({
   const th = useTheme();
   const { t, locale } = useI18n();
   const today = todayISO();
-  const [period, setPeriod] = useState<Period>('day');
-  const [anchor, setAnchor] = useState(today);
+  const [pickedPeriod, setPeriod] = useState<Period>('day');
+  const [pickedAnchor, setAnchor] = useState(today);
+  const period = forStaff ? pickedPeriod : 'day';
+  const anchor = forStaff ? pickedAnchor : today;
   const range = periodRange(period, anchor);
   const lessons = useInstructorLessons(profile.id, range.from, range.to);
   const percent = profile.payPercent ?? 0;
@@ -83,9 +85,11 @@ export function MyEarnings({
         : fmtMonth(anchor, locale);
   const earnedLabel =
     period === 'day'
-      ? anchor > today
-        ? t('earn_dayAhead')
-        : t('earn_day')
+      ? !forStaff
+        ? t('earn_today')
+        : anchor > today
+          ? t('earn_dayAhead')
+          : t('earn_day')
       : period === 'season'
         ? t('earn_season')
         : t('earn_month');
@@ -112,58 +116,70 @@ export function MyEarnings({
         </Row>
       </Card>
 
-      <Row>
-        <Chip label={t('stats_day')} selected={period === 'day'} onPress={() => setPeriod('day')} />
-        <Chip
-          label={t('stats_month')}
-          selected={period === 'month'}
-          onPress={() => setPeriod('month')}
-        />
-        <Chip
-          label={t('stats_season')}
-          selected={period === 'season'}
-          onPress={() => setPeriod('season')}
-        />
-        {anchor !== today ? (
-          <Chip label={t('calendar_today')} onPress={() => setAnchor(today)} />
-        ) : null}
-      </Row>
+      {forStaff ? (
+        <>
+          <Row>
+            <Chip
+              label={t('stats_day')}
+              selected={period === 'day'}
+              onPress={() => setPeriod('day')}
+            />
+            <Chip
+              label={t('stats_month')}
+              selected={period === 'month'}
+              onPress={() => setPeriod('month')}
+            />
+            <Chip
+              label={t('stats_season')}
+              selected={period === 'season'}
+              onPress={() => setPeriod('season')}
+            />
+            {anchor !== today ? (
+              <Chip label={t('calendar_today')} onPress={() => setAnchor(today)} />
+            ) : null}
+          </Row>
 
-      <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-        <Button
-          title=""
-          kind="secondary"
-          style={{ width: th.touch, paddingHorizontal: 0 }}
-          icon={<Ionicons name="chevron-back" size={24} color={th.text} />}
-          accessibilityLabel={
-            period === 'day'
-              ? t('stats_prevDay')
-              : period === 'season'
-                ? t('stats_prevSeason')
-                : t('calendar_prev')
-          }
-          onPress={() => setAnchor(shiftPeriod(period, anchor, today, -1))}
-        />
-        <Txt
-          variant="heading"
-          style={{ textTransform: 'capitalize', flexShrink: 1, textAlign: 'center' }}>
+          <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+            <Button
+              title=""
+              kind="secondary"
+              style={{ width: th.touch, paddingHorizontal: 0 }}
+              icon={<Ionicons name="chevron-back" size={24} color={th.text} />}
+              accessibilityLabel={
+                period === 'day'
+                  ? t('stats_prevDay')
+                  : period === 'season'
+                    ? t('stats_prevSeason')
+                    : t('calendar_prev')
+              }
+              onPress={() => setAnchor(shiftPeriod(period, anchor, today, -1))}
+            />
+            <Txt
+              variant="heading"
+              style={{ textTransform: 'capitalize', flexShrink: 1, textAlign: 'center' }}>
+              {title}
+            </Txt>
+            <Button
+              title=""
+              kind="secondary"
+              style={{ width: th.touch, paddingHorizontal: 0 }}
+              icon={<Ionicons name="chevron-forward" size={24} color={th.text} />}
+              accessibilityLabel={
+                period === 'day'
+                  ? t('stats_nextDay')
+                  : period === 'season'
+                    ? t('stats_nextSeason')
+                    : t('calendar_next')
+              }
+              onPress={() => setAnchor(shiftPeriod(period, anchor, today, 1))}
+            />
+          </Row>
+        </>
+      ) : (
+        <Txt variant="heading" style={{ textTransform: 'capitalize' }}>
           {title}
         </Txt>
-        <Button
-          title=""
-          kind="secondary"
-          style={{ width: th.touch, paddingHorizontal: 0 }}
-          icon={<Ionicons name="chevron-forward" size={24} color={th.text} />}
-          accessibilityLabel={
-            period === 'day'
-              ? t('stats_nextDay')
-              : period === 'season'
-                ? t('stats_nextSeason')
-                : t('calendar_next')
-          }
-          onPress={() => setAnchor(shiftPeriod(period, anchor, today, 1))}
-        />
-      </Row>
+      )}
       <ErrorText text={lessons.error} />
 
       {/* The one number that matters, in the accent colour. */}
@@ -233,7 +249,7 @@ export function MyEarnings({
             {period === 'season' ? t('earn_chartSeason') : t('earn_chartMonth')}
           </Txt>
           <Txt variant="caption" muted>
-            {forStaff ? t('earn_chartHintStaff') : t('earn_chartHint')}
+            {t('earn_chartHintStaff')}
           </Txt>
           {points.length || forecast.length > 1 ? (
             <ProfitChart
