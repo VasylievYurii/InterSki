@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>583314365349-o8acb9m87sfpp1g0sr2ee43m8qofgvi3.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.583314365349-o8acb9m87sfpp1g0sr2ee43m8qofgvi3</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>583314365349-c4avet4kb8cve6n3mijmkqv6g2dqf03g.apps.googleusercontent.com</string>
+	<key>API_KEY</key>
+	<string>AIzaSyDYKaTSHW-mvc42Y7SVCY7G2LeAUymo62s</string>
+	<key>GCM_SENDER_ID</key>
+	<string>583314365349</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>ro.interski.app</string>
+	<key>PROJECT_ID</key>
+	<string>interski-995ff</string>
+	<key>STORAGE_BUCKET</key>
+	<string>interski-995ff.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:583314365349:ios:d5e26659f7c35a89d9264c</string>
+</dict>
+</plist>

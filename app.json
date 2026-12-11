@@ -11,7 +11,11 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "ro.interski.app",
-      "supportsTablet": true
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "googleServicesFile": "./GoogleService-Info.plist"
     },
     "android": {
       "package": "ro.interski.app",
