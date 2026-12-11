@@ -26,6 +26,11 @@ export type UserProfile = {
   payPercent?: number;
   active: boolean;
   /**
+   * How the instructor is named in column A of the backup Google Sheet, when it isn't their
+   * first name (functions/src/sheet-sync.ts). Empty = matched by first, last or full name.
+   */
+  sheetName?: string;
+  /**
    * The school's owner. Set by hand in the Firebase console, never from the app;
    * other staff can't change or disable this account (firestore.rules).
    */

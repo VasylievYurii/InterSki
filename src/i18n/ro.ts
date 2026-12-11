@@ -160,6 +160,7 @@ export const ro: Record<StringKey, string> = {
   contact_choose: '{phone}: sună sau scrie pe WhatsApp',
   team_tapToEdit: 'Deschide contul pentru editare',
   team_save: 'Salvează',
+  team_sheetName: 'Numele din tabelul Google (dacă nu e prenumele)',
   team_emailIsLogin: 'Emailul {email} este autentificarea și nu se poate schimba aici.',
 
   // Presence

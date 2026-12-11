@@ -15,6 +15,8 @@ import { setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 
 initializeApp();
+
+export { syncSheet, syncSheetForInstructor } from './sheet-sync';
 // Keep functions next to the Firestore database. Change if the database is elsewhere.
 setGlobalOptions({ region: 'europe-west1' });
 

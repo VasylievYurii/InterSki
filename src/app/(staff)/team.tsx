@@ -280,6 +280,7 @@ function EditStaff({
     phone: u.phone ?? '',
     whatsapp: u.whatsapp ?? '',
     payPercent: u.payPercent ? String(u.payPercent) : '',
+    sheetName: u.sheetName ?? '',
   });
   const [role, setRole] = useState<Role>(u.role);
   const [onWhatsApp, setOnWhatsApp] = useState(u.phoneOnWhatsApp ?? false);
@@ -303,6 +304,7 @@ function EditStaff({
         phoneOnWhatsApp: !!phone && onWhatsApp,
         whatsapp,
         role,
+        sheetName: form.sheetName.trim(),
         ...(percent !== undefined ? { payPercent: percent } : {}),
       });
       onDone();
@@ -341,6 +343,12 @@ function EditStaff({
             value={form.payPercent}
             keyboardType="numeric"
             onChangeText={set('payPercent')}
+          />
+          <Field
+            label={t('team_sheetName')}
+            value={form.sheetName}
+            placeholder={form.firstName.trim()}
+            onChangeText={set('sheetName')}
           />
         </Row>
       ) : null}

@@ -159,6 +159,7 @@ export const en = {
   contact_choose: '{phone}: call or message on WhatsApp',
   team_tapToEdit: 'Opens the account for editing',
   team_save: 'Save',
+  team_sheetName: 'Name in the Google Sheet (if not the first name)',
   team_emailIsLogin: "Email {email} is the login and can't be changed here.",
 
   // Presence
