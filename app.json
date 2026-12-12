@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "backgroundColor": "#05151b",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/icon.png",
       "bundleIdentifier": "ro.interski.app",
       "supportsTablet": false,
       "config": {
@@ -42,7 +42,7 @@
         {
           "backgroundColor": "#05151b",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 160
         }
       ],
       [
