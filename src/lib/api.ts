@@ -1,5 +1,6 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
+  connectAuthEmulator,
   createUserWithEmailAndPassword,
   inMemoryPersistence,
   initializeAuth,
@@ -346,6 +347,15 @@ export async function createStaffAccount(params: {
       ? getApp('secondary')
       : initializeApp(firebaseConfig, 'secondary');
     secondaryAuth = initializeAuth(secondary, { persistence: inMemoryPersistence });
+    // Demo mode (firebase.ts): never create a real account from the local emulators.
+    const emulator = auth.emulatorConfig;
+    if (emulator) {
+      connectAuthEmulator(
+        secondaryAuth,
+        `${emulator.protocol}://${emulator.host}:${emulator.port}`,
+        { disableWarnings: true },
+      );
+    }
   }
   const cred = await createUserWithEmailAndPassword(secondaryAuth, email.trim(), password);
   await signOut(secondaryAuth);

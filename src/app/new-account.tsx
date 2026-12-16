@@ -4,7 +4,7 @@ import { goBack } from '@/components/header-back';
 import { PhoneField } from '@/components/phone-field';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
-import { useI18n } from '@/i18n';
+import { useI18n, type StringKey } from '@/i18n';
 import { createStaffAccount } from '@/lib/api';
 import { parsePercent } from '@/lib/percent';
 import { optionalPhone } from '@/lib/phone';
@@ -18,6 +18,14 @@ const EMPTY = {
   email: '',
   password: '',
   payPercent: '',
+};
+
+/** Firebase Auth error codes staff can do something about; anything else shows as it is. */
+const ERRORS: Record<string, StringKey | undefined> = {
+  'auth/email-already-in-use': 'team_errEmailTaken',
+  'auth/invalid-email': 'clients_invalidEmail',
+  'auth/weak-password': 'team_errWeakPassword',
+  'auth/network-request-failed': 'team_errNetwork',
 };
 
 /** `/new-account`: staff creates a login for an instructor or another admin (Team tab). */
@@ -54,7 +62,8 @@ export default function NewAccount() {
       });
       goBack();
     } catch (e) {
-      setError(String(e));
+      const key = ERRORS[(e as { code?: string }).code ?? ''];
+      setError(key ? t(key) : String(e));
       setBusy(false);
     }
   };
