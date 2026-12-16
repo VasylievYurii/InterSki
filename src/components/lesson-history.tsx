@@ -164,7 +164,7 @@ export function EventCard({ event: e, onPress }: { event: LessonEvent; onPress?:
           </Txt>
         </Row>
         <Txt>
-          {e.byName || t('audit_unknown')} · {describeChange(entry, t)}
+          {e.byName || t('audit_unknown')} · {describeChange(entry, t, e.aboutCancel)}
           {e.seriesCount ? ` · ${t('events_series', { n: e.seriesCount })}` : ''}
         </Txt>
         {entry.reason ? <Txt>{t(`cancel_${entry.reason}`)}</Txt> : null}

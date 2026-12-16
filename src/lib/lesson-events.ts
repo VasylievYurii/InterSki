@@ -29,6 +29,8 @@ export type LessonEvent = {
   at: number;
   kind: EventKind;
   entry: LessonChange;
+  /** An answer to, or withdrawal of, a request to cancel (not to change) the lesson. */
+  aboutCancel: boolean;
   /** Name of who did it; '' when unknown. */
   byName: string;
   byStaff: boolean;
@@ -60,6 +62,13 @@ export function lessonEntries(l: Lesson): LessonChange[] {
   ];
 }
 
+/** Whether the request that entry `i` answers or withdraws asked to cancel the lesson. */
+export const aboutCancel = (entries: LessonChange[], i: number) =>
+  entries
+    .slice(0, i)
+    .findLast((e) => e.action === 'changeRequested' || e.action === 'cancelRequested')?.action ===
+  'cancelRequested';
+
 function kindOf(l: Lesson, entries: LessonChange[], i: number): EventKind {
   switch (entries[i].action) {
     case 'created':
@@ -68,13 +77,9 @@ function kindOf(l: Lesson, entries: LessonChange[], i: number): EventKind {
       return 'change';
     case 'cancelRequested':
       return 'cancelAsk';
-    case 'changeWithdrawn': {
+    case 'changeWithdrawn':
       // Listed with the request it takes back.
-      const asked = entries
-        .slice(0, i)
-        .findLast((e) => e.action === 'changeRequested' || e.action === 'cancelRequested');
-      return asked?.action === 'cancelRequested' ? 'cancelAsk' : 'change';
-    }
+      return aboutCancel(entries, i) ? 'cancelAsk' : 'change';
     case 'edited':
       return 'edited';
     case 'cancelled':
@@ -125,6 +130,7 @@ export function lessonEvents(lessons: Lesson[], staff: UserProfile[], since: num
         at,
         kind: kindOf(l, entries, i),
         entry: withDetails(l, entries, i),
+        aboutCancel: aboutCancel(entries, i),
         byName: e.byName || (user ? fullName(user) : ''),
         byStaff: user ? user.role === 'admin' : !lessonInstructorIds(l).includes(e.by),
         lesson: l,

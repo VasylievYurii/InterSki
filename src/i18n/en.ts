@@ -333,6 +333,8 @@ export const en = {
   hist_changeWithdrawn: 'withdrew the change request',
   hist_changeApproved: 'approved the change',
   hist_changeDeclined: 'declined the change',
+  hist_cancelDeclined: 'declined the cancellation',
+  hist_cancelWithdrawn: 'withdrew the cancel request',
   field_date: 'date',
   field_time: 'time',
   field_duration: 'duration',

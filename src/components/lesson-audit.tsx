@@ -2,7 +2,7 @@ import { View } from 'react-native';
 
 import { Txt } from '@/components/ui';
 import { useI18n, type Translate } from '@/i18n';
-import { lessonEntries } from '@/lib/lesson-events';
+import { aboutCancel, lessonEntries } from '@/lib/lesson-events';
 import { fullName, type Lesson, type LessonChange, type UserProfile } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
@@ -31,7 +31,10 @@ function nameOf(
   return u ? fullName(u) : t('audit_unknown');
 }
 
-export function describeChange(c: LessonChange, t: Translate) {
+/** `cancelAsk`: the request this entry answers or withdraws was to cancel the lesson. */
+export function describeChange(c: LessonChange, t: Translate, cancelAsk: boolean) {
+  if (cancelAsk && c.action === 'changeDeclined') return t('hist_cancelDeclined');
+  if (cancelAsk && c.action === 'changeWithdrawn') return t('hist_cancelWithdrawn');
   const fields = (c.fields ?? []).map((f) => t(`field_${f}`)).join(', ');
   if (c.action !== 'edited') return t(`hist_${c.action}`) + (fields ? `: ${fields}` : '');
   return fields ? t('hist_editedFields', { fields }) : t('hist_edited');
@@ -89,7 +92,8 @@ export function LessonAudit({
             paddingLeft: space.sm,
           }}>
           <Txt variant="label">
-            {nameOf(c.byName, c.by, staff, t)} · {describeChange(c, t)}
+            {nameOf(c.byName, c.by, staff, t)} ·{' '}
+            {describeChange(c, t, aboutCancel(entries, entries.length - 1 - i))}
           </Txt>
           <Txt variant="caption" muted>
             {formatStamp(c.at, locale)}

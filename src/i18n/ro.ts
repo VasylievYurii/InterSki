@@ -334,6 +334,8 @@ export const ro: Record<StringKey, string> = {
   hist_changeWithdrawn: 'a retras cererea de modificare',
   hist_changeApproved: 'a aprobat modificarea',
   hist_changeDeclined: 'a respins modificarea',
+  hist_cancelDeclined: 'a respins anularea',
+  hist_cancelWithdrawn: 'a retras cererea de anulare',
   field_date: 'data',
   field_time: 'ora',
   field_duration: 'durata',
