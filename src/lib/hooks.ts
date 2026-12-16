@@ -10,6 +10,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 
 import { db } from './firebase';
+import { fromISODate } from './time';
 import {
   DEFAULT_SCHEDULE,
   type Client,
@@ -116,6 +117,25 @@ export function useLessonsBetween(from: string, to: string) {
   const q = query(collection(db, 'lessons'), where('date', '>=', from), where('date', '<=', to));
   const live = useLiveQuery<Lesson>(q, `range:${from}:${to}`);
   return { ...live, data: useMemo(() => [...live.data].sort(byStart), [live.data]) };
+}
+
+/**
+ * Staff: lessons whose history may have entries since the start of `from` (Requests →
+ * History). Two queries, merged: lessons on that day or later, and earlier lessons staff
+ * changed since then.
+ */
+export function useLessonsTouchedSince(from: string) {
+  const lessons = collection(db, 'lessons');
+  const a = useLiveQuery<Lesson>(query(lessons, where('date', '>=', from)), `from:${from}`);
+  const b = useLiveQuery<Lesson>(
+    query(lessons, where('updatedAt', '>=', fromISODate(from))),
+    `updated:${from}`,
+  );
+  const data = useMemo(
+    () => [...new Map([...a.data, ...b.data].map((l) => [l.id, l])).values()],
+    [a.data, b.data],
+  );
+  return { data, loading: a.loading || b.loading, error: a.error ?? b.error };
 }
 
 /** Staff: every lesson booked together as one series. */

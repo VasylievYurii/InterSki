@@ -1,13 +1,18 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+
 import { MyEarnings } from '@/components/my-earnings';
 import { Button, Card, Chip, Row, Screen, Txt } from '@/components/ui';
 import { LANGUAGES, useI18n } from '@/i18n';
 import { useAuth } from '@/lib/auth';
 import { fullName, roleLabelKey } from '@/lib/types';
+import { useTheme } from '@/theme';
 
-/** Per-user settings for every role: language and sign-out; instructors also see today's earnings. */
+/** Per-user settings for every role: language and sign-out; instructors also see their messages and today's earnings. */
 export default function Settings() {
   const { profile, signOut } = useAuth();
   const { t, lang, setLang } = useI18n();
+  const th = useTheme();
 
   return (
     <Screen edges={['left', 'right', 'bottom']} contentStyle={{ maxWidth: 560 }}>
@@ -20,7 +25,17 @@ export default function Settings() {
         <Txt muted>{profile?.email}</Txt>
       </Card>
 
-      {profile?.role === 'instructor' ? <MyEarnings profile={profile} /> : null}
+      {profile?.role === 'instructor' ? (
+        <>
+          <Button
+            title={t('messages_title')}
+            kind="secondary"
+            icon={<Ionicons name="notifications-outline" size={22} color={th.text} />}
+            onPress={() => router.push('/messages')}
+          />
+          <MyEarnings profile={profile} />
+        </>
+      ) : null}
 
       <Txt variant="heading">{t('settings_language')}</Txt>
       <Row>

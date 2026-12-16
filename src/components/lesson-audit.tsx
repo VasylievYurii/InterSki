@@ -2,12 +2,13 @@ import { View } from 'react-native';
 
 import { Txt } from '@/components/ui';
 import { useI18n, type Translate } from '@/i18n';
+import { lessonEntries } from '@/lib/lesson-events';
 import { fullName, type Lesson, type LessonChange, type UserProfile } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
 type Stamp = { toMillis: () => number } | null | undefined;
 
-const when = (at: Stamp, locale: string) => {
+export const formatStamp = (at: Stamp, locale: string) => {
   const ms = at?.toMillis?.();
   if (ms == null) return '';
   return new Date(ms).toLocaleString(locale, {
@@ -30,7 +31,7 @@ function nameOf(
   return u ? fullName(u) : t('audit_unknown');
 }
 
-function describe(c: LessonChange, t: Translate) {
+export function describeChange(c: LessonChange, t: Translate) {
   const fields = (c.fields ?? []).map((f) => t(`field_${f}`)).join(', ');
   if (c.action !== 'edited') return t(`hist_${c.action}`) + (fields ? `: ${fields}` : '');
   return fields ? t('hist_editedFields', { fields }) : t('hist_edited');
@@ -51,17 +52,16 @@ export function LessonAudit({
 }) {
   const th = useTheme();
   const { t, locale } = useI18n();
-  const history = lesson.history ?? [];
 
   if (!full) {
     const created = t('audit_created', {
       name: nameOf(lesson.createdByName, lesson.createdBy, staff, t),
     });
-    const createdAt = when(lesson.createdAt, locale);
+    const createdAt = formatStamp(lesson.createdAt, locale);
     const changed = lesson.updatedBy
       ? t('audit_changed', { name: nameOf(lesson.updatedByName, lesson.updatedBy, staff, t) })
       : null;
-    const changedAt = when(lesson.updatedAt, locale);
+    const changedAt = formatStamp(lesson.updatedAt, locale);
     return (
       <View style={{ gap: 2 }}>
         <Txt variant="caption" muted>
@@ -76,27 +76,7 @@ export function LessonAudit({
     );
   }
 
-  // Lessons booked before history existed: show what the top-level fields know.
-  const entries: LessonChange[] = history.length
-    ? history
-    : [
-        {
-          at: lesson.createdAt ?? null,
-          by: lesson.createdBy,
-          byName: nameOf(lesson.createdByName, lesson.createdBy, staff, t),
-          action: 'created',
-        },
-        ...(lesson.updatedBy
-          ? [
-              {
-                at: lesson.updatedAt ?? null,
-                by: lesson.updatedBy,
-                byName: nameOf(lesson.updatedByName, lesson.updatedBy, staff, t),
-                action: 'edited' as const,
-              },
-            ]
-          : []),
-      ];
+  const entries = lessonEntries(lesson);
 
   return (
     <View style={{ gap: space.sm }}>
@@ -109,10 +89,10 @@ export function LessonAudit({
             paddingLeft: space.sm,
           }}>
           <Txt variant="label">
-            {nameOf(c.byName, c.by, staff, t)} · {describe(c, t)}
+            {nameOf(c.byName, c.by, staff, t)} · {describeChange(c, t)}
           </Txt>
           <Txt variant="caption" muted>
-            {when(c.at, locale)}
+            {formatStamp(c.at, locale)}
           </Txt>
         </View>
       ))}

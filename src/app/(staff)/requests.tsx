@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
-import { Button, Card, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
+import { LessonHistory } from '@/components/lesson-history';
+import { Button, Card, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n, type Translate } from '@/i18n';
 import {
   approveLessonChange,
@@ -15,11 +16,34 @@ import { fmtDayLong, fmtRange } from '@/lib/time';
 const sizeText = (durationMin: number, participants: number, t: Translate) =>
   `${t('hours', { n: durationMin / 60 })} · ${t('people', { n: participants })}`;
 
+/** Requests waiting for an answer, or the history of every request and lesson change. */
+export default function Requests() {
+  const { t } = useI18n();
+  const [tab, setTab] = useState<'waiting' | 'history'>('waiting');
+  return (
+    <Screen edges={['left', 'right']}>
+      <Row>
+        <Chip
+          label={t('requests_tabWaiting')}
+          selected={tab === 'waiting'}
+          onPress={() => setTab('waiting')}
+        />
+        <Chip
+          label={t('audit_title')}
+          selected={tab === 'history'}
+          onPress={() => setTab('history')}
+        />
+      </Row>
+      {tab === 'waiting' ? <WaitingRequests /> : <LessonHistory />}
+    </Screen>
+  );
+}
+
 /**
  * Everything instructors asked for: slots they reserved for themselves, and changes
  * to the hours or group size of their lessons. Nothing is final until staff acts.
  */
-export default function Requests() {
+function WaitingRequests() {
   const { t, locale } = useI18n();
   const pending = usePendingLessons();
   const changes = useChangeRequests();
@@ -30,7 +54,7 @@ export default function Requests() {
   const empty = !pending.data.length && !changes.data.length;
 
   return (
-    <Screen edges={['left', 'right']}>
+    <>
       <ErrorText text={error ?? pending.error ?? changes.error} />
       {empty && !loading ? (
         <Empty icon="checkmark-done" title={t('requests_emptyTitle')} text={t('requests_empty')} />
@@ -117,6 +141,6 @@ export default function Requests() {
           </Row>
         </Card>
       ))}
-    </Screen>
+    </>
   );
 }

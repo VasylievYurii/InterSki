@@ -62,6 +62,7 @@ function change(
   a: { id: string; name: string },
   action: LessonAction,
   fields?: LessonField[],
+  details?: Pick<LessonChange, 'reason' | 'note' | 'from' | 'to'>,
 ): LessonChange {
   return {
     at: Timestamp.now(),
@@ -69,6 +70,7 @@ function change(
     byName: a.name,
     action,
     ...(fields?.length ? { fields } : {}),
+    ...details,
   };
 }
 
@@ -237,7 +239,12 @@ export async function requestLessonChange(lesson: Lesson, ask: ChangeAsk) {
   const a = await actor();
   return updateDoc(doc(db, 'lessons', lesson.id), {
     changeRequest: { ...ask, by: a.id, byName: a.name, at: Timestamp.now() },
-    history: arrayUnion(change(a, 'changeRequested', changedFields(lesson, ask))),
+    history: arrayUnion(
+      change(a, 'changeRequested', changedFields(lesson, ask), {
+        from: { durationMin: lesson.durationMin, participants: lesson.participants },
+        to: { durationMin: ask.durationMin, participants: ask.participants },
+      }),
+    ),
   });
 }
 
@@ -255,7 +262,12 @@ export async function requestLessonCancel(lesson: Lesson, reason: CancelReason, 
       byName: a.name,
       at: Timestamp.now(),
     },
-    history: arrayUnion(change(a, 'cancelRequested')),
+    history: arrayUnion(
+      change(a, 'cancelRequested', undefined, {
+        reason,
+        ...(note.trim() ? { note: note.trim() } : {}),
+      }),
+    ),
   });
 }
 

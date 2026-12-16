@@ -98,7 +98,14 @@ export type LessonChange = {
   byName: string;
   action: LessonAction;
   fields?: LessonField[];
+  /** What an instructor wrote in a request: kept here because answering clears `changeRequest`. */
+  reason?: CancelReason;
+  note?: string;
+  /** Length and group size before, and as asked for. */
+  from?: LessonSize;
+  to?: LessonSize;
 };
+export type LessonSize = { durationMin: number; participants: number };
 export type Discipline = 'ski' | 'snowboard';
 
 /** Why an instructor asks to cancel a lesson (labels: cancel_<reason> in i18n). */

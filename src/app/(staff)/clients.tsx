@@ -2,33 +2,18 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import {
-  ClientProfileInfo,
-  ClientProfilePicker,
-  type ClientProfile,
-} from '@/components/client-profile';
+import { ClientProfileInfo } from '@/components/client-profile';
 import { ContactPhone } from '@/components/contact-phone';
-import { PhoneField } from '@/components/phone-field';
-import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { createClient } from '@/lib/api';
 import { useClients } from '@/lib/hooks';
-import { normalizePhone, optionalPhone, phoneMatches, whatsappOf } from '@/lib/phone';
-import { fullName, isValidEmail } from '@/lib/types';
-
-const EMPTY = { firstName: '', lastName: '', phone: '', whatsapp: '', email: '', notes: '' };
-const NO_PROFILE = { level: null, ageGroup: null };
+import { phoneMatches, whatsappOf } from '@/lib/phone';
+import { fullName } from '@/lib/types';
 
 export default function Clients() {
   const { t } = useI18n();
   const clients = useClients();
   const [search, setSearch] = useState('');
-  const [form, setForm] = useState(EMPTY);
-  const [profile, setProfile] = useState<ClientProfile>(NO_PROFILE);
-  const [onWhatsApp, setOnWhatsApp] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const list = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -41,82 +26,11 @@ export default function Clients() {
       : clients.data;
   }, [search, clients.data]);
 
-  const emailOk = isValidEmail(form.email);
-  const phone = normalizePhone(form.phone);
-  const whatsapp = onWhatsApp ? '' : optionalPhone(form.whatsapp);
-
-  const add = async () => {
-    if (!phone || whatsapp === null) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await createClient({
-        firstName: form.firstName.trim(),
-        lastName: form.lastName.trim(),
-        phone,
-        phoneOnWhatsApp: onWhatsApp,
-        whatsapp,
-        email: form.email.trim().toLowerCase(),
-        notes: form.notes.trim(),
-        ...profile,
-      });
-      setForm(EMPTY);
-      setProfile(NO_PROFILE);
-      setOnWhatsApp(false);
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <Screen edges={['left', 'right']}>
-      <Card>
-        <Txt variant="heading">{t('clients_new')}</Txt>
-        <Row style={{ alignItems: 'flex-start' }}>
-          <Field
-            label={t('firstName')}
-            value={form.firstName}
-            onChangeText={(v) => setForm({ ...form, firstName: v })}
-          />
-          <Field
-            label={t('lastName')}
-            value={form.lastName}
-            onChangeText={(v) => setForm({ ...form, lastName: v })}
-          />
-          <PhoneField value={form.phone} onChangeText={(v) => setForm({ ...form, phone: v })} />
-          <Field
-            label={t('clients_emailOptional')}
-            value={form.email}
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            onChangeText={(v) => setForm({ ...form, email: v })}
-          />
-        </Row>
-        <WhatsAppFields
-          onWhatsApp={onWhatsApp}
-          setOnWhatsApp={setOnWhatsApp}
-          whatsapp={form.whatsapp}
-          setWhatsapp={(v) => setForm({ ...form, whatsapp: v })}
-        />
-        {whatsapp === null ? <ErrorText text={t('phone_invalid')} /> : null}
-        <ClientProfilePicker value={profile} onChange={setProfile} />
-        <Field
-          label={t('client_notes')}
-          value={form.notes}
-          onChangeText={(v) => setForm({ ...form, notes: v })}
-          multiline
-        />
-        <ErrorText text={emailOk ? error : t('clients_invalidEmail')} />
-        <Button
-          title={t('add')}
-          onPress={add}
-          loading={busy}
-          disabled={!form.firstName.trim() || !phone || whatsapp === null || !emailOk}
-        />
-      </Card>
+      <Row>
+        <Button title={t('clients_add')} onPress={() => router.push('/new-client')} />
+      </Row>
 
       <Field label={t('search')} value={search} onChangeText={setSearch} />
       <ErrorText text={clients.error} />
