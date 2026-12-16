@@ -117,6 +117,7 @@ export const ro: Record<StringKey, string> = {
   client_noLessons: 'Nicio lecție încă. Lecțiile programate pentru acest client vor apărea aici.',
 
   // Team
+  team_addAccount: '+ Cont',
   team_newAccount: 'Cont nou',
   team_loginEmail: 'Email (autentificare)',
   team_tempPassword: 'Parolă temporară (min. 6)',

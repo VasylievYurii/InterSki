@@ -21,6 +21,6 @@ node scripts/screenshots/seed.js
 # instructor look offline in Team.
 # Short sessions: after a few page loads the shifted clock makes the web SDK drop the profile.
 node scripts/screenshots/shoot.mjs "$OUT" ana "03-staff-schedule=/@470" "04-staff-requests=/requests"
-node scripts/screenshots/shoot.mjs "$OUT" ana "05-staff-statistics=/stats" "06-staff-team=/team@${TEAM_SCROLL:-1900}"
+node scripts/screenshots/shoot.mjs "$OUT" ana "05-staff-statistics=/stats" "06-staff-team=/team@${TEAM_SCROLL:-0}"
 node scripts/screenshots/shoot.mjs "$OUT" andrei \
   "01-instructor-next-lesson=/my-schedule" "02-instructor-weather=/weather"

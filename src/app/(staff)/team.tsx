@@ -8,81 +8,33 @@ import { PhoneField } from '@/components/phone-field';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { createStaffAccount, updateStaff } from '@/lib/api';
+import { updateStaff } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useStaff } from '@/lib/hooks';
+import { parsePercent } from '@/lib/percent';
 import { optionalPhone, whatsappOf } from '@/lib/phone';
 import { describePresence, presenceOf, useNow, type Presence } from '@/lib/presence';
 import { fullName, roleLabelKey, type Role, type UserProfile } from '@/lib/types';
 import { space, useTheme } from '@/theme';
-
-const EMPTY = {
-  firstName: '',
-  lastName: '',
-  phone: '',
-  whatsapp: '',
-  email: '',
-  password: '',
-  payPercent: '',
-};
-
-/** Instructor's share: undefined when empty, null when not 0–100, else the number ("27,5" works). */
-const parsePercent = (v: string) => {
-  if (!v.trim()) return undefined;
-  const n = Number(v.trim().replace(',', '.'));
-  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
-};
 
 export default function Team() {
   const { t } = useI18n();
   const { profile } = useAuth();
   const staff = useStaff();
   const now = useNow();
-  const [role, setRole] = useState<Role>('instructor');
-  const [form, setForm] = useState(EMPTY);
-  const [onWhatsApp, setOnWhatsApp] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const set = (k: keyof typeof EMPTY) => (v: string) => setForm({ ...form, [k]: v });
 
   const onlineInstructors = useMemo(
     () => staff.instructors.filter((u) => u.active && presenceOf(u, now).online),
     [staff.instructors, now],
   );
 
-  // Phone is optional for staff, but if given it must be a real number.
-  const phone = optionalPhone(form.phone);
-  const whatsapp = onWhatsApp ? '' : optionalPhone(form.whatsapp);
-  const percent = role === 'instructor' ? parsePercent(form.payPercent) : undefined;
-
-  const add = async () => {
-    if (phone === null || whatsapp === null || percent === null) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await createStaffAccount({
-        role,
-        firstName: form.firstName.trim(),
-        lastName: form.lastName.trim(),
-        phone,
-        phoneOnWhatsApp: !!phone && onWhatsApp,
-        whatsapp,
-        email: form.email,
-        password: form.password,
-        payPercent: role === 'instructor' ? (percent ?? undefined) : undefined,
-      });
-      setForm(EMPTY);
-      setOnWhatsApp(false);
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <Screen edges={['left', 'right']}>
+      <Row>
+        <Button title={t('team_addAccount')} onPress={() => router.push('/new-account')} />
+      </Row>
+
       <Card>
         <Txt variant="heading">{t('team_onlineNow')}</Txt>
         {onlineInstructors.length === 0 ? (
@@ -99,66 +51,7 @@ export default function Team() {
         )}
       </Card>
 
-      <Card>
-        <Txt variant="heading">{t('team_newAccount')}</Txt>
-        <Row>
-          {(['instructor', 'admin'] as Role[]).map((r) => (
-            <Chip key={r} label={t(`role_${r}`)} selected={r === role} onPress={() => setRole(r)} />
-          ))}
-        </Row>
-        <Row style={{ alignItems: 'flex-start' }}>
-          <Field label={t('firstName')} value={form.firstName} onChangeText={set('firstName')} />
-          <Field label={t('lastName')} value={form.lastName} onChangeText={set('lastName')} />
-          <PhoneField value={form.phone} onChangeText={set('phone')} />
-        </Row>
-        <WhatsAppFields
-          onWhatsApp={onWhatsApp}
-          setOnWhatsApp={setOnWhatsApp}
-          whatsapp={form.whatsapp}
-          setWhatsapp={set('whatsapp')}
-        />
-        <Row style={{ alignItems: 'flex-start' }}>
-          <Field
-            label={t('team_loginEmail')}
-            value={form.email}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            onChangeText={set('email')}
-          />
-          <Field
-            label={t('team_tempPassword')}
-            value={form.password}
-            onChangeText={set('password')}
-          />
-          {role === 'instructor' ? (
-            <Field
-              label={t('team_payPercent')}
-              value={form.payPercent}
-              keyboardType="numeric"
-              onChangeText={set('payPercent')}
-            />
-          ) : null}
-        </Row>
-        <Row>
-          <ErrorText text={percent === null ? t('team_percentInvalid') : null} />
-        </Row>
-        <ErrorText text={error} />
-        <Button
-          title={t('create')}
-          onPress={add}
-          loading={busy}
-          disabled={
-            !form.firstName.trim() ||
-            !form.email.trim() ||
-            form.password.length < 6 ||
-            phone === null ||
-            whatsapp === null ||
-            percent === null
-          }
-        />
-      </Card>
-
-      <ErrorText text={staff.error} />
+      <ErrorText text={staff.error ?? error} />
       {staff.data.map((u) => (
         <StaffCard key={u.id} user={u} isMe={u.id === profile?.id} now={now} onError={setError} />
       ))}

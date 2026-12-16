@@ -116,6 +116,7 @@ export const en = {
   client_noLessons: 'No lessons yet. Lessons booked for this client will appear here.',
 
   // Team
+  team_addAccount: '+ Account',
   team_newAccount: 'New account',
   team_loginEmail: 'Email (login)',
   team_tempPassword: 'Temporary password (min. 6)',

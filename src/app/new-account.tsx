@@ -1,0 +1,121 @@
+import { useState } from 'react';
+
+import { goBack } from '@/components/header-back';
+import { PhoneField } from '@/components/phone-field';
+import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
+import { WhatsAppFields } from '@/components/whatsapp-fields';
+import { useI18n } from '@/i18n';
+import { createStaffAccount } from '@/lib/api';
+import { parsePercent } from '@/lib/percent';
+import { optionalPhone } from '@/lib/phone';
+import type { Role } from '@/lib/types';
+
+const EMPTY = {
+  firstName: '',
+  lastName: '',
+  phone: '',
+  whatsapp: '',
+  email: '',
+  password: '',
+  payPercent: '',
+};
+
+/** `/new-account`: staff creates a login for an instructor or another admin (Team tab). */
+export default function NewAccount() {
+  const { t } = useI18n();
+  const [role, setRole] = useState<Role>('instructor');
+  const [form, setForm] = useState(EMPTY);
+  const [onWhatsApp, setOnWhatsApp] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const set = (k: keyof typeof EMPTY) => (v: string) => setForm({ ...form, [k]: v });
+
+  // Phone is optional for staff, but if given it must be a real number.
+  const phone = optionalPhone(form.phone);
+  const whatsapp = onWhatsApp ? '' : optionalPhone(form.whatsapp);
+  const percent = role === 'instructor' ? parsePercent(form.payPercent) : undefined;
+
+  const add = async () => {
+    if (phone === null || whatsapp === null || percent === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await createStaffAccount({
+        role,
+        firstName: form.firstName.trim(),
+        lastName: form.lastName.trim(),
+        phone,
+        phoneOnWhatsApp: !!phone && onWhatsApp,
+        whatsapp,
+        email: form.email,
+        password: form.password,
+        payPercent: role === 'instructor' ? (percent ?? undefined) : undefined,
+      });
+      goBack();
+    } catch (e) {
+      setError(String(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen edges={['left', 'right', 'bottom']}>
+      <Card>
+        <Row>
+          {(['instructor', 'admin'] as Role[]).map((r) => (
+            <Chip key={r} label={t(`role_${r}`)} selected={r === role} onPress={() => setRole(r)} />
+          ))}
+        </Row>
+        <Row style={{ alignItems: 'flex-start' }}>
+          <Field label={t('firstName')} value={form.firstName} onChangeText={set('firstName')} />
+          <Field label={t('lastName')} value={form.lastName} onChangeText={set('lastName')} />
+          <PhoneField value={form.phone} onChangeText={set('phone')} />
+        </Row>
+        <WhatsAppFields
+          onWhatsApp={onWhatsApp}
+          setOnWhatsApp={setOnWhatsApp}
+          whatsapp={form.whatsapp}
+          setWhatsapp={set('whatsapp')}
+        />
+        <Row style={{ alignItems: 'flex-start' }}>
+          <Field
+            label={t('team_loginEmail')}
+            value={form.email}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            onChangeText={set('email')}
+          />
+          <Field
+            label={t('team_tempPassword')}
+            value={form.password}
+            onChangeText={set('password')}
+          />
+          {role === 'instructor' ? (
+            <Field
+              label={t('team_payPercent')}
+              value={form.payPercent}
+              keyboardType="numeric"
+              onChangeText={set('payPercent')}
+            />
+          ) : null}
+        </Row>
+        <ErrorText text={percent === null ? t('team_percentInvalid') : null} />
+        <ErrorText text={error} />
+        <Button
+          title={t('create')}
+          onPress={add}
+          loading={busy}
+          disabled={
+            !form.firstName.trim() ||
+            !form.email.trim() ||
+            form.password.length < 6 ||
+            phone === null ||
+            whatsapp === null ||
+            percent === null
+          }
+        />
+      </Card>
+    </Screen>
+  );
+}
