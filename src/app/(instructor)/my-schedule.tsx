@@ -18,6 +18,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { isInstructorFree, slotStarts } from '@/lib/availability';
 import { useInstructorLessons, useScheduleSettings } from '@/lib/hooks';
+import { sizeText } from '@/lib/lesson-size';
 import { onNotificationOpened, registerForPush } from '@/lib/notifications';
 import {
   addDays,
@@ -331,7 +332,7 @@ function ChangePanel({ lesson }: { lesson: Lesson }) {
           {ask.kind === 'cancel'
             ? tr('me_cancelPending', { reason: tr(`cancel_${ask.reason ?? 'other'}`) })
             : tr('me_changePending', {
-                value: `${tr('hours', { n: ask.durationMin / 60 })} · ${tr('people', { n: ask.participants })}`,
+                value: sizeText(ask, tr),
               })}
         </Txt>
         {ask.note ? <Txt muted>{ask.note}</Txt> : null}

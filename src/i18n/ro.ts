@@ -18,6 +18,7 @@ export const ro: Record<StringKey, string> = {
   search: 'Caută',
   ski: 'Schi',
   snowboard: 'Snowboard',
+  onePerson: '1 persoană',
   people: '{n} persoane',
   noClient: 'Fără client',
   hours: '{n} h',

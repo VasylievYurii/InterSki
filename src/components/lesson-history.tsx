@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { describeChange, formatStamp } from '@/components/lesson-audit';
 import { Button, Card, Chip, Empty, ErrorText, Field, Loading, Row, Txt } from '@/components/ui';
-import { useI18n, type Translate } from '@/i18n';
+import { useI18n } from '@/i18n';
 import { useLessonsTouchedSince, useStaff } from '@/lib/hooks';
 import {
   EVENT_KINDS,
@@ -15,6 +15,7 @@ import {
   type LessonEvent,
   type SearchScope,
 } from '@/lib/lesson-events';
+import { sizeText } from '@/lib/lesson-size';
 import { addDays, fmtDayLong, fmtRange, fromISODate, seasonRange, todayISO } from '@/lib/time';
 import { space } from '@/theme';
 
@@ -22,9 +23,6 @@ const PERIODS = ['week', 'month', 'season'] as const;
 type HistoryPeriod = (typeof PERIODS)[number];
 
 const PAGE = 50;
-
-const sizeText = (v: { durationMin: number; participants: number }, t: Translate) =>
-  `${t('hours', { n: v.durationMin / 60 })} · ${t('people', { n: v.participants })}`;
 
 /**
  * Requests → History: what instructors asked for, how staff answered, and who booked,

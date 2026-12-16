@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { LessonHistory } from '@/components/lesson-history';
 import { Button, Card, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
-import { useI18n, type Translate } from '@/i18n';
+import { useI18n } from '@/i18n';
 import {
   approveLessonChange,
   cancelLesson,
@@ -11,10 +11,8 @@ import {
   priceAfterChange,
 } from '@/lib/api';
 import { useChangeRequests, usePendingLessons } from '@/lib/hooks';
+import { sizeText } from '@/lib/lesson-size';
 import { fmtDayLong, fmtRange } from '@/lib/time';
-
-const sizeText = (durationMin: number, participants: number, t: Translate) =>
-  `${t('hours', { n: durationMin / 60 })} · ${t('people', { n: participants })}`;
 
 /** Requests waiting for an answer, or the history of every request and lesson change. */
 export default function Requests() {
@@ -87,12 +85,10 @@ function WaitingRequests() {
               </>
             ) : (
               <>
-                <Txt>
-                  {t('requests_changeFrom', { value: sizeText(l.durationMin, l.participants, t) })}
-                </Txt>
+                <Txt>{t('requests_changeFrom', { value: sizeText(l, t) })}</Txt>
                 <Txt variant="label">
                   {t('requests_changeTo', {
-                    value: sizeText(ask.durationMin, ask.participants, t),
+                    value: sizeText(ask, t),
                   })}
                 </Txt>
                 {price !== l.price ? (

@@ -16,6 +16,7 @@ export const en = {
   search: 'Search',
   ski: 'Ski',
   snowboard: 'Snowboard',
+  onePerson: '1 person',
   people: '{n} people',
   noClient: 'No client',
   hours: '{n} h',
