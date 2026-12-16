@@ -19,6 +19,9 @@
   `scheduleRequests/{id}` with a reason (Requests tab). `src/lib/work-schedule.ts` has the logic. Booking hides
   instructors who are off at that time; a month not picked yet counts as available. Staff get a push about each
   request (they register for push in `(staff)/_layout.tsx`), the instructor gets one about the answer.
+- Staff pushes: every instructor request (reservation, lesson change or cancel, schedule change) goes to all active
+  admins via `pushToStaff` in `functions/src/push.ts`, with a "Call" button (category `call_instructor`, registered
+  by the app in `src/lib/notifications.ts`); the phone number is looked up in the app, never put in the push.
 - Presence: `src/lib/presence.ts` heartbeat writes `online` + `lastSeenAt` every 2 min while foregrounded;
   admin sees it in the Team tab. Users may only self-update `pushTokens`, `language`, `online`, `lastSeenAt`.
 - Firebase project: `interski-995ff` (Firestore europe-west1, Blaze with a $1/month alert budget; Firestore cannot

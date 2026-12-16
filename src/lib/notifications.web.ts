@@ -7,6 +7,10 @@ export async function registerForPush(t: Translate): Promise<{ ok: true } | { ok
 
 export async function unregisterPush() {}
 
-export function onNotificationOpened(_onOpen: (date: string | undefined) => void) {
+export async function setUpCallButton(_title: string) {}
+
+export type OpenedNotification = { date?: string; callInstructorId?: string };
+
+export function onNotificationOpened(_onOpen: (n: OpenedNotification) => void) {
   return () => {};
 }

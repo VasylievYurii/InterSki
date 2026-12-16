@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { ContactPhone } from '@/components/contact-phone';
 import { LessonHistory } from '@/components/lesson-history';
 import { ScheduleChanges, ScheduleReasonText } from '@/components/schedule-request';
 import { Button, Card, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
@@ -18,9 +19,12 @@ import {
   useInstructorLessons,
   usePendingLessons,
   usePendingScheduleRequests,
+  useStaff,
 } from '@/lib/hooks';
 import { sizeText } from '@/lib/lesson-size';
+import { whatsappOf } from '@/lib/phone';
 import { fmtDayLong, fmtRange } from '@/lib/time';
+import type { UserProfile } from '@/lib/types';
 import { fmtDays, worksAt, type ScheduleRequest } from '@/lib/work-schedule';
 import { useTheme } from '@/theme';
 
@@ -56,6 +60,8 @@ function WaitingRequests() {
   const pending = usePendingLessons();
   const changes = useChangeRequests();
   const schedules = usePendingScheduleRequests();
+  const staff = useStaff();
+  const person = (id: string | null) => staff.data.find((u) => u.id === id);
   const [error, setError] = useState<string | null>(null);
 
   const run = (fn: () => Promise<unknown>) => fn().catch((e) => setError(String(e)));
@@ -81,6 +87,7 @@ function WaitingRequests() {
         <ScheduleRequestCard
           key={r.id}
           request={r}
+          instructor={person(r.instructorId)}
           onAnswer={(status) => run(() => answerScheduleRequest(r, status))}
         />
       ))}
@@ -99,6 +106,7 @@ function WaitingRequests() {
         return (
           <Card key={l.id}>
             <Txt variant="heading">{l.instructorName}</Txt>
+            <CallInstructor user={person(l.instructorId)} />
             <Txt variant="label" style={{ textTransform: 'capitalize' }}>
               {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
             </Txt>
@@ -150,6 +158,7 @@ function WaitingRequests() {
       {pending.data.map((l) => (
         <Card key={l.id}>
           <Txt variant="heading">{l.instructorName}</Txt>
+          <CallInstructor user={person(l.instructorId)} />
           <Txt variant="label" style={{ textTransform: 'capitalize' }}>
             {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
           </Txt>
@@ -168,12 +177,20 @@ function WaitingRequests() {
   );
 }
 
+/** To ask for details before answering. */
+function CallInstructor({ user }: { user: UserProfile | undefined }) {
+  if (!user) return null;
+  return <ContactPhone phone={user.phone ?? ''} whatsapp={whatsappOf(user)} kind="link" />;
+}
+
 /** With the lessons already booked at the times the instructor wants off, so staff can move them. */
 function ScheduleRequestCard({
   request: r,
+  instructor,
   onAnswer,
 }: {
   request: ScheduleRequest;
+  instructor: UserProfile | undefined;
   onAnswer: (status: 'approved' | 'declined') => void;
 }) {
   const { t, locale } = useI18n();
@@ -189,6 +206,7 @@ function ScheduleRequestCard({
   return (
     <Card>
       <Txt variant="heading">{r.instructorName}</Txt>
+      <CallInstructor user={instructor} />
       <ScheduleChanges request={r} />
       <ScheduleReasonText request={r} />
       <ErrorText text={lessons.error} />

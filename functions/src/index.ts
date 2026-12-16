@@ -7,7 +7,7 @@
  *   - a confirmed lesson of theirs is moved or cancelled,
  *   - their request to change a lesson's hours or group size is approved or declined.
  * Sends through the Expo Push Service using tokens saved in users/{uid}.pushTokens (push.ts).
- * Work schedule requests have their own pushes: schedule-push.ts.
+ * Staff hear about instructors' requests from lesson-request-push.ts and schedule-push.ts.
  * Requires the Firebase Blaze (pay-as-you-go) plan.
  */
 import { initializeApp } from 'firebase-admin/app';
@@ -18,6 +18,7 @@ import { sendPush, type Lang } from './push';
 
 initializeApp();
 
+export { notifyStaffOfLessonRequest } from './lesson-request-push';
 export { notifyScheduleAnswer, notifyStaffOfScheduleRequest } from './schedule-push';
 export { syncSheet, syncSheetForInstructor } from './sheet-sync';
 // Keep functions next to the Firestore database. Change if the database is elsewhere.

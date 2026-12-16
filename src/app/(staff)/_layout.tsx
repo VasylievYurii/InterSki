@@ -2,13 +2,15 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Tabs, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
-import { Pressable, View, type ColorValue } from 'react-native';
+import { AppState, Linking, Pressable, View, type ColorValue } from 'react-native';
 
 import { WeatherButton } from '@/components/weather';
 
 import { useI18n } from '@/i18n';
+import { instructorNumber } from '@/lib/api';
 import { useChangeRequests, usePendingLessons, usePendingScheduleRequests } from '@/lib/hooks';
-import { onNotificationOpened, registerForPush } from '@/lib/notifications';
+import { onNotificationOpened, registerForPush, setUpCallButton } from '@/lib/notifications';
+import { telHref } from '@/lib/phone';
 import { fonts, palette, useTheme } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -48,6 +50,27 @@ function SettingsButton() {
   );
 }
 
+/** The system opens the dialer only for an app that is already on screen. */
+const onScreen = () =>
+  new Promise<void>((resolve) => {
+    if (AppState.currentState === 'active') return resolve();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      sub.remove();
+      resolve();
+    });
+  });
+
+/** "Call" on a notification. If it fails, the request on screen has the number too. */
+async function callInstructor(id: string) {
+  try {
+    const [number] = await Promise.all([instructorNumber(id), onScreen()]);
+    if (number) await Linking.openURL(telHref(number));
+  } catch (e) {
+    console.warn('call from notification', e);
+  }
+}
+
 export default function StaffTabs() {
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -55,12 +78,20 @@ export default function StaffTabs() {
   const changes = useChangeRequests();
   const schedules = usePendingScheduleRequests();
   useEffect(() => {
-    // Staff hear about schedule requests; without permission the tab badge still shows them.
+    // Staff hear about instructors' requests; without permission the tab badge still shows them.
     void registerForPush(tr);
-    return onNotificationOpened(() => router.navigate('/requests'));
+    return onNotificationOpened((n) => {
+      router.navigate('/requests');
+      if (n.callInstructorId) void callInstructor(n.callInstructorId);
+    });
     // Register once; a language change does not need a new push token.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // The button's text is stored on the phone, so it follows the app language.
+  const callTitle = tr('contact_call');
+  useEffect(() => {
+    setUpCallButton(callTitle).catch((e) => console.warn('call button', e));
+  }, [callTitle]);
   // The tab header is navy, so the status bar icons go light while the tabs are on screen.
   // Modals over the tabs (settings, booking) are light and fall back to the root's dark icons.
   const [focused, setFocused] = useState(false);

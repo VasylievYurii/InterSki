@@ -23,7 +23,7 @@ let myToken: string | null = null;
 /**
  * Asks for permission, gets this device's Expo push token and stores it on the
  * user's profile, so the Cloud Function can notify them about new students
- * (instructors) and schedule requests (staff).
+ * (instructors) and instructors' requests (staff).
  * Returns a human-readable reason when push is unavailable.
  */
 export async function registerForPush(t: Translate): Promise<{ ok: true } | { ok: false; reason: string }> {
@@ -64,11 +64,50 @@ export async function unregisterPush() {
   await removePushToken(token);
 }
 
-/** Calls `onOpen` when the user taps a notification, with the lesson's date if it has one. */
-export function onNotificationOpened(onOpen: (date: string | undefined) => void) {
-  const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-    const date = response.notification.request.content.data?.date;
-    onOpen(typeof date === 'string' ? date : undefined);
-  });
+/** Same id as CALL_CATEGORY in functions/src/push.ts. */
+const CALL_CATEGORY = 'call_instructor';
+const CALL_ACTION = 'call';
+
+/** Puts a "Call" button on notifications about an instructor's request (staff phones). */
+export async function setUpCallButton(title: string) {
+  await Notifications.setNotificationCategoryAsync(CALL_CATEGORY, [
+    { identifier: CALL_ACTION, buttonTitle: title, options: { opensAppToForeground: true } },
+  ]);
+}
+
+export type OpenedNotification = {
+  /** The lesson's date, if the notification has one. */
+  date?: string;
+  /** Set when "Call" was pressed: the instructor to ring. */
+  callInstructorId?: string;
+};
+
+/** The response handled last, so one press never acts twice. */
+let handled = { key: '', at: 0 };
+
+/**
+ * Calls `onOpen` when the user taps a notification or its button, also when that is what
+ * started the app: the press then comes before anyone listens and is read afterwards.
+ */
+export function onNotificationOpened(onOpen: (n: OpenedNotification) => void) {
+  const handle = (response: Notifications.NotificationResponse) => {
+    const { identifier, content } = response.notification.request;
+    const key = `${identifier}/${response.actionIdentifier}`;
+    Notifications.clearLastNotificationResponse();
+    if (key === handled.key && Date.now() - handled.at < 3000) return;
+    handled = { key, at: Date.now() };
+
+    const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+    const call = response.actionIdentifier === CALL_ACTION;
+    // Android keeps a notification on screen after its button is pressed.
+    if (call) void Notifications.dismissNotificationAsync(identifier).catch(() => {});
+    onOpen({
+      date: text(content.data?.date),
+      callInstructorId: call ? text(content.data?.instructorId) : undefined,
+    });
+  };
+  const sub = Notifications.addNotificationResponseReceivedListener(handle);
+  const missed = Notifications.getLastNotificationResponse();
+  if (missed) handle(missed);
   return () => sub.remove();
 }

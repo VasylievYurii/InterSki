@@ -388,7 +388,7 @@ export const ro: Record<StringKey, string> = {
   push_allow: 'Permiteți notificările în setările telefonului',
   push_noProject: 'EAS projectId nu este configurat (vezi README)',
   push_webOnly: 'Notificările sunt disponibile în aplicația mobilă',
-  push_channel: 'Lecții noi',
+  push_channel: 'Lecții și cereri',
 
   // Work schedule
   work_title: 'Zilele mele de lucru',

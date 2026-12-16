@@ -387,7 +387,7 @@ export const en = {
   push_allow: 'Allow notifications in the phone settings',
   push_noProject: 'EAS projectId is not configured (see README)',
   push_webOnly: 'Notifications are available in the mobile app',
-  push_channel: 'New lessons',
+  push_channel: 'Lessons and requests',
 
   // Work schedule
   work_title: 'My work days',

@@ -3,11 +3,9 @@
  * that an instructor asks to change their work days, and the instructor hears the answer.
  * Withdrawing a request sends nothing.
  */
-import { getFirestore } from 'firebase-admin/firestore';
-import { logger } from 'firebase-functions';
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 
-import { sendPush, type Lang } from './push';
+import { pushToStaff, sendPush, type Lang } from './push';
 
 type DayWork = 'all' | 'off' | { from: number; to: number }[];
 export type ScheduleRequest = {
@@ -104,13 +102,7 @@ const options = { document: 'scheduleRequests/{id}', region: 'europe-west1' };
 export const notifyStaffOfScheduleRequest = onDocumentCreated(options, async (event) => {
   const r = event.data?.data() as ScheduleRequest | undefined;
   if (!r) return;
-  const admins = await getFirestore().collection('users').where('role', '==', 'admin').get();
-  const sent = await Promise.allSettled(
-    admins.docs
-      .filter((d) => d.get('active') === true)
-      .map((d) => sendPush(d.id, (lang) => askedText(r, lang))),
-  );
-  for (const s of sent) if (s.status === 'rejected') logger.error('schedule push', s.reason);
+  await pushToStaff(r.instructorId, (lang) => askedText(r, lang));
 });
 
 export const notifyScheduleAnswer = onDocumentUpdated(options, async (event) => {

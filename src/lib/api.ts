@@ -25,6 +25,7 @@ import { suggestedPrice } from '@/constants/pricing';
 
 import { auth, db } from './firebase';
 import { firebaseConfig } from './firebase-config';
+import { whatsappOf } from './phone';
 import {
   instructorsCopy,
   type Client,
@@ -439,6 +440,12 @@ export function updateStaff(
   patch: Partial<Omit<UserProfile, 'id' | 'owner' | 'pushTokens' | 'online' | 'lastSeenAt'>>,
 ) {
   return updateDoc(doc(db, 'users', id), patch);
+}
+
+/** The number to ring an instructor on, '' when there is none. */
+export async function instructorNumber(id: string) {
+  const u = (await getDoc(doc(db, 'users', id))).data() as UserProfile | undefined;
+  return u ? u.phone || whatsappOf(u) : '';
 }
 
 /** Saves this device's Expo push token on the signed-in user's profile. */

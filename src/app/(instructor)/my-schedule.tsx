@@ -67,7 +67,7 @@ export default function MySchedule() {
 
   useEffect(() => {
     registerForPush(tr).then((r) => setPushProblem(r.ok ? null : r.reason));
-    return onNotificationOpened((d) => d && setDate(d));
+    return onNotificationOpened((n) => n.date && setDate(n.date));
     // Register once; a language change does not need a new push token.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
