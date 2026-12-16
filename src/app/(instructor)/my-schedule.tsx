@@ -27,9 +27,9 @@ import {
   fmtMonth,
   fmtRange,
   fmtTime,
+  inSeason,
   monthRange,
   nowMin,
-  seasonRange,
   todayISO,
 } from '@/lib/time';
 import { CANCEL_REASONS, lessonInstructorIds, type CancelReason, type Lesson } from '@/lib/types';
@@ -157,7 +157,6 @@ function WorkDaysNudge({ userId }: { userId: string | undefined }) {
   const next = addDays(monthRange(today).to, 1);
   const thisMonth = useMonthSchedule(userId, monthOf(today));
   const nextMonth = useMonthSchedule(userId, monthOf(next));
-  const inSeason = (d: string) => d >= seasonRange(d).from && d <= seasonRange(d).to;
   const missing = (m: typeof thisMonth) => m.schedule === null && !m.error;
   const date =
     inSeason(today) && missing(thisMonth)

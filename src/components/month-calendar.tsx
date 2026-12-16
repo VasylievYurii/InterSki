@@ -61,6 +61,9 @@ export function MonthCalendar({
   capacityMin,
   tall = false,
   work,
+  month,
+  onMonth,
+  minDate,
 }: {
   value: string;
   onChange: (date: string) => void;
@@ -71,21 +74,31 @@ export function MonthCalendar({
   tall?: boolean;
   /** One instructor's calendar: crosses out days off, marks days with only some hours. */
   work?: (date: string) => DayWork | null;
+  /**
+   * Any date of the month to show, when leafing through months must not change `value`
+   * (the booking form). By default the arrows pick a day of the new month.
+   */
+  month?: string;
+  onMonth?: (date: string) => void;
+  /** Earlier days can't be picked. */
+  minDate?: string;
 }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const today = todayISO();
-  const { from, to } = monthRange(value);
+  const shown = month ?? value;
+  const goTo = onMonth ?? onChange;
+  const { from, to } = monthRange(shown);
 
   const weeks = useMemo(() => monthWeeks(from, to), [from, to]);
   const weekdays = useWeekdays();
 
   const shiftMonth = (n: number) => {
-    const d = fromISODate(value);
+    const d = fromISODate(shown);
     const target = new Date(d.getFullYear(), d.getMonth() + n, 1);
     // Same month as today → jump to today, otherwise the 1st.
     const iso = toISODate(target);
-    onChange(iso.slice(0, 7) === today.slice(0, 7) ? today : iso);
+    goTo(iso.slice(0, 7) === today.slice(0, 7) ? today : iso);
   };
 
   return (
@@ -99,11 +112,11 @@ export function MonthCalendar({
         <Txt
           variant="heading"
           style={{ textTransform: 'capitalize', flex: 1, textAlign: 'center' }}>
-          {fmtMonth(value, locale)}
+          {fmtMonth(shown, locale)}
         </Txt>
-        {value.slice(0, 7) !== today.slice(0, 7) ? (
+        {shown.slice(0, 7) !== today.slice(0, 7) ? (
           <Pressable
-            onPress={() => onChange(today)}
+            onPress={() => goTo(today)}
             accessibilityRole="button"
             style={[styles.todayBtn, { borderColor: t.line, borderRadius: t.radius }]}>
             <Txt variant="caption">{tr('calendar_today')}</Txt>
@@ -129,6 +142,7 @@ export function MonthCalendar({
           {week.map((d) => {
             const inMonth = d >= from && d <= to;
             const selected = d === value;
+            const tooEarly = !!minDate && d < minDate;
             const isToday = d === today;
             const l = load.get(d);
             const w = inMonth ? work?.(d) : null;
@@ -137,9 +151,10 @@ export function MonthCalendar({
             return (
               <Pressable
                 key={d}
+                disabled={tooEarly}
                 onPress={() => onChange(d)}
                 accessibilityRole="button"
-                accessibilityState={{ selected }}
+                accessibilityState={{ selected, disabled: tooEarly }}
                 accessibilityLabel={`${fromISODate(d).getDate()}, ${tr('schedule_lessons', { n: l?.lessons ?? 0 })}${w ? `, ${workText(w, tr)}` : ''}`}
                 style={({ pressed }) => [
                   styles.cell,
@@ -152,7 +167,7 @@ export function MonthCalendar({
                         ? t.surfaceAlt
                         : 'transparent',
                     borderColor: isToday && !selected ? t.primary : 'transparent',
-                    opacity: pressed ? 0.7 : inMonth ? 1 : 0.45,
+                    opacity: pressed ? 0.7 : inMonth && !tooEarly ? 1 : 0.45,
                   },
                 ]}>
                 <Txt

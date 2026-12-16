@@ -62,6 +62,12 @@ export const seasonRange = (s: string) => {
   return { from: `${year}-12-01`, to: `${year + 1}-04-30`, year };
 };
 
+/** Whether the school teaches on this day (December to April). */
+export const inSeason = (s: string) => {
+  const { from, to } = seasonRange(s);
+  return s >= from && s <= to;
+};
+
 /** Every date from `from` to `to`, inclusive. */
 export const datesBetween = (from: string, to: string) => {
   const out: string[] = [];

@@ -10,10 +10,11 @@ import { Button, Card, Chip, ErrorText, Field, Row, Screen, Txt } from '@/compon
 import { useI18n } from '@/i18n';
 import { updateStaff } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useStaff } from '@/lib/hooks';
+import { useStaff, useWorkSchedules } from '@/lib/hooks';
 import { parsePercent } from '@/lib/percent';
 import { optionalPhone, whatsappOf } from '@/lib/phone';
 import { describePresence, presenceOf, useNow, type Presence } from '@/lib/presence';
+import { fmtMonth, inSeason, todayISO } from '@/lib/time';
 import { fullName, roleLabelKey, type Role, type UserProfile } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
@@ -22,6 +23,16 @@ export default function Team() {
   const { profile } = useAuth();
   const staff = useStaff();
   const now = useNow();
+  const today = todayISO();
+  const schedules = useWorkSchedules(today, today);
+  // Instructors who still have to choose this month's work days are greyed out.
+  const noSchedule = (u: UserProfile) =>
+    u.role === 'instructor' &&
+    u.active &&
+    inSeason(today) &&
+    !schedules.loading &&
+    !schedules.error &&
+    schedules.workOn(u.id, today) === null;
   const [error, setError] = useState<string | null>(null);
 
   const onlineInstructors = useMemo(
@@ -51,9 +62,16 @@ export default function Team() {
         )}
       </Card>
 
-      <ErrorText text={staff.error ?? error} />
+      <ErrorText text={staff.error ?? schedules.error ?? error} />
       {staff.data.map((u) => (
-        <StaffCard key={u.id} user={u} isMe={u.id === profile?.id} now={now} onError={setError} />
+        <StaffCard
+          key={u.id}
+          user={u}
+          isMe={u.id === profile?.id}
+          noSchedule={noSchedule(u)}
+          now={now}
+          onError={setError}
+        />
       ))}
     </Screen>
   );
@@ -62,11 +80,14 @@ export default function Team() {
 function StaffCard({
   user: u,
   isMe,
+  noSchedule,
   now,
   onError,
 }: {
   user: UserProfile;
   isMe: boolean;
+  /** Hasn't chosen this month's work days yet. */
+  noSchedule: boolean;
   now: number;
   onError: (e: string | null) => void;
 }) {
@@ -92,11 +113,13 @@ function StaffCard({
     ((whatsappNumber && u.phone && !u.phoneOnWhatsApp) ||
       (u.role === 'instructor' && u.payPercent) ||
       !u.active);
+  // The reminder and the phone number stay readable.
+  const faded = noSchedule && !editing ? 0.5 : 1;
   return (
-    <Card>
+    <Card style={noSchedule ? { backgroundColor: th.surfaceAlt } : undefined}>
       <Pressable
         {...editable}
-        style={({ pressed }) => ({ gap: space.sm, opacity: pressed ? 0.7 : 1 })}>
+        style={({ pressed }) => ({ gap: space.sm, opacity: pressed ? 0.7 : faded })}>
         <Row style={{ justifyContent: 'space-between' }}>
           <Txt variant="label">{fullName(u)}</Txt>
           <Txt muted>{t(roleLabelKey(u))}</Txt>
@@ -111,8 +134,14 @@ function StaffCard({
         ) : null}
       </Pressable>
 
+      {noSchedule ? (
+        <Txt variant="label" color={th.warning}>
+          {t('work_teamNotSet', { month: fmtMonth(todayISO(), locale) })}
+        </Txt>
+      ) : null}
+
       {!editing && u.role === 'instructor' ? (
-        <View style={{ alignItems: 'flex-start' }}>
+        <View style={{ alignItems: 'flex-start', opacity: faded }}>
           <Button
             title={t('team_calendar')}
             kind="secondary"
@@ -123,7 +152,9 @@ function StaffCard({
       ) : null}
 
       {details ? (
-        <Pressable {...editable} style={({ pressed }) => ({ gap: 2, opacity: pressed ? 0.7 : 1 })}>
+        <Pressable
+          {...editable}
+          style={({ pressed }) => ({ gap: 2, opacity: pressed ? 0.7 : faded })}>
           {whatsappNumber && u.phone && !u.phoneOnWhatsApp ? (
             <Txt muted>{t('wa_short', { phone: whatsappNumber })}</Txt>
           ) : null}

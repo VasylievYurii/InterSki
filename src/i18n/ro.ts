@@ -442,7 +442,10 @@ export const ro: Record<StringKey, string> = {
   work_requests: 'Modificări ale programului de lucru',
   work_requestsHint: 'Aprobarea schimbă programul. Lecțiile programate rămân până le muți sau le anulezi.',
   work_booked: 'Lecții programate la aceste ore: {n}. Atinge una ca să schimbi instructorul.',
-  work_bookNotSet: 'Nu și-au ales încă zilele de lucru: {names}',
+  work_bookNotSet: 'Gri = nu și-a ales încă zilele de lucru. Atinge ca să îi amintești sau ca să îl alegi oricum.',
+  work_bookRemind: '{name} nu și-a ales încă zilele de lucru. Amintește-i să o facă în aplicație.',
+  work_bookAnyway: 'Alege oricum',
+  work_teamNotSet: 'Zilele de lucru pentru {month} nu sunt alese',
   work_bookOff: '{name} nu lucrează la această oră. Alege alt instructor sau altă oră.',
   events_schedule: 'Program de lucru',
 };

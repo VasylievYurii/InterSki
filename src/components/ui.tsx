@@ -151,12 +151,15 @@ export function Button({
 export function Chip({
   label,
   selected,
+  dim,
   onPress,
   style,
   testID,
 }: {
   label: string;
   selected?: boolean;
+  /** Greyed out, but still tappable. */
+  dim?: boolean;
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -172,9 +175,9 @@ export function Chip({
         styles.chip,
         {
           minHeight: Math.max(40, t.touch - 8),
-          backgroundColor: selected ? t.accent : t.surface,
+          backgroundColor: selected ? t.accent : dim ? t.surfaceAlt : t.surface,
           borderColor: selected ? t.accent : t.line,
-          opacity: pressed ? 0.75 : 1,
+          opacity: pressed ? 0.75 : dim && !selected ? 0.55 : 1,
         },
         style,
       ]}>

@@ -8,8 +8,9 @@ import {
   type ClientProfile,
 } from '@/components/client-profile';
 import { goBack } from '@/components/header-back';
-import { DayStrip } from '@/components/day-strip';
+import { ContactPhone } from '@/components/contact-phone';
 import { LessonAudit } from '@/components/lesson-audit';
+import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { PhoneField } from '@/components/phone-field';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { Button, Card, Chip, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
@@ -41,8 +42,16 @@ import {
   useStaff,
   useWorkSchedules,
 } from '@/lib/hooks';
-import { normalizePhone, optionalPhone, phoneMatches } from '@/lib/phone';
-import { addDays, fmtDayShort, fmtRange, fmtTime, todayISO } from '@/lib/time';
+import { normalizePhone, optionalPhone, phoneMatches, whatsappOf } from '@/lib/phone';
+import {
+  addDays,
+  fmtDayLong,
+  fmtDayShort,
+  fmtRange,
+  fmtTime,
+  monthRange,
+  todayISO,
+} from '@/lib/time';
 import {
   clientCopy,
   fullName,
@@ -117,7 +126,7 @@ export default function BookRoute() {
  * `instructor` param: booking from that instructor's calendar.
  */
 function BookForm({ lesson }: { lesson?: Lesson }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const dayLabel = useDayLabel();
   const params = useLocalSearchParams<{ date?: string; start?: string; instructor?: string }>();
   const settings = useScheduleSettings();
@@ -126,6 +135,11 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   const editing = !!lesson;
 
   const [date, setDate] = useState(lesson?.date ?? params.date ?? todayISO());
+  // Leafing through the calendar keeps the chosen day until another one is tapped.
+  const [shownMonth, setShownMonth] = useState(date);
+  const month = monthRange(shownMonth);
+  const monthLessons = useLessonsBetween(month.from, month.to);
+  const monthLoad = useMemo(() => loadByDay(monthLessons.data), [monthLessons.data]);
   // The series' days, always starting with `date`. Editing keeps one lesson.
   const [dates, setDates] = useState<string[]>(() => [date]);
   // Series days the client takes at another hour than the rest.
@@ -178,6 +192,9 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   // Opened from an instructor's calendar: offer only them, until reception asks for everyone.
   const [onlyId, setOnlyId] = useState(editing ? undefined : params.instructor);
 
+  // A greyed-out instructor who was tapped: remind them, or choose them anyway.
+  const [remindId, setRemindId] = useState<string | null>(null);
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -223,6 +240,8 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   const notSet = schedules.loading
     ? []
     : free.filter((i) => dates.some((d) => workOn(i.id, d) === null));
+  const isNotSet = (i: UserProfile) => notSet.includes(i);
+  const remind = notSet.find((i) => i.id === remindId && !instructorIds.includes(i.id));
   // Chosen instructors who are busy on some of the days, and on which.
   const pickedBusy =
     startMin === null
@@ -265,6 +284,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   };
   const pickDay = (d: string) => {
     setDate(d);
+    setShownMonth(d);
     setDates(consecutive(d, dates.length));
     setDayTimes({});
     resetInstructor();
@@ -278,6 +298,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   // Other days at the same time start over; swapping one busy day keeps the days' own hours.
   const applyDates = (next: string[], instructor?: UserProfile) => {
     setDate(next[0]);
+    setShownMonth(next[0]);
     setDates(next);
     if (instructor) setInstructor(instructor.id);
     else {
@@ -409,7 +430,22 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       {editing ? <Stack.Screen options={{ title: t('edit_title') }} /> : null}
       {lesson?.status === 'cancelled' ? <ErrorText text={t('edit_isCancelled')} /> : null}
       <Txt variant="heading">{t('book_step1')}</Txt>
-      <DayStrip value={date} onChange={pickDay} />
+      <View style={{ width: '100%', maxWidth: 640 }}>
+        <MonthCalendar
+          value={date}
+          onChange={pickDay}
+          month={shownMonth}
+          onMonth={setShownMonth}
+          minDate={lesson && lesson.date < todayISO() ? lesson.date : todayISO()}
+          load={monthLoad}
+          capacityMin={
+            instructors.filter((i) => i.active).length * (settings.dayEndMin - settings.dayStartMin)
+          }
+        />
+      </View>
+      <Txt variant="label" style={{ textTransform: 'capitalize' }}>
+        {fmtDayLong(date, locale)}
+      </Txt>
       <Row>
         {slotStarts(settings).map((s) => (
           <Chip key={s} label={fmtTime(s)} selected={s === startMin} onPress={() => { setStartMin(s); resetInstructor(); }} />
@@ -551,16 +587,24 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       ) : (
         <>
           <Row>
-            {free.map((i) => (
+            {[...free.filter((i) => !isNotSet(i)), ...notSet].map((i) => (
               <Chip
                 key={i.id}
+                dim={isNotSet(i)}
                 label={
                   instructorIds.length > 1 && i.id === instructorIds[0]
                     ? `${fullName(i)} · ${t('book_lead')}`
                     : fullName(i)
                 }
                 selected={instructorIds.includes(i.id)}
-                onPress={() => toggleInstructor(i.id)}
+                onPress={() => {
+                  if (isNotSet(i) && !instructorIds.includes(i.id)) {
+                    setRemindId(i.id === remindId ? null : i.id);
+                    return;
+                  }
+                  setRemindId(null);
+                  toggleInstructor(i.id);
+                }}
                 testID={`instructor-${i.id}`}
               />
             ))}
@@ -576,8 +620,24 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       )}
       {notSet.length ? (
         <Txt variant="caption" muted>
-          {t('work_bookNotSet', { names: notSet.map(fullName).join(', ') })}
+          {t('work_bookNotSet')}
         </Txt>
+      ) : null}
+      {remind ? (
+        <Card>
+          <Txt variant="label">{t('work_bookRemind', { name: fullName(remind) })}</Txt>
+          <View style={{ alignItems: 'flex-start' }}>
+            <ContactPhone phone={remind.phone ?? ''} whatsapp={whatsappOf(remind)} kind="link" />
+          </View>
+          <Button
+            title={t('work_bookAnyway')}
+            kind="secondary"
+            onPress={() => {
+              setRemindId(null);
+              toggleInstructor(remind.id);
+            }}
+          />
+        </Card>
       ) : null}
       <ErrorText text={schedules.error} />
       {offNow.map((i) => (

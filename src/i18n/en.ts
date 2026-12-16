@@ -441,7 +441,10 @@ export const en = {
   work_requests: 'Work schedule changes',
   work_requestsHint: 'Approving changes the schedule. Booked lessons stay until you move or cancel them.',
   work_booked: 'Lessons booked at these times: {n}. Tap one to change the instructor.',
-  work_bookNotSet: "Haven't chosen their work days yet: {names}",
+  work_bookNotSet: "Grey = hasn't chosen work days yet. Tap to remind them or choose them anyway.",
+  work_bookRemind: "{name} hasn't chosen work days yet. Remind them to do it in the app.",
+  work_bookAnyway: 'Choose anyway',
+  work_teamNotSet: 'No work days chosen for {month}',
   work_bookOff: "{name} isn't working at this time. Choose another instructor or another time.",
   events_schedule: 'Work schedule',
 };
