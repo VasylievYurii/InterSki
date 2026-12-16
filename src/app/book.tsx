@@ -29,6 +29,7 @@ import {
   slotStarts,
   type AlmostOption,
   type DatesOption,
+  type DayData,
   type DayTimes as DayTimesMap,
 } from '@/lib/availability';
 import {
@@ -38,6 +39,7 @@ import {
   useScheduleSettings,
   useSeriesLessons,
   useStaff,
+  useWorkSchedules,
 } from '@/lib/hooks';
 import { normalizePhone, optionalPhone, phoneMatches } from '@/lib/phone';
 import { addDays, fmtDayShort, fmtRange, fmtTime, todayISO } from '@/lib/time';
@@ -183,9 +185,22 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   const lastDate = addDays(date, SERIES_WINDOW - 1);
   const lessons = useLessonsBetween(date, lastDate);
   // The lesson being edited must not block its own instructor.
-  const byDate = useMemo(
-    () => lessonsByDate(lesson ? lessons.data.filter((l) => l.id !== lesson.id) : lessons.data),
-    [lessons.data, lesson],
+  // Nor may a day off approved after booking block other edits: at its own time the lesson
+  // keeps its instructors (a warning shows instead).
+  const schedules = useWorkSchedules(date, lastDate);
+  const { workOn, works } = schedules;
+  const dayData = useMemo(
+    (): DayData => ({
+      lessons: lessonsByDate(lesson ? lessons.data.filter((l) => l.id !== lesson.id) : lessons.data),
+      works: (id, d, s, dur) =>
+        works(id, d, s, dur) ||
+        (!!lesson &&
+          d === lesson.date &&
+          s >= lesson.startMin &&
+          s + dur <= lesson.startMin + lesson.durationMin &&
+          lessonInstructorIds(lesson).includes(id)),
+    }),
+    [lessons.data, lesson, works],
   );
   const pool = useMemo(
     () => (onlyId ? instructors.filter((i) => i.id === onlyId) : instructors),
@@ -193,11 +208,21 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   );
   const free = useMemo(
     () =>
-      startMin === null ? [] : freeOnDates(pool, byDate, dates, startMin, durationMin, dayTimes),
-    [pool, byDate, dates, startMin, durationMin, dayTimes],
+      startMin === null ? [] : freeOnDates(pool, dayData, dates, startMin, durationMin, dayTimes),
+    [pool, dayData, dates, startMin, durationMin, dayTimes],
   );
   const pickedList = instructorIds.flatMap((id) => instructors.filter((i) => i.id === id));
   const picked = pickedList[0];
+  const offNow =
+    startMin === null
+      ? []
+      : pickedList.filter((i) =>
+          dates.some((d) => !works(i.id, d, dayTimes[d] ?? startMin, durationMin)),
+        );
+  // Free as far as we know, but they haven't said which days they work.
+  const notSet = schedules.loading
+    ? []
+    : free.filter((i) => dates.some((d) => workOn(i.id, d) === null));
   // Chosen instructors who are busy on some of the days, and on which.
   const pickedBusy =
     startMin === null
@@ -207,26 +232,26 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           .map((p) => ({
             instructor: p,
             days: dates.filter(
-              (d) => !freeOnDates([p], byDate, [d], startMin, durationMin, dayTimes).length,
+              (d) => !freeOnDates([p], dayData, [d], startMin, durationMin, dayTimes).length,
             ),
           }));
   // Nobody fits, or a chosen instructor doesn't: offer alternatives.
   const stuck = free.length === 0 || pickedBusy.length > 0;
   const suggestions = useMemo(
     () =>
-      startMin === null || lessons.loading || !stuck
+      startMin === null || lessons.loading || schedules.loading || !stuck
         ? null
         : seriesSuggestions({
             settings,
             instructors: pool,
-            byDate,
+            data: dayData,
             dates,
             startMin,
             durationMin,
             lastDate,
             dayTimes,
           }),
-    [settings, pool, byDate, dates, startMin, durationMin, lastDate, dayTimes, lessons.loading, stuck],
+    [settings, pool, dayData, dates, startMin, durationMin, lastDate, dayTimes, lessons.loading, schedules.loading, stuck],
   );
   const series = dates.length > 1;
   const price = priceText ?? String(suggestedPrice(participants, durationMin));
@@ -287,7 +312,10 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
     newClient.firstName.trim() && newPhone && newWhatsApp !== null && isValidEmail(newClient.email);
   // An instructor's own reservation may have no client yet: editing can keep it that way.
   const canSave =
-    startMin !== null && (client || newClientValid || editing) && Number(price) >= 0;
+    startMin !== null &&
+    !schedules.loading &&
+    (client || newClientValid || editing) &&
+    Number(price) >= 0;
 
   const save = async () => {
     if (startMin === null) return;
@@ -546,6 +574,15 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           ) : null}
         </>
       )}
+      {notSet.length ? (
+        <Txt variant="caption" muted>
+          {t('work_bookNotSet', { names: notSet.map(fullName).join(', ') })}
+        </Txt>
+      ) : null}
+      <ErrorText text={schedules.error} />
+      {offNow.map((i) => (
+        <ErrorText key={i.id} text={t('work_bookOff', { name: fullName(i) })} />
+      ))}
       {!onlyId
         ? pickedBusy.map((b) => (
             <ErrorText

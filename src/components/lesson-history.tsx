@@ -3,20 +3,23 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { describeChange, formatStamp } from '@/components/lesson-audit';
+import { ScheduleEventCard } from '@/components/schedule-request';
 import { Button, Card, Chip, Empty, ErrorText, Field, Loading, Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { useLessonsTouchedSince, useStaff } from '@/lib/hooks';
+import { useLessonsTouchedSince, useScheduleRequestsSince, useStaff } from '@/lib/hooks';
 import {
   EVENT_KINDS,
   eventMatches,
   lessonEvents,
+  scheduleEventMatches,
   SEARCH_SCOPES,
-  type EventKind,
+  type KindFilter,
   type LessonEvent,
   type SearchScope,
 } from '@/lib/lesson-events';
 import { sizeText } from '@/lib/lesson-size';
 import { addDays, fmtDayLong, fmtRange, fromISODate, seasonRange, todayISO } from '@/lib/time';
+import { scheduleEvents } from '@/lib/work-schedule';
 import { space } from '@/theme';
 
 const PERIODS = ['week', 'month', 'season'] as const;
@@ -33,7 +36,7 @@ export function LessonHistory() {
   const { t } = useI18n();
   const today = todayISO();
   const [period, setPeriod] = useState<HistoryPeriod>('week');
-  const [kind, setKind] = useState<EventKind | null>(null);
+  const [kind, setKind] = useState<KindFilter | null>(null);
   const [scope, setScope] = useState<SearchScope>('all');
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(PAGE);
@@ -41,14 +44,26 @@ export function LessonHistory() {
   const from =
     period === 'season' ? seasonRange(today).from : addDays(today, period === 'week' ? -6 : -29);
   const lessons = useLessonsTouchedSince(from);
+  const requests = useScheduleRequestsSince(from);
   const staff = useStaff();
 
   const events = useMemo(
-    () => lessonEvents(lessons.data, staff.data, fromISODate(from).getTime()),
-    [lessons.data, staff.data, from],
+    () =>
+      [
+        ...lessonEvents(lessons.data, staff.data, fromISODate(from).getTime()),
+        ...scheduleEvents(requests.data, fromISODate(from).getTime()),
+      ].sort((a, b) => b.at - a.at),
+    [lessons.data, requests.data, staff.data, from],
   );
   const shown = useMemo(
-    () => events.filter((e) => (!kind || e.kind === kind) && eventMatches(e, search, scope)),
+    () =>
+      events.filter(
+        (e) =>
+          (!kind || e.kind === kind) &&
+          (e.kind === 'schedule'
+            ? scheduleEventMatches(e, search, scope)
+            : eventMatches(e, search, scope)),
+      ),
     [events, kind, search, scope],
   );
 
@@ -94,7 +109,7 @@ export function LessonHistory() {
         </Txt>
         <ChipStrip>
           <Chip label={t('events_all')} selected={!kind} onPress={() => pick(setKind)(null)} />
-          {EVENT_KINDS.map((k) => (
+          {[...EVENT_KINDS, 'schedule' as const].map((k) => (
             <Chip
               key={k}
               label={t(`events_${k}`)}
@@ -105,8 +120,8 @@ export function LessonHistory() {
         </ChipStrip>
       </View>
 
-      <ErrorText text={lessons.error ?? staff.error} />
-      {lessons.loading || staff.loading ? (
+      <ErrorText text={lessons.error ?? requests.error ?? staff.error} />
+      {lessons.loading || requests.loading || staff.loading ? (
         <Loading />
       ) : shown.length ? (
         <Txt variant="caption" muted>
@@ -115,13 +130,19 @@ export function LessonHistory() {
       ) : (
         <Empty icon="time-outline" text={events.length ? t('events_noMatch') : t('events_empty')} />
       )}
-      {shown.slice(0, limit).map((e) => (
-        <EventCard
-          key={e.key}
-          event={e}
-          onPress={() => router.push({ pathname: '/book', params: { id: e.lesson.id } })}
-        />
-      ))}
+      {shown
+        .slice(0, limit)
+        .map((e) =>
+          e.kind === 'schedule' ? (
+            <ScheduleEventCard key={e.key} event={e} />
+          ) : (
+            <EventCard
+              key={e.key}
+              event={e}
+              onPress={() => router.push({ pathname: '/book', params: { id: e.lesson.id } })}
+            />
+          ),
+        )}
       {shown.length > limit ? (
         <Button title={t('events_more')} kind="secondary" onPress={() => setLimit(limit + PAGE)} />
       ) : null}

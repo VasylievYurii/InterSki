@@ -100,6 +100,15 @@ function RootNavigator() {
               headerTintColor: theme.text,
             }}
           />
+          <Stack.Screen
+            name="work-days"
+            options={{
+              ...modal,
+              title: tr('work_title'),
+              headerStyle: { backgroundColor: theme.surface },
+              headerTintColor: theme.text,
+            }}
+          />
         </Stack.Protected>
 
         <Stack.Protected guard={status === 'signedIn' && !profile}>

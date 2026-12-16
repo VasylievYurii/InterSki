@@ -1,15 +1,23 @@
 import { useMemo, useState } from 'react';
 
 import { ChipStrip, EventCard } from '@/components/lesson-history';
+import { ScheduleEventCard } from '@/components/schedule-request';
 import { Button, Chip, Empty, ErrorText, Loading, Row, Screen } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { useAuth } from '@/lib/auth';
-import { useInstructorLessons } from '@/lib/hooks';
-import { lessonEvents, sentToInstructor, type EventKind } from '@/lib/lesson-events';
+import { useInstructorLessons, useScheduleRequestsOf } from '@/lib/hooks';
+import { lessonEvents, sentToInstructor, type KindFilter } from '@/lib/lesson-events';
 import { addDays, fromISODate, todayISO } from '@/lib/time';
+import { scheduleEvents } from '@/lib/work-schedule';
 
 const PERIODS = { week: -6, month: -29 } as const;
-const KINDS = ['booked', 'edited', 'cancelled', 'answer'] as const satisfies EventKind[];
+const KINDS = [
+  'booked',
+  'edited',
+  'cancelled',
+  'answer',
+  'schedule',
+] as const satisfies KindFilter[];
 const PAGE = 30;
 
 /**
@@ -22,15 +30,20 @@ export default function Messages() {
   const { profile } = useAuth();
   const today = todayISO();
   const [period, setPeriod] = useState<keyof typeof PERIODS>('month');
-  const [kind, setKind] = useState<EventKind | null>(null);
+  const [kind, setKind] = useState<KindFilter | null>(null);
   const [limit, setLimit] = useState(PAGE);
 
   const from = addDays(today, PERIODS[period]);
   const lessons = useInstructorLessons(profile?.id, from, addDays(today, 365));
+  const requests = useScheduleRequestsOf(profile?.id);
   // No staff list: instructors can't read other profiles; names are stored in the history.
   const events = useMemo(
-    () => lessonEvents(lessons.data, [], fromISODate(from).getTime()).filter(sentToInstructor),
-    [lessons.data, from],
+    () =>
+      [
+        ...lessonEvents(lessons.data, [], fromISODate(from).getTime()).filter(sentToInstructor),
+        ...scheduleEvents(requests.data, fromISODate(from).getTime()).filter((e) => e.byStaff),
+      ].sort((a, b) => b.at - a.at),
+    [lessons.data, requests.data, from],
   );
   const shown = kind ? events.filter((e) => e.kind === kind) : events;
 
@@ -63,15 +76,19 @@ export default function Messages() {
         ))}
       </ChipStrip>
 
-      <ErrorText text={lessons.error} />
-      {lessons.loading ? (
+      <ErrorText text={lessons.error ?? requests.error} />
+      {lessons.loading || requests.loading ? (
         <Loading />
       ) : shown.length ? null : (
         <Empty icon="notifications-outline" text={t('messages_empty')} />
       )}
-      {shown.slice(0, limit).map((e) => (
-        <EventCard key={e.key} event={e} />
-      ))}
+      {shown.slice(0, limit).map((e) =>
+        e.kind === 'schedule' ? (
+          <ScheduleEventCard key={e.key} event={e} />
+        ) : (
+          <EventCard key={e.key} event={e} />
+        ),
+      )}
       {shown.length > limit ? (
         <Button title={t('events_more')} kind="secondary" onPress={() => setLimit(limit + PAGE)} />
       ) : null}

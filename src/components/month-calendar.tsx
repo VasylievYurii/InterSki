@@ -6,6 +6,7 @@ import { Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import type { Lesson } from '@/lib/types';
 import { addDays, fmtMonth, fromISODate, monthRange, todayISO, toISODate } from '@/lib/time';
+import { workText, type DayWork } from '@/lib/work-schedule';
 import { space, useTheme } from '@/theme';
 
 export type DayLoad = { lessons: number; pending: number; bookedMin: number };
@@ -24,6 +25,34 @@ export function loadByDay(lessons: Lesson[]) {
   return out;
 }
 
+/** Full weeks, Monday first, that cover `from`–`to`. */
+export function monthWeeks(from: string, to: string) {
+  const lead = (fromISODate(from).getDay() + 6) % 7; // Monday = 0
+  const out: string[][] = [];
+  for (
+    let d = addDays(from, -lead);
+    d <= to || out[out.length - 1]?.length < 7;
+    d = addDays(d, 1)
+  ) {
+    if (!out.length || out[out.length - 1].length === 7) out.push([]);
+    out[out.length - 1].push(d);
+  }
+  return out;
+}
+
+/** "Mon" … "Sun" in the user's language. */
+export function useWeekdays() {
+  const { locale } = useI18n();
+  // 2024-01-01 was a Monday.
+  return useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) =>
+        new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: 'short' }),
+      ),
+    [locale],
+  );
+}
+
 /** Month grid for reception: lesson count and load bar per day, Monday first. */
 export function MonthCalendar({
   value,
@@ -31,6 +60,7 @@ export function MonthCalendar({
   load,
   capacityMin,
   tall = false,
+  work,
 }: {
   value: string;
   onChange: (date: string) => void;
@@ -39,32 +69,16 @@ export function MonthCalendar({
   capacityMin: number;
   /** Bigger cells for desk/web, where the calendar has its own column. */
   tall?: boolean;
+  /** One instructor's calendar: crosses out days off, marks days with only some hours. */
+  work?: (date: string) => DayWork | null;
 }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const today = todayISO();
   const { from, to } = monthRange(value);
 
-  const weeks = useMemo(() => {
-    const first = fromISODate(from);
-    const lead = (first.getDay() + 6) % 7; // Monday = 0
-    const start = addDays(from, -lead);
-    const out: string[][] = [];
-    for (let d = start; d <= to || out[out.length - 1]?.length < 7; d = addDays(d, 1)) {
-      if (!out.length || out[out.length - 1].length === 7) out.push([]);
-      out[out.length - 1].push(d);
-    }
-    return out;
-  }, [from, to]);
-
-  // 2024-01-01 was a Monday.
-  const weekdays = useMemo(
-    () =>
-      Array.from({ length: 7 }, (_, i) =>
-        new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: 'short' }),
-      ),
-    [locale],
-  );
+  const weeks = useMemo(() => monthWeeks(from, to), [from, to]);
+  const weekdays = useWeekdays();
 
   const shiftMonth = (n: number) => {
     const d = fromISODate(value);
@@ -117,6 +131,7 @@ export function MonthCalendar({
             const selected = d === value;
             const isToday = d === today;
             const l = load.get(d);
+            const w = inMonth ? work?.(d) : null;
             const ratio = l && capacityMin > 0 ? Math.min(1, l.bookedMin / capacityMin) : 0;
             const fg = selected ? t.onPrimary : inMonth ? t.text : t.textMuted;
             return (
@@ -125,18 +140,25 @@ export function MonthCalendar({
                 onPress={() => onChange(d)}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
-                accessibilityLabel={`${fromISODate(d).getDate()}, ${tr('schedule_lessons', { n: l?.lessons ?? 0 })}`}
+                accessibilityLabel={`${fromISODate(d).getDate()}, ${tr('schedule_lessons', { n: l?.lessons ?? 0 })}${w ? `, ${workText(w, tr)}` : ''}`}
                 style={({ pressed }) => [
                   styles.cell,
                   tall && styles.cellTall,
                   {
                     borderRadius: t.radius - 4,
-                    backgroundColor: selected ? t.primary : 'transparent',
+                    backgroundColor: selected
+                      ? t.primary
+                      : w === 'off'
+                        ? t.surfaceAlt
+                        : 'transparent',
                     borderColor: isToday && !selected ? t.primary : 'transparent',
                     opacity: pressed ? 0.7 : inMonth ? 1 : 0.45,
                   },
                 ]}>
-                <Txt variant="label" color={fg}>
+                <Txt
+                  variant="label"
+                  color={fg}
+                  style={w === 'off' ? { textDecorationLine: 'line-through' } : undefined}>
                   {fromISODate(d).getDate()}
                 </Txt>
                 <Txt
@@ -162,6 +184,9 @@ export function MonthCalendar({
                     />
                   ) : null}
                 </View>
+                {Array.isArray(w) ? (
+                  <Ionicons name="time-outline" size={12} color={fg} style={styles.part} />
+                ) : null}
                 {l?.pending ? (
                   <View style={[styles.pending, { backgroundColor: t.warning }]} />
                 ) : null}
@@ -174,7 +199,7 @@ export function MonthCalendar({
   );
 }
 
-function NavButton({
+export function NavButton({
   icon,
   label,
   onPress,
@@ -215,5 +240,6 @@ const styles = StyleSheet.create({
   count: { minHeight: 16 },
   bar: { height: 4, width: '70%', borderRadius: 2, overflow: 'hidden', marginTop: 2 },
   barFill: { height: 4, borderRadius: 2 },
+  part: { position: 'absolute', top: 4, left: 4 },
   pending: { position: 'absolute', top: 4, right: 4, width: 6, height: 6, borderRadius: 3 },
 });

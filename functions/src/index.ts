@@ -6,16 +6,19 @@
  *   - their pending reservation is confirmed or declined,
  *   - a confirmed lesson of theirs is moved or cancelled,
  *   - their request to change a lesson's hours or group size is approved or declined.
- * Sends through the Expo Push Service using tokens saved in users/{uid}.pushTokens.
+ * Sends through the Expo Push Service using tokens saved in users/{uid}.pushTokens (push.ts).
+ * Work schedule requests have their own pushes: schedule-push.ts.
  * Requires the Firebase Blaze (pay-as-you-go) plan.
  */
 import { initializeApp } from 'firebase-admin/app';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 
+import { sendPush, type Lang } from './push';
+
 initializeApp();
 
+export { notifyScheduleAnswer, notifyStaffOfScheduleRequest } from './schedule-push';
 export { syncSheet, syncSheetForInstructor } from './sheet-sync';
 // Keep functions next to the Firestore database. Change if the database is elsewhere.
 setGlobalOptions({ region: 'europe-west1' });
@@ -40,8 +43,6 @@ type Lesson = {
 const time = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const when = (l: Lesson) => `${l.date.split('-').reverse().slice(0, 2).join('.')} ${time(l.startMin)}–${time(l.startMin + l.durationMin)}`;
 
-// Instructors pick the app language in Settings (users/{uid}.language); pushes follow it.
-type Lang = 'en' | 'ro';
 type Kind =
   | 'assigned'
   | 'assignedSeries'
@@ -158,36 +159,7 @@ export const notifyInstructor = onDocumentWritten('lessons/{lessonId}', async (e
   const messages = messagesFor(before, after);
   if (!messages.length) return;
 
-  const db = getFirestore();
   for (const m of messages) {
-    const userRef = db.collection('users').doc(m.instructorId);
-    const user = (await userRef.get()).data();
-    const tokens: string[] = user?.pushTokens ?? [];
-    if (!tokens.length) continue;
-    const lang: Lang = user?.language === 'en' ? 'en' : 'ro';
-    const text = render(m, lang);
-
-    const res = await fetch('https://exp.host/--/api/v2/push/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(
-        tokens.map((to) => ({
-          to,
-          title: text.title,
-          body: text.body,
-          sound: 'default',
-          priority: 'high',
-          channelId: 'lessons',
-          data: { date: text.date, lessonId: event.params.lessonId },
-        })),
-      ),
-    });
-    const json = (await res.json()) as { data?: { status: string; details?: { error?: string } }[] };
-
-    // Forget tokens of uninstalled apps.
-    const dead = (json.data ?? [])
-      .map((r, i) => (r.details?.error === 'DeviceNotRegistered' ? tokens[i] : null))
-      .filter((t): t is string => !!t);
-    if (dead.length) await userRef.update({ pushTokens: FieldValue.arrayRemove(...dead) });
+    await sendPush(m.instructorId, (lang) => render(m, lang), { lessonId: event.params.lessonId });
   }
 });

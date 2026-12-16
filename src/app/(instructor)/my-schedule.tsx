@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -17,19 +18,22 @@ import {
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isInstructorFree, slotStarts } from '@/lib/availability';
-import { useInstructorLessons, useScheduleSettings } from '@/lib/hooks';
+import { useInstructorLessons, useMonthSchedule, useScheduleSettings } from '@/lib/hooks';
 import { sizeText } from '@/lib/lesson-size';
 import { onNotificationOpened, registerForPush } from '@/lib/notifications';
 import {
   addDays,
   fmtDayLong,
+  fmtMonth,
   fmtRange,
   fmtTime,
   monthRange,
   nowMin,
+  seasonRange,
   todayISO,
 } from '@/lib/time';
 import { CANCEL_REASONS, lessonInstructorIds, type CancelReason, type Lesson } from '@/lib/types';
+import { monthOf, workOn, worksAt, workText, type DayWork } from '@/lib/work-schedule';
 import { space, useTheme } from '@/theme';
 
 /**
@@ -78,6 +82,8 @@ export default function MySchedule() {
     [lessons.data, today],
   );
   const dayLessons = lessons.data.filter((l) => l.date === date);
+  const { schedule } = useMonthSchedule(profile?.id, monthOf(date));
+  const work = workOn(schedule, date);
 
   return (
     <Screen>
@@ -107,6 +113,7 @@ export default function MySchedule() {
       {/* Hour by hour, right above the next lesson: what to dress for. */}
       <HourlyStrip hours={12} />
       {next ? <NextLesson lesson={next} /> : null}
+      <WorkDaysNudge userId={profile?.id} />
 
       <Txt variant="label" muted>
         {tr('me_month', { n: monthCount })}
@@ -116,10 +123,19 @@ export default function MySchedule() {
         onChange={setDate}
         load={load}
         capacityMin={settings.dayEndMin - settings.dayStartMin}
+        work={(d) => workOn(schedule, d)}
+      />
+      <Button
+        title={tr('work_open')}
+        kind="secondary"
+        icon={<Ionicons name="calendar-outline" size={24} color={t.text} />}
+        onPress={() => router.push({ pathname: '/work-days', params: { date } })}
+        testID="open-work-days"
       />
       <Txt variant="heading" style={{ textTransform: 'capitalize' }}>
         {fmtDayLong(date, locale)}
       </Txt>
+      {work ? <Txt muted>{tr('work_dayIs', { value: workText(work, tr) })}</Txt> : null}
       <ErrorText text={lessons.error} />
 
       <DayTimeline
@@ -127,8 +143,38 @@ export default function MySchedule() {
         lessons={dayLessons}
         slots={slotStarts(settings)}
         slotMin={settings.slotMin}
+        work={work}
       />
     </Screen>
+  );
+}
+
+/** Asks for this month's work days while they aren't chosen; from the 20th, for next month's. */
+function WorkDaysNudge({ userId }: { userId: string | undefined }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const today = todayISO();
+  const next = addDays(monthRange(today).to, 1);
+  const thisMonth = useMonthSchedule(userId, monthOf(today));
+  const nextMonth = useMonthSchedule(userId, monthOf(next));
+  const inSeason = (d: string) => d >= seasonRange(d).from && d <= seasonRange(d).to;
+  const missing = (m: typeof thisMonth) => m.schedule === null && !m.error;
+  const date =
+    inSeason(today) && missing(thisMonth)
+      ? today
+      : today.slice(8) >= '20' && inSeason(next) && missing(nextMonth)
+        ? next
+        : null;
+  if (!date) return null;
+  return (
+    <Card style={{ borderColor: t.warning, borderWidth: 2 }}>
+      <Txt variant="heading">{tr('work_nudge', { month: fmtMonth(date, locale) })}</Txt>
+      <Txt muted>{tr('work_nudgeHint')}</Txt>
+      <Button
+        title={tr('work_choose')}
+        onPress={() => router.push({ pathname: '/work-days', params: { date } })}
+      />
+    </Card>
   );
 }
 
@@ -184,11 +230,14 @@ function DayTimeline({
   lessons,
   slots,
   slotMin,
+  work,
 }: {
   date: string;
   lessons: Lesson[];
   slots: number[];
   slotMin: number;
+  /** The instructor's own working hours that day; null = not chosen. */
+  work: DayWork | null;
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -247,7 +296,15 @@ function DayTimeline({
             </Card>
           );
         }
-        const free = isInstructorFree(profile?.id ?? '', lessons, s, duration);
+        if (!worksAt(work, s, slotMin)) {
+          return (
+            <Txt key={s} variant="label" muted style={{ paddingHorizontal: space.md }}>
+              {tr('work_slotOff', { time: fmtTime(s) })}
+            </Txt>
+          );
+        }
+        const inHours = worksAt(work, s, duration);
+        const free = inHours && isInstructorFree(profile?.id ?? '', lessons, s, duration);
         return (
           <View key={s} style={[styles.free, { borderColor: t.line, borderRadius: t.radius }]}>
             <Row style={{ justifyContent: 'space-between' }}>
@@ -266,7 +323,9 @@ function DayTimeline({
                   ))}
                 </Row>
                 <Field label={tr('me_note')} value={note} onChangeText={setNote} />
-                <ErrorText text={!free ? tr('me_overlap') : error} />
+                <ErrorText
+                  text={!inHours ? tr('me_outsideHours') : !free ? tr('me_overlap') : error}
+                />
                 <Button title={tr('me_send')} onPress={() => reserve(s)} loading={busy} disabled={!free} />
                 <Button title={tr('cancel')} kind="ghost" onPress={() => setOpen(null)} />
               </View>

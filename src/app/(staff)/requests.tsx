@@ -1,18 +1,28 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { LessonHistory } from '@/components/lesson-history';
+import { ScheduleChanges, ScheduleReasonText } from '@/components/schedule-request';
 import { Button, Card, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import {
+  answerScheduleRequest,
   approveLessonChange,
   cancelLesson,
   confirmLesson,
   declineLessonChange,
   priceAfterChange,
 } from '@/lib/api';
-import { useChangeRequests, usePendingLessons } from '@/lib/hooks';
+import {
+  useChangeRequests,
+  useInstructorLessons,
+  usePendingLessons,
+  usePendingScheduleRequests,
+} from '@/lib/hooks';
 import { sizeText } from '@/lib/lesson-size';
 import { fmtDayLong, fmtRange } from '@/lib/time';
+import { fmtDays, worksAt, type ScheduleRequest } from '@/lib/work-schedule';
+import { useTheme } from '@/theme';
 
 /** Requests waiting for an answer, or the history of every request and lesson change. */
 export default function Requests() {
@@ -45,18 +55,35 @@ function WaitingRequests() {
   const { t, locale } = useI18n();
   const pending = usePendingLessons();
   const changes = useChangeRequests();
+  const schedules = usePendingScheduleRequests();
   const [error, setError] = useState<string | null>(null);
 
   const run = (fn: () => Promise<unknown>) => fn().catch((e) => setError(String(e)));
-  const loading = pending.loading || changes.loading;
-  const empty = !pending.data.length && !changes.data.length;
+  const loading = pending.loading || changes.loading || schedules.loading;
+  const empty = !pending.data.length && !changes.data.length && !schedules.data.length;
 
   return (
     <>
-      <ErrorText text={error ?? pending.error ?? changes.error} />
+      <ErrorText text={error ?? pending.error ?? changes.error ?? schedules.error} />
       {empty && !loading ? (
         <Empty icon="checkmark-done" title={t('requests_emptyTitle')} text={t('requests_empty')} />
       ) : null}
+
+      {schedules.data.length ? (
+        <>
+          <Txt variant="heading">{t('work_requests')}</Txt>
+          <Txt variant="caption" muted>
+            {t('work_requestsHint')}
+          </Txt>
+        </>
+      ) : null}
+      {schedules.data.map((r) => (
+        <ScheduleRequestCard
+          key={r.id}
+          request={r}
+          onAnswer={(status) => run(() => answerScheduleRequest(r, status))}
+        />
+      ))}
 
       {changes.data.length ? (
         <>
@@ -112,7 +139,7 @@ function WaitingRequests() {
         );
       })}
 
-      {pending.data.length && changes.data.length ? (
+      {pending.data.length && (changes.data.length || schedules.data.length) ? (
         <Txt variant="heading">{t('requests_reservations')}</Txt>
       ) : null}
       {pending.data.length ? (
@@ -138,5 +165,53 @@ function WaitingRequests() {
         </Card>
       ))}
     </>
+  );
+}
+
+/** With the lessons already booked at the times the instructor wants off, so staff can move them. */
+function ScheduleRequestCard({
+  request: r,
+  onAnswer,
+}: {
+  request: ScheduleRequest;
+  onAnswer: (status: 'approved' | 'declined') => void;
+}) {
+  const { t, locale } = useI18n();
+  const th = useTheme();
+  const days = Object.keys(r.changes).sort();
+  const lessons = useInstructorLessons(r.instructorId, days[0], days[days.length - 1]);
+  const booked = lessons.data.filter(
+    (l) =>
+      l.status !== 'cancelled' &&
+      r.changes[l.date] &&
+      !worksAt(r.changes[l.date], l.startMin, l.durationMin),
+  );
+  return (
+    <Card>
+      <Txt variant="heading">{r.instructorName}</Txt>
+      <ScheduleChanges request={r} />
+      <ScheduleReasonText request={r} />
+      <ErrorText text={lessons.error} />
+      {booked.length ? (
+        <>
+          <Txt variant="label" color={th.danger}>
+            {t('work_booked', { n: booked.length })}
+          </Txt>
+          <Row>
+            {booked.map((l) => (
+              <Chip
+                key={l.id}
+                label={`${fmtDays(l.date, l.date, locale)}, ${fmtRange(l.startMin, l.durationMin)} · ${l.clientName || t('noClient')}`}
+                onPress={() => router.push({ pathname: '/book', params: { id: l.id } })}
+              />
+            ))}
+          </Row>
+        </>
+      ) : null}
+      <Row>
+        <Button title={t('requests_approve')} onPress={() => onAnswer('approved')} />
+        <Button title={t('requests_decline')} kind="danger" onPress={() => onAnswer('declined')} />
+      </Row>
+    </Card>
   );
 }

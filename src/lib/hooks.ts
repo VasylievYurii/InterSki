@@ -7,7 +7,7 @@ import {
   type DocumentData,
   type Query,
 } from 'firebase/firestore';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { db } from './firebase';
 import { fromISODate } from './time';
@@ -18,6 +18,13 @@ import {
   type ScheduleSettings,
   type UserProfile,
 } from './types';
+import {
+  monthOf,
+  workOn,
+  worksAt,
+  type MonthSchedule,
+  type ScheduleRequest,
+} from './work-schedule';
 
 type Live<T> = { data: T[]; loading: boolean; error: string | null };
 
@@ -222,4 +229,99 @@ export function useScheduleSettings(): ScheduleSettings {
     [],
   );
   return settings;
+}
+
+/** One instructor's work days in a month (YYYY-MM). `undefined` while loading, `null` if not picked. */
+export function useMonthSchedule(instructorId: string | undefined, month: string) {
+  const key = `${instructorId}:${month}`;
+  const [state, setState] = useState<{
+    key: string;
+    schedule: MonthSchedule | null;
+    error: string | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!instructorId) return;
+    const k = `${instructorId}:${month}`;
+    return onSnapshot(
+      doc(db, 'schedules', month, 'instructors', instructorId),
+      (snap) =>
+        setState({
+          key: k,
+          schedule: snap.exists() ? ({ id: snap.id, ...snap.data() } as MonthSchedule) : null,
+          error: null,
+        }),
+      (err) => setState({ key: k, schedule: null, error: err.message }),
+    );
+  }, [instructorId, month]);
+  if (state?.key !== key) return { schedule: undefined, error: null };
+  return { schedule: state.schedule, error: state.error };
+}
+
+/**
+ * Staff: every instructor's work days between two dates, which may touch two months at most.
+ * `works` is true for an instructor who hasn't picked their days yet (`isSet` is false then).
+ */
+export function useWorkSchedules(from: string, to: string) {
+  const first = monthOf(from);
+  const last = monthOf(to);
+  const a = useLiveQuery<MonthSchedule>(
+    query(collection(db, 'schedules', first, 'instructors')),
+    `schedules:${first}`,
+  );
+  const b = useLiveQuery<MonthSchedule>(
+    last === first ? null : query(collection(db, 'schedules', last, 'instructors')),
+    `schedules:${last}`,
+  );
+  const byKey = useMemo(
+    () => new Map([...a.data, ...b.data].map((s) => [`${s.id}:${s.month}`, s])),
+    [a.data, b.data],
+  );
+  const on = useCallback(
+    (id: string, date: string) => workOn(byKey.get(`${id}:${monthOf(date)}`), date),
+    [byKey],
+  );
+  const works = useCallback(
+    (id: string, date: string, startMin: number, durationMin: number) =>
+      worksAt(on(id, date), startMin, durationMin),
+    [on],
+  );
+  return { workOn: on, works, loading: a.loading || b.loading, error: a.error ?? b.error };
+}
+
+const newestFirst = (a: ScheduleRequest, b: ScheduleRequest) =>
+  (b.createdAt?.toMillis?.() ?? Infinity) - (a.createdAt?.toMillis?.() ?? Infinity);
+
+/** One instructor's schedule requests, newest first. */
+export function useScheduleRequestsOf(instructorId: string | undefined) {
+  const q = instructorId
+    ? query(collection(db, 'scheduleRequests'), where('instructorId', '==', instructorId))
+    : null;
+  const live = useLiveQuery<ScheduleRequest>(q, `scheduleRequests:${instructorId}`);
+  return { ...live, data: useMemo(() => [...live.data].sort(newestFirst), [live.data]) };
+}
+
+/** Staff: schedule changes waiting for an answer. */
+export function usePendingScheduleRequests() {
+  const q = query(collection(db, 'scheduleRequests'), where('status', '==', 'pending'));
+  const live = useLiveQuery<ScheduleRequest>(q, 'scheduleRequests:pending');
+  return { ...live, data: useMemo(() => [...live.data].sort(newestFirst), [live.data]) };
+}
+
+/** Staff: schedule requests made or answered since the start of `from` (Requests → History). */
+export function useScheduleRequestsSince(from: string) {
+  const col = collection(db, 'scheduleRequests');
+  const start = fromISODate(from);
+  const a = useLiveQuery<ScheduleRequest>(
+    query(col, where('createdAt', '>=', start)),
+    `scheduleRequests:created:${from}`,
+  );
+  const b = useLiveQuery<ScheduleRequest>(
+    query(col, where('answeredAt', '>=', start)),
+    `scheduleRequests:answered:${from}`,
+  );
+  const data = useMemo(
+    () => [...new Map([...a.data, ...b.data].map((r) => [r.id, r])).values()],
+    [a.data, b.data],
+  );
+  return { data, loading: a.loading || b.loading, error: a.error ?? b.error };
 }

@@ -1,13 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Tabs, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 import { Pressable, View, type ColorValue } from 'react-native';
 
 import { WeatherButton } from '@/components/weather';
 
 import { useI18n } from '@/i18n';
-import { useChangeRequests, usePendingLessons } from '@/lib/hooks';
+import { useChangeRequests, usePendingLessons, usePendingScheduleRequests } from '@/lib/hooks';
+import { onNotificationOpened, registerForPush } from '@/lib/notifications';
 import { fonts, palette, useTheme } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -52,6 +53,14 @@ export default function StaffTabs() {
   const { t: tr } = useI18n();
   const pending = usePendingLessons();
   const changes = useChangeRequests();
+  const schedules = usePendingScheduleRequests();
+  useEffect(() => {
+    // Staff hear about schedule requests; without permission the tab badge still shows them.
+    void registerForPush(tr);
+    return onNotificationOpened(() => router.navigate('/requests'));
+    // Register once; a language change does not need a new push token.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // The tab header is navy, so the status bar icons go light while the tabs are on screen.
   // Modals over the tabs (settings, booking) are light and fall back to the root's dark icons.
   const [focused, setFocused] = useState(false);
@@ -85,7 +94,8 @@ export default function StaffTabs() {
           options={{
             title: tr('tab_requests'),
             tabBarIcon: icon('hand-left'),
-            tabBarBadge: pending.data.length + changes.data.length || undefined,
+            tabBarBadge:
+              pending.data.length + changes.data.length + schedules.data.length || undefined,
           }}
         />
         <Tabs.Screen

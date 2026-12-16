@@ -9,6 +9,7 @@ import {
 } from 'firebase/auth';
 import {
   addDoc,
+  arrayRemove,
   arrayUnion,
   collection,
   doc,
@@ -37,6 +38,7 @@ import {
   type Role,
   type UserProfile,
 } from './types';
+import type { ScheduleReason, ScheduleRequest, WorkDays } from './work-schedule';
 
 const uid = () => {
   const u = auth.currentUser?.uid;
@@ -321,6 +323,64 @@ export function approveLessonChange(l: Lesson) {
 export const declineLessonChange = (id: string) =>
   updateLesson(id, { changeRequest: null }, 'changeDeclined');
 
+// ---------- Work schedule ----------
+
+/** Instructor picks their work days for a month. Works once per month (firestore.rules). */
+export async function saveMonthSchedule(month: string, since: string, days: WorkDays) {
+  const a = await actor();
+  return setDoc(doc(db, 'schedules', month, 'instructors', a.id), {
+    month,
+    since,
+    instructorName: a.name,
+    days,
+    createdAt: serverTimestamp(),
+  });
+}
+
+/** Instructor asks to change days of a month they already saved. */
+export async function requestScheduleChange(
+  ask: Pick<ScheduleRequest, 'month' | 'changes' | 'before'>,
+  reason: ScheduleReason,
+  note: string,
+) {
+  const a = await actor();
+  return addDoc(collection(db, 'scheduleRequests'), {
+    ...ask,
+    instructorId: a.id,
+    instructorName: a.name,
+    reason,
+    ...(note.trim() ? { note: note.trim() } : {}),
+    status: 'pending',
+    createdAt: serverTimestamp(),
+  });
+}
+
+/**
+ * Staff approves or declines a request, or the instructor withdraws it. Approving writes
+ * the asked days into the schedule in the same batch, so the two can't get out of step.
+ */
+export async function answerScheduleRequest(
+  r: ScheduleRequest,
+  status: 'approved' | 'declined' | 'withdrawn',
+) {
+  const a = await actor();
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'scheduleRequests', r.id), {
+    status,
+    answeredBy: a.id,
+    answeredByName: a.name,
+    answeredAt: serverTimestamp(),
+  });
+  if (status === 'approved') {
+    batch.set(
+      doc(db, 'schedules', r.month, 'instructors', r.instructorId),
+      { days: r.changes, updatedBy: a.id, updatedByName: a.name, updatedAt: serverTimestamp() },
+      { merge: true },
+    );
+  }
+  return batch.commit();
+}
+
 // ---------- Team ----------
 
 let secondaryAuth: Auth | null = null;
@@ -384,6 +444,11 @@ export function updateStaff(
 /** Saves this device's Expo push token on the signed-in user's profile. */
 export function savePushToken(token: string) {
   return updateDoc(doc(db, 'users', uid()), { pushTokens: arrayUnion(token) });
+}
+
+/** Signing out: this phone stops getting the user's notifications. */
+export function removePushToken(token: string) {
+  return updateDoc(doc(db, 'users', uid()), { pushTokens: arrayRemove(token) });
 }
 
 /** The signed-in user's UI language. */

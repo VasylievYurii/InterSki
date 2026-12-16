@@ -26,14 +26,22 @@ export function isInstructorFree(
   );
 }
 
+/** Whether the instructor's work schedule covers this time (hooks.ts useWorkSchedules). */
+export type Works = (id: string, date: string, startMin: number, durationMin: number) => boolean;
+
 export function freeInstructors(
   instructors: UserProfile[],
   lessons: Lesson[],
+  date: string,
   startMin: number,
   durationMin: number,
+  works: Works,
 ) {
   return instructors.filter(
-    (i) => i.active && isInstructorFree(i.id, lessons, startMin, durationMin),
+    (i) =>
+      i.active &&
+      works(i.id, date, startMin, durationMin) &&
+      isInstructorFree(i.id, lessons, startMin, durationMin),
   );
 }
 
@@ -42,10 +50,12 @@ export function dayAvailability(
   settings: ScheduleSettings,
   instructors: UserProfile[],
   lessons: Lesson[],
+  date: string,
+  works: Works,
 ) {
   return slotStarts(settings).map((startMin) => ({
     startMin,
-    free: freeInstructors(instructors, lessons, startMin, settings.slotMin),
+    free: freeInstructors(instructors, lessons, date, startMin, settings.slotMin, works),
   }));
 }
 
@@ -59,10 +69,12 @@ export function lessonsByDate(lessons: Lesson[]) {
   return out;
 }
 
-type ByDate = Map<string, Lesson[]>;
+/** What decides who is free on a day: lessons by date, and work schedules. */
+export type DayData = { lessons: Map<string, Lesson[]>; works: Works };
 
-const freeOn = (id: string, byDate: ByDate, date: string, startMin: number, durationMin: number) =>
-  isInstructorFree(id, byDate.get(date) ?? NO_LESSONS, startMin, durationMin);
+const freeOn = (id: string, data: DayData, date: string, startMin: number, durationMin: number) =>
+  data.works(id, date, startMin, durationMin) &&
+  isInstructorFree(id, data.lessons.get(date) ?? NO_LESSONS, startMin, durationMin);
 
 /** A series day booked at its own time instead of the series' time: date → start minute. */
 export type DayTimes = Record<string, number>;
@@ -70,7 +82,7 @@ export type DayTimes = Record<string, number>;
 /** Active instructors free at this time (or the day's own time) on every one of `dates`. */
 export function freeOnDates(
   instructors: UserProfile[],
-  byDate: ByDate,
+  data: DayData,
   dates: string[],
   startMin: number,
   durationMin: number,
@@ -78,7 +90,7 @@ export function freeOnDates(
 ) {
   return instructors.filter(
     (i) =>
-      i.active && dates.every((d) => freeOn(i.id, byDate, d, dayTimes[d] ?? startMin, durationMin)),
+      i.active && dates.every((d) => freeOn(i.id, data, d, dayTimes[d] ?? startMin, durationMin)),
   );
 }
 
@@ -107,12 +119,12 @@ export type AlmostOption = {
 
 /**
  * What reception can offer when nobody is free at the chosen time on all chosen days.
- * `byDate` must hold the lessons of every day up to `lastDate`.
+ * `data` must hold the lessons of every day up to `lastDate`.
  */
 export function seriesSuggestions({
   settings,
   instructors,
-  byDate,
+  data,
   dates,
   startMin,
   durationMin,
@@ -121,7 +133,7 @@ export function seriesSuggestions({
 }: {
   settings: ScheduleSettings;
   instructors: UserProfile[];
-  byDate: ByDate;
+  data: DayData;
   dates: string[];
   startMin: number;
   durationMin: number;
@@ -146,7 +158,7 @@ export function seriesSuggestions({
     .filter((s) => s !== startMin && s + durationMin <= settings.dayEndMin)
     .map((s) => ({
       startMin: s,
-      instructors: freeOnDates(instructors, byDate, dates, s, durationMin),
+      instructors: freeOnDates(instructors, data, dates, s, durationMin),
     }))
     .filter((o) => o.instructors.length > 0)
     .sort(
@@ -176,7 +188,7 @@ export function seriesSuggestions({
     const key = c.dates.join();
     if (seen.has(key) || c.dates[c.dates.length - 1] > lastDate) continue;
     seen.add(key);
-    const free = freeOnDates(instructors, byDate, c.dates, startMin, durationMin);
+    const free = freeOnDates(instructors, data, c.dates, startMin, durationMin);
     if (free.length) other.push({ ...c, instructors: free });
   }
 
@@ -184,21 +196,21 @@ export function seriesSuggestions({
   if (n > 1) {
     for (const i of instructors) {
       if (!i.active) continue;
-      const busy = dates.filter((d) => !freeOn(i.id, byDate, d, timeOf(d), durationMin));
+      const busy = dates.filter((d) => !freeOn(i.id, data, d, timeOf(d), durationMin));
       if (busy.length !== 1) continue;
       const busyDate = busy[0];
       const busyLesson =
-        (byDate.get(busyDate) ?? NO_LESSONS).find(
+        (data.lessons.get(busyDate) ?? NO_LESSONS).find(
           (l) =>
             blocking(l) &&
             lessonInstructorIds(l).includes(i.id) &&
             overlaps(l.startMin, l.durationMin, timeOf(busyDate), durationMin),
         ) ?? null;
       const shift =
-        near(timeOf(busyDate)).find((s) => freeOn(i.id, byDate, busyDate, s, durationMin)) ?? null;
+        near(timeOf(busyDate)).find((s) => freeOn(i.id, data, busyDate, s, durationMin)) ?? null;
       let replacement: string | null = null;
       for (let d = addDays(dates[n - 1], 1); d <= lastDate; d = addDays(d, 1)) {
-        if (freeOn(i.id, byDate, d, startMin, durationMin)) {
+        if (freeOn(i.id, data, d, startMin, durationMin)) {
           replacement = d;
           break;
         }

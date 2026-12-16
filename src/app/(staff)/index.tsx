@@ -10,7 +10,12 @@ import { StatusBadge } from '@/components/status-badge';
 import { Button, Card, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { dayAvailability } from '@/lib/availability';
-import { useLessonsBetween, useScheduleSettings, useStaff } from '@/lib/hooks';
+import {
+  useLessonsBetween,
+  useScheduleSettings,
+  useStaff,
+  useWorkSchedules,
+} from '@/lib/hooks';
 import { fmtDayLong, fmtRange, fmtTime, monthRange, todayISO } from '@/lib/time';
 import { space, useTheme } from '@/theme';
 
@@ -28,14 +33,15 @@ export default function Schedule() {
   // One live query per month; the selected day is filtered from it.
   const { from, to } = monthRange(date);
   const month = useLessonsBetween(from, to);
+  const { works, error: worksError } = useWorkSchedules(from, to);
   const load = useMemo(() => loadByDay(month.data), [month.data]);
   const dayLessons = useMemo(() => month.data.filter((l) => l.date === date), [month.data, date]);
   const capacityMin =
     instructors.filter((i) => i.active).length * (settings.dayEndMin - settings.dayStartMin);
 
   const slots = useMemo(
-    () => dayAvailability(settings, instructors, dayLessons),
-    [settings, instructors, dayLessons],
+    () => dayAvailability(settings, instructors, dayLessons, date, works),
+    [settings, instructors, dayLessons, date, works],
   );
   const active = dayLessons.filter((l) => l.status !== 'cancelled');
   // Desk/web: calendar and the chosen day side by side, so the whole month stays in view.
@@ -102,7 +108,7 @@ export default function Schedule() {
           </View>
 
           <Txt variant="heading">{tr('schedule_lessons', { n: active.length })}</Txt>
-          <ErrorText text={month.error} />
+          <ErrorText text={month.error ?? worksError} />
           {active.length === 0 && !month.loading ? (
             <Empty
               icon="calendar-clear-outline"

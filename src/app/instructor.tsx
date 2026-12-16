@@ -10,10 +10,24 @@ import { MyEarnings } from '@/components/my-earnings';
 import { Card, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { slotStarts } from '@/lib/availability';
-import { useInstructorLessons, useScheduleSettings, useStaff } from '@/lib/hooks';
+import {
+  useInstructorLessons,
+  useMonthSchedule,
+  useScheduleSettings,
+  useStaff,
+} from '@/lib/hooks';
 import { whatsappOf } from '@/lib/phone';
-import { fmtDayLong, fmtHours, fmtRange, fmtTime, monthRange, todayISO } from '@/lib/time';
+import {
+  datesBetween,
+  fmtDayLong,
+  fmtHours,
+  fmtRange,
+  fmtTime,
+  monthRange,
+  todayISO,
+} from '@/lib/time';
 import { fullName, type Lesson } from '@/lib/types';
+import { monthOf, workOn, worksAt, workText } from '@/lib/work-schedule';
 import { space, useTheme } from '@/theme';
 
 /**
@@ -40,6 +54,11 @@ export default function InstructorCalendar() {
   const monthMin = active.reduce((sum, l) => sum + l.durationMin, 0);
   const dayLessons = active.filter((l) => l.date === date);
   const isPast = date < todayISO();
+  const { schedule, error: scheduleError } = useMonthSchedule(id, monthOf(date));
+  const work = workOn(schedule, date);
+  const workDays = datesBetween(month.from, month.to).filter(
+    (d) => (workOn(schedule, d) ?? 'off') !== 'off',
+  ).length;
 
   if (!instructor) {
     return (
@@ -58,7 +77,7 @@ export default function InstructorCalendar() {
 
   // Free hours between the lessons; a lesson covering several slots shows once.
   const shown = new Set<string>();
-  type TimelineRow = { key: string; lesson?: Lesson; free?: number };
+  type TimelineRow = { key: string; lesson?: Lesson; free?: number; off?: number };
   const rows = slotStarts(settings).flatMap((s): TimelineRow[] => {
     const covering = dayLessons.find((l) => s >= l.startMin && s < l.startMin + l.durationMin);
     if (covering) {
@@ -66,6 +85,7 @@ export default function InstructorCalendar() {
       shown.add(covering.id);
       return [{ key: covering.id, lesson: covering }];
     }
+    if (!worksAt(work, s, settings.slotMin)) return [{ key: String(s), off: s }];
     return [{ key: String(s), free: s }];
   });
 
@@ -105,15 +125,33 @@ export default function InstructorCalendar() {
             onChange={setDate}
             load={load}
             capacityMin={settings.dayEndMin - settings.dayStartMin}
+            work={(d) => workOn(schedule, d)}
           />
+          {schedule ? (
+            <View>
+              <Txt variant="label">{t('work_monthDays', { n: workDays })}</Txt>
+              <Txt variant="caption" muted>
+                {t('work_legend')}
+              </Txt>
+            </View>
+          ) : schedule === null && !scheduleError ? (
+            <Txt variant="label" color={th.warning}>
+              {t('work_notSet')}
+            </Txt>
+          ) : null}
           <Txt variant="heading" style={{ textTransform: 'capitalize' }}>
             {fmtDayLong(date, locale)}
           </Txt>
-          <ErrorText text={lessons.error} />
+          {work ? <Txt>{t('work_dayIs', { value: workText(work, t) })}</Txt> : null}
+          <ErrorText text={lessons.error ?? scheduleError} />
 
           {rows.map((r) =>
             r.lesson ? (
               <LessonCard key={r.key} lesson={r.lesson} />
+            ) : r.off !== undefined ? (
+              <Txt key={r.key} variant="label" muted style={{ paddingHorizontal: space.md }}>
+                {t('work_slotOff', { time: fmtTime(r.off) })}
+              </Txt>
             ) : (
               <Pressable
                 key={r.key}

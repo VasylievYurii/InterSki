@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { savePresence } from './api';
 import { auth, db } from './firebase';
 import { isFirebaseConfigured } from './firebase-config';
+import { unregisterPush } from './notifications';
 import { isStaffRole, type UserProfile } from './types';
 
 type AuthState = {
@@ -58,8 +59,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isStaff: isStaffRole(state.profile?.role),
     isInstructor: state.profile?.role === 'instructor',
     signOut: async () => {
-      // Mark offline while still signed in; afterwards the rules would reject the write.
-      if (state.user && state.profile) await savePresence(state.user.uid, false).catch(() => {});
+      // Mark offline and stop this phone's notifications while still signed in; afterwards
+      // the rules would reject the writes. Without a connection they never finish: don't wait.
+      if (state.user && state.profile) {
+        await Promise.race([
+          Promise.allSettled([savePresence(state.user.uid, false), unregisterPush()]),
+          new Promise((done) => setTimeout(done, 4000)),
+        ]);
+      }
       await signOut(auth);
     },
   };

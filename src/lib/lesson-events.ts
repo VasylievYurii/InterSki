@@ -6,6 +6,7 @@ import {
   type LessonChange,
   type UserProfile,
 } from './types';
+import type { ScheduleEvent } from './work-schedule';
 
 /** What an event is about, for the filter chips in Requests → History. */
 export const EVENT_KINDS = [
@@ -18,6 +19,8 @@ export const EVENT_KINDS = [
   'cancelled',
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
+/** Schedule requests are listed together with the lessons' events. */
+export type KindFilter = EventKind | ScheduleEvent['kind'];
 
 /** Whose name the search looks at. `admin` = staff who made the entry. */
 export const SEARCH_SCOPES = ['all', 'client', 'instructor', 'admin'] as const;
@@ -175,4 +178,15 @@ export function eventMatches(e: LessonEvent, search: string, scope: SearchScope)
   if (scope === 'instructor') return instructor();
   if (scope === 'admin') return admin();
   return client() || instructor() || admin();
+}
+
+export function scheduleEventMatches(e: ScheduleEvent, search: string, scope: SearchScope) {
+  const q = fold(search.trim());
+  if (!q) return true;
+  const instructor = fold(e.request.instructorName).includes(q);
+  const admin = e.byStaff && fold(e.byName).includes(q);
+  if (scope === 'client') return false;
+  if (scope === 'instructor') return instructor;
+  if (scope === 'admin') return admin;
+  return instructor || admin;
 }

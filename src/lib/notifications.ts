@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
 
 import type { Translate } from '@/i18n';
 
-import { savePushToken } from './api';
+import { removePushToken, savePushToken } from './api';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -17,9 +17,13 @@ Notifications.setNotificationHandler({
   }),
 });
 
+/** This device's token, once registered. */
+let myToken: string | null = null;
+
 /**
  * Asks for permission, gets this device's Expo push token and stores it on the
- * user's profile, so the Cloud Function can notify them about new students.
+ * user's profile, so the Cloud Function can notify them about new students
+ * (instructors) and schedule requests (staff).
  * Returns a human-readable reason when push is unavailable.
  */
 export async function registerForPush(t: Translate): Promise<{ ok: true } | { ok: false; reason: string }> {
@@ -44,6 +48,7 @@ export async function registerForPush(t: Translate): Promise<{ ok: true } | { ok
 
   try {
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
+    myToken = data;
     await savePushToken(data);
     return { ok: true };
   } catch (e) {
@@ -51,7 +56,15 @@ export async function registerForPush(t: Translate): Promise<{ ok: true } | { ok
   }
 }
 
-/** Calls `onOpen` with the lesson date when the instructor taps a notification. */
+/** Before signing out: the next user of this phone must not get this one's notifications. */
+export async function unregisterPush() {
+  if (!myToken) return;
+  const token = myToken;
+  myToken = null;
+  await removePushToken(token);
+}
+
+/** Calls `onOpen` when the user taps a notification, with the lesson's date if it has one. */
 export function onNotificationOpened(onOpen: (date: string | undefined) => void) {
   const sub = Notifications.addNotificationResponseReceivedListener((response) => {
     const date = response.notification.request.content.data?.date;
