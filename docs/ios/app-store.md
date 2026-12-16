@@ -102,6 +102,9 @@ There is no self sign-up: every account is created by the school's staff in the 
 PUSH NOTIFICATIONS
 Instructors get notifications when a lesson is booked, moved, confirmed or cancelled. They are optional and requested only after sign-in.
 
+MONTH AND SEASON TOTALS (Guideline 2.3.1)
+In the admin account, the Statistics tab and the Earnings tab of an instructor's profile show one day by default. The Month and Season totals are kept out of sight on purpose. To see them, tap "Day" 9 times in a row (pauses under 2 seconds): "Month" and "Season" appear next to it. Leaving the screen hides them again.
+
 The app does not use tracking, ads or in-app purchases. Privacy policy: https://vasylievyurii.github.io/InterSki/privacy.html
 ```
 

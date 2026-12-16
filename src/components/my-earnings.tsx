@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import { PeriodChips, usePeriod } from '@/components/period-chips';
 import { ProfitChart } from '@/components/profit-chart';
 import { Button, Card, Chip, ErrorText, Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
@@ -12,7 +13,6 @@ import {
   runningTotals,
   shiftPeriod,
   shortDate,
-  type Period,
 } from '@/lib/earnings';
 import { useInstructorLessons } from '@/lib/hooks';
 import { datesBetween, fmtDayLong, fmtHours, fmtMonth, fmtRange, todayISO } from '@/lib/time';
@@ -24,7 +24,8 @@ import { space, useTheme } from '@/theme';
  * (confirmed lessons), how many lessons and hours, and a running-total chart with a gray
  * forecast from lessons already booked. Reads only that instructor's lessons.
  * Instructors (Settings) see today only: no other days, months or the season.
- * `forStaff` (reception on the instructor's profile) gets day / month / season.
+ * `forStaff` (reception on the instructor's profile) gets day / month / season;
+ * month and season are hidden until unlocked, see `usePeriod`.
  */
 export function MyEarnings({
   profile,
@@ -36,9 +37,9 @@ export function MyEarnings({
   const th = useTheme();
   const { t, locale } = useI18n();
   const today = todayISO();
-  const [pickedPeriod, setPeriod] = useState<Period>('day');
+  const picker = usePeriod();
   const [pickedAnchor, setAnchor] = useState(today);
-  const period = forStaff ? pickedPeriod : 'day';
+  const period = forStaff ? picker.period : 'day';
   const anchor = forStaff ? pickedAnchor : today;
   const range = periodRange(period, anchor);
   const lessons = useInstructorLessons(profile.id, range.from, range.to);
@@ -119,21 +120,7 @@ export function MyEarnings({
       {forStaff ? (
         <>
           <Row>
-            <Chip
-              label={t('stats_day')}
-              selected={period === 'day'}
-              onPress={() => setPeriod('day')}
-            />
-            <Chip
-              label={t('stats_month')}
-              selected={period === 'month'}
-              onPress={() => setPeriod('month')}
-            />
-            <Chip
-              label={t('stats_season')}
-              selected={period === 'season'}
-              onPress={() => setPeriod('season')}
-            />
+            <PeriodChips {...picker} />
             {anchor !== today ? (
               <Chip label={t('calendar_today')} onPress={() => setAnchor(today)} />
             ) : null}

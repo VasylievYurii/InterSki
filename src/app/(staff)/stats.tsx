@@ -2,10 +2,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { PeriodChips, usePeriod } from '@/components/period-chips';
 import { ProfitChart } from '@/components/profit-chart';
 import { Button, Card, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { lessonPay, periodTicks, shiftPeriod, shortDate, type Period } from '@/lib/earnings';
+import { lessonPay, periodTicks, shiftPeriod, shortDate } from '@/lib/earnings';
 import { useLessonsBetween, useStaff } from '@/lib/hooks';
 import {
   datesBetween,
@@ -38,12 +39,14 @@ type InstructorTotal = {
  * Month / Season (1 Dec–30 Apr): what each instructor earned, company profit with a
  * running-total chart, and revenue per client. Counts lessons up to today (past = worked).
  * Instructor pay = their own percentage of each lesson's price (users.payPercent).
+ * Month and Season are hidden until unlocked, see `usePeriod`.
  */
 export default function Stats() {
   const { t, locale } = useI18n();
   const th = useTheme();
   const today = todayISO();
-  const [period, setPeriod] = useState<Period>('day');
+  const picker = usePeriod();
+  const { period } = picker;
   const [anchor, setAnchor] = useState(today);
   const season = seasonRange(anchor);
   const range = period === 'season' ? season : monthRange(anchor);
@@ -122,17 +125,7 @@ export default function Stats() {
   return (
     <Screen edges={['left', 'right']}>
       <Row>
-        <Chip label={t('stats_day')} selected={period === 'day'} onPress={() => setPeriod('day')} />
-        <Chip
-          label={t('stats_month')}
-          selected={period === 'month'}
-          onPress={() => setPeriod('month')}
-        />
-        <Chip
-          label={t('stats_season')}
-          selected={period === 'season'}
-          onPress={() => setPeriod('season')}
-        />
+        <PeriodChips {...picker} />
         {anchor !== today ? (
           <Chip label={t('calendar_today')} onPress={() => setAnchor(today)} />
         ) : null}
