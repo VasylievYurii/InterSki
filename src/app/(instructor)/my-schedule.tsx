@@ -240,6 +240,7 @@ function NextLesson({ lesson }: { lesson: Lesson }) {
         level={lesson.clientLevel}
         ageGroup={lesson.clientAge}
         lang={lesson.clientLang}
+        phone={lesson.clientPhone}
         notes={lesson.clientNotes}
         color={t.onAccent}
         big
@@ -316,6 +317,7 @@ function DayTimeline({
                 level={covering.clientLevel}
                 ageGroup={covering.clientAge}
                 lang={covering.clientLang}
+                phone={covering.clientPhone}
                 notes={covering.clientNotes}
                 big
               />

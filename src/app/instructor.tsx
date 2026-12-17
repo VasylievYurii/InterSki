@@ -227,7 +227,13 @@ function LessonCard({ lesson: l }: { lesson: Lesson }) {
             ? ` · ${t('series_short', { i: l.seriesIndex ?? 1, n: l.seriesCount })}`
             : ''}
         </Txt>
-        <ClientProfileInfo level={l.clientLevel} ageGroup={l.clientAge} lang={l.clientLang} notes={l.clientNotes} />
+        <ClientProfileInfo
+          level={l.clientLevel}
+          ageGroup={l.clientAge}
+          lang={l.clientLang}
+          phone={l.clientPhone}
+          notes={l.clientNotes}
+        />
       </Card>
     </Pressable>
   );

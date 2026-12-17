@@ -58,7 +58,13 @@ export default function Clients() {
               <ContactPhone phone={c.phone} whatsapp={whatsappOf(c)} kind="link" />
             </View>
             {c.email ? <Txt muted>{c.email}</Txt> : null}
-            <ClientProfileInfo level={c.level} ageGroup={c.ageGroup} lang={c.lang} notes={c.notes} />
+            <ClientProfileInfo
+              level={c.level}
+              ageGroup={c.ageGroup}
+              lang={c.lang}
+              phone={c.phone}
+              notes={c.notes}
+            />
           </Card>
         </Pressable>
       ))}

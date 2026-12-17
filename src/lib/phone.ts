@@ -1,7 +1,10 @@
 // Phone numbers: checked against libphonenumber's full metadata ("max": real number
 // patterns per country, not only lengths). Numbers without a country code are read
 // as Romanian; foreign guests need +<code> (or 00<code>).
-import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
+import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max';
+
+import { COUNTRY_NAMES } from '@/constants/countries';
+import type { Lang } from '@/lib/types';
 
 export const DEFAULT_COUNTRY = 'RO';
 
@@ -11,6 +14,19 @@ export function normalizePhone(input: string): string | null {
   if (!s) return null;
   const p = parsePhoneNumberFromString(s, DEFAULT_COUNTRY);
   return p?.isValid() ? p.formatInternational() : null;
+}
+
+const countries = new Map<string, CountryCode | null>();
+
+/** "Germany" for a +49 number, in the app's language; null for a wrong or international one. */
+export function phoneCountry(phone: string, lang: Lang): string | null {
+  let code = countries.get(phone);
+  if (code === undefined) {
+    const p = parsePhoneNumberFromString(phone.trim().replace(/^00/, '+'), DEFAULT_COUNTRY);
+    code = (p?.isValid() && p.country) || null;
+    countries.set(phone, code);
+  }
+  return code ? COUNTRY_NAMES[code][lang] : null;
 }
 
 export const isValidPhone = (input: string) => normalizePhone(input) !== null;

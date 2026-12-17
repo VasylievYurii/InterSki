@@ -152,6 +152,7 @@ export default function Schedule() {
                   level={l.clientLevel}
                   ageGroup={l.clientAge}
                   lang={l.clientLang}
+                  phone={l.clientPhone}
                   notes={l.clientNotes}
                 />
                 <LessonAudit lesson={l} staff={staff} />

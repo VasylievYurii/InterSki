@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { Chip, Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
+import { phoneCountry } from '@/lib/phone';
 import {
   AGE_GROUPS,
   SKI_LEVELS,
@@ -97,13 +98,15 @@ export function ClientLanguagePicker({
 }
 
 /**
- * "Child · Beginner · German" and the notes, as the instructor and staff see them on a lesson.
- * Renders nothing when the client has no profile yet.
+ * "Child · Beginner", the lesson language, the country of the phone number and the notes, as the
+ * instructor and staff see them. With a phone (so there is a client) a missing language is said
+ * out loud: the instructor then knows to ask. Renders nothing when there is nothing to show.
  */
 export function ClientProfileInfo({
   level,
   ageGroup,
   lang,
+  phone,
   notes,
   color,
   big = false,
@@ -111,23 +114,33 @@ export function ClientProfileInfo({
   level?: SkiLevel | null;
   ageGroup?: AgeGroup | null;
   lang?: TeachLang | null;
+  phone?: string;
   notes?: string;
   color?: string;
   /** Instructor screen: label-size text, readable outdoors. */
   big?: boolean;
 }) {
-  const { t } = useI18n();
-  const tags = [
-    ageGroup ? t(`age_${ageGroup}`) : null,
-    level ? t(`level_${level}`) : null,
-    lang ? t(`teach_${lang}`) : null,
-  ].filter(Boolean);
-  if (!tags.length && !notes) return null;
+  const { t, lang: appLang } = useI18n();
+  const country = phone ? phoneCountry(phone, appLang) : null;
+  const tags = [ageGroup ? t(`age_${ageGroup}`) : null, level ? t(`level_${level}`) : null].filter(
+    Boolean,
+  );
+  if (!tags.length && !notes && !phone && !lang) return null;
   return (
     <View style={{ gap: 2 }}>
       {tags.length ? (
         <Txt variant={big ? 'heading' : 'label'} color={color}>
           {tags.join(' · ')}
+        </Txt>
+      ) : null}
+      {lang || phone ? (
+        <Txt variant={big ? 'heading' : 'label'} color={color} muted={!lang && !color}>
+          {t('client_langShown', { name: lang ? t(`teach_${lang}`) : t('client_langNotSet') })}
+        </Txt>
+      ) : null}
+      {country ? (
+        <Txt variant={big ? 'label' : 'caption'} color={color} muted={!color}>
+          {t('client_phoneCountry', { name: country })}
         </Txt>
       ) : null}
       {notes ? (

@@ -45,7 +45,7 @@ import {
   useStaff,
   useWorkSchedules,
 } from '@/lib/hooks';
-import { normalizePhone, optionalPhone, phoneMatches, whatsappOf } from '@/lib/phone';
+import { normalizePhone, optionalPhone, phoneCountry, phoneMatches, whatsappOf } from '@/lib/phone';
 import {
   addDays,
   fmtDayLong,
@@ -150,7 +150,7 @@ export default function BookRoute() {
  * `instructor` param: booking from that instructor's calendar.
  */
 function BookForm({ lesson }: { lesson?: Lesson }) {
-  const { t, locale } = useI18n();
+  const { t, locale, lang: appLang } = useI18n();
   const dayLabel = useDayLabel();
   const params = useLocalSearchParams<{ date?: string; start?: string; instructor?: string }>();
   const settings = useScheduleSettings();
@@ -598,7 +598,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       {client ? (
         <Card>
           <Txt variant="label">{fullName(client)}</Txt>
-          <Txt muted>{[client.phone, client.email].filter(Boolean).join(' · ')}</Txt>
+          <Txt muted>{[client.phone, phoneCountry(client.phone, appLang), client.email].filter(Boolean).join(' · ')}</Txt>
           <ClientProfileInfo level={client.level} ageGroup={client.ageGroup} notes={client.notes} />
           <Button title={t('change')} kind="ghost" onPress={() => chooseClient(null)} />
         </Card>
@@ -619,7 +619,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           <Row style={{ alignItems: 'flex-start' }}>
             <Field label={t('firstName')} value={newClient.firstName} onChangeText={(v) => setNewClient({ ...newClient, firstName: v })} />
             <Field label={t('lastName')} value={newClient.lastName} onChangeText={(v) => setNewClient({ ...newClient, lastName: v })} />
-            <PhoneField value={newClient.phone} onChangeText={(v) => setNewClient({ ...newClient, phone: v })} />
+            <PhoneField value={newClient.phone} onChangeText={(v) => setNewClient({ ...newClient, phone: v })} showCountry />
             <Field
               label={t('clients_emailOptional')}
               value={newClient.email}

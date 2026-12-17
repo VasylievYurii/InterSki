@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { Field, Txt, useFieldWidth } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { isValidPhone, normalizePhone } from '@/lib/phone';
+import { isValidPhone, normalizePhone, phoneCountry } from '@/lib/phone';
 import { space, useTheme } from '@/theme';
 
 /**
@@ -16,18 +16,22 @@ export function PhoneField({
   onChangeText,
   label,
   testID,
+  showCountry = false,
 }: {
   value: string;
   onChangeText: (v: string) => void;
   label?: string;
   testID?: string;
+  /** Clients: once the number is right, the hint under it names its country. */
+  showCountry?: boolean;
 }) {
   const th = useTheme();
   const width = useFieldWidth();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   // A prefilled number (editing) is checked at once; a new one after leaving the field.
   const [touched, setTouched] = useState(() => value.trim() !== '');
   const invalid = touched && value.trim() !== '' && !isValidPhone(value);
+  const country = showCountry ? phoneCountry(value, lang) : null;
   return (
     <View style={[{ gap: space.xs }, width]}>
       <Field
@@ -51,7 +55,11 @@ export function PhoneField({
           color={invalid ? th.danger : undefined}
           muted={!invalid}
           style={{ flexGrow: 1, width: 0 }}>
-          {invalid ? t('phone_invalid') : t('phone_hint')}
+          {invalid
+            ? t('phone_invalid')
+            : country
+              ? t('client_phoneCountry', { name: country })
+              : t('phone_hint')}
         </Txt>
       </View>
     </View>

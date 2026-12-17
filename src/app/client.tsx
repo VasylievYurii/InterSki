@@ -159,7 +159,7 @@ function ClientForm({
         <Row style={{ alignItems: 'flex-start' }}>
           <Field label={t('firstName')} value={form.firstName} onChangeText={set('firstName')} />
           <Field label={t('lastName')} value={form.lastName} onChangeText={set('lastName')} />
-          <PhoneField value={form.phone} onChangeText={set('phone')} />
+          <PhoneField value={form.phone} onChangeText={set('phone')} showCountry />
           <Field
             label={t('clients_emailOptional')}
             value={form.email}

@@ -68,7 +68,7 @@ export default function NewClient() {
             value={form.lastName}
             onChangeText={(v) => setForm({ ...form, lastName: v })}
           />
-          <PhoneField value={form.phone} onChangeText={(v) => setForm({ ...form, phone: v })} />
+          <PhoneField value={form.phone} onChangeText={(v) => setForm({ ...form, phone: v })} showCountry />
           <Field
             label={t('clients_emailOptional')}
             value={form.email}
