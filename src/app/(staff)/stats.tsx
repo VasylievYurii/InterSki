@@ -57,7 +57,7 @@ export default function Stats() {
     const worked = lessons.data.filter(
       (l) => l.status === 'confirmed' && (period === 'day' ? l.date === anchor : l.date <= today),
     );
-    const instructors = totalsByInstructor(worked, staff.data);
+    const instructors = totalsByInstructor(worked, staff.everyone);
     const byClient = new Map<
       string,
       { name: string; phone: string; spent: number; count: number }
@@ -75,7 +75,7 @@ export default function Stats() {
       byClient.set(l.clientId, c);
     }
     const chart =
-      period === 'day' ? null : profitSeries(worked, staff.data, range.from, range.to, today);
+      period === 'day' ? null : profitSeries(worked, staff.everyone, range.from, range.to, today);
     return {
       instructors,
       clients: [...byClient.entries()]
@@ -92,14 +92,14 @@ export default function Stats() {
           ? null
           : forecastSeries(
               lessons.data.filter((l) => l.status === 'confirmed' && l.date > today),
-              staff.data,
+              staff.everyone,
               range.from,
               range.to,
               today,
               chart?.at(-1)?.value ?? 0,
             ),
     };
-  }, [lessons.data, staff.data, today, period, anchor, range.from, range.to]);
+  }, [lessons.data, staff.everyone, today, period, anchor, range.from, range.to]);
 
   const chartPoints = useMemo(
     () => (stats.chart ?? []).map((p) => ({ label: shortDate(p.date, locale), value: p.value })),

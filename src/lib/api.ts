@@ -12,13 +12,18 @@ import {
   arrayRemove,
   arrayUnion,
   collection,
+  deleteDoc,
+  deleteField,
   doc,
   getDoc,
+  getDocs,
+  query,
   runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 
@@ -122,6 +127,9 @@ export async function updateClient(id: string, patch: Partial<ClientFields>) {
     updatedAt: serverTimestamp(),
   });
 }
+
+/** Their past lessons stay, with the copy of the name and phone each one keeps. */
+export const deleteClient = (id: string) => deleteDoc(doc(db, 'clients', id));
 
 // ---------- Lessons ----------
 
@@ -524,6 +532,43 @@ export function updateStaff(
   patch: Partial<Omit<UserProfile, 'id' | 'owner' | 'pushTokens' | 'fcmPhones' | 'online' | 'lastSeenAt'>>,
 ) {
   return updateDoc(doc(db, 'users', id), patch);
+}
+
+/**
+ * Staff deletes an instructor. The profile is emptied rather than removed: past pay is worked out
+ * from its `payPercent`. The sign-in goes with it (functions/src/deleted-staff.ts). Requests they
+ * were waiting on are closed, there is nobody left to answer.
+ */
+export async function deleteInstructor(id: string) {
+  const a = await actor();
+  const requests = await getDocs(
+    query(collection(db, 'scheduleRequests'), where('instructorId', '==', id)),
+  );
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'users', id), {
+    deleted: true,
+    deletedBy: a.id,
+    deletedByName: a.name,
+    deletedAt: serverTimestamp(),
+    active: false,
+    online: false,
+    email: '',
+    phone: '',
+    phoneOnWhatsApp: false,
+    whatsapp: '',
+    pushTokens: deleteField(),
+    fcmPhones: deleteField(),
+  });
+  for (const r of requests.docs) {
+    if (r.get('status') !== 'pending') continue;
+    batch.update(r.ref, {
+      status: 'declined',
+      answeredBy: a.id,
+      answeredByName: a.name,
+      answeredAt: serverTimestamp(),
+    });
+  }
+  return batch.commit();
 }
 
 /** The number to ring an instructor on, '' when there is none. */

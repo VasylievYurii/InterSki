@@ -4,24 +4,27 @@ import { ActivityIndicator, Pressable } from 'react-native';
 
 import { ClientLanguagePicker, ClientProfilePicker } from '@/components/client-profile';
 import { ContactPhone } from '@/components/contact-phone';
+import { DeleteSection } from '@/components/delete-section';
 import { goBack } from '@/components/header-back';
 import { PhoneField } from '@/components/phone-field';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { StatusBadge } from '@/components/status-badge';
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { updateClient, updateLesson } from '@/lib/api';
+import { deleteClient, updateClient, updateLesson } from '@/lib/api';
 import { useClient, useClientLessons } from '@/lib/hooks';
 import { normalizePhone, optionalPhone, whatsappOf } from '@/lib/phone';
 import { fmtDayLong, fmtRange, todayISO } from '@/lib/time';
-import { clientCopy, isValidEmail, type Client, type Lesson } from '@/lib/types';
+import { clientCopy, fullName, isValidEmail, type Client, type Lesson } from '@/lib/types';
 
 /** `/client?id=…`: staff edits a client and sees all of their lessons. */
 export default function ClientRoute() {
   const { t } = useI18n();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { client, error } = useClient(id);
-  if (client === undefined && id) {
+  // Just deleted here: the screen is closing, so don't say the client wasn't found.
+  const [deleted, setDeleted] = useState(false);
+  if ((client === undefined && id) || (!client && deleted)) {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <ActivityIndicator />
@@ -41,10 +44,17 @@ export default function ClientRoute() {
     );
   }
   // Keyed so the form starts from the saved values once, then keeps the user's edits.
-  return <ClientForm key={client.id} client={client} />;
+  return <ClientForm key={client.id} client={client} onDelete={setDeleted} />;
 }
 
-function ClientForm({ client }: { client: Client }) {
+function ClientForm({
+  client,
+  onDelete,
+}: {
+  client: Client;
+  /** true when the deletion starts, false if it failed. */
+  onDelete: (deleted: boolean) => void;
+}) {
   const { t, locale } = useI18n();
   const lessons = useClientLessons(client.id);
   const [form, setForm] = useState({
@@ -122,6 +132,22 @@ function ClientForm({ client }: { client: Client }) {
     }
   };
 
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    onDelete(true);
+    try {
+      await deleteClient(client.id);
+      goBack();
+    } catch (e) {
+      onDelete(false);
+      setDeleteError(String(e));
+      setDeleting(false);
+    }
+  };
+
   const set = (k: keyof typeof form) => (v: string) => setForm({ ...form, [k]: v });
   const changedBy = client.updatedByName;
   const changedAt = client.updatedAt?.toMillis?.();
@@ -173,6 +199,18 @@ function ClientForm({ client }: { client: Client }) {
         <ErrorText text={error} />
         <Button title={t('edit_save')} onPress={save} loading={busy} disabled={!canSave} />
       </Card>
+
+      <DeleteSection
+        lessons={lessons}
+        title={t('client_delete')}
+        question={t('client_deleteAsk', { name: fullName(client) })}
+        yes={t('client_deleteYes')}
+        blocked={(n, days) => t('client_deleteBlocked', { n, days })}
+        onDelete={remove}
+        busy={deleting}
+        error={deleteError}
+        testID="delete-client"
+      />
 
       <Txt variant="heading">{t('client_lessons', { n: lessons.data.length })}</Txt>
       <ErrorText text={lessons.error} />

@@ -50,10 +50,10 @@ export function LessonHistory() {
   const events = useMemo(
     () =>
       [
-        ...lessonEvents(lessons.data, staff.data, fromISODate(from).getTime()),
+        ...lessonEvents(lessons.data, staff.everyone, fromISODate(from).getTime()),
         ...scheduleEvents(requests.data, fromISODate(from).getTime()),
       ].sort((a, b) => b.at - a.at),
-    [lessons.data, requests.data, staff.data, from],
+    [lessons.data, requests.data, staff.everyone, from],
   );
   const shown = useMemo(
     () =>

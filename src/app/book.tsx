@@ -154,7 +154,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   const dayLabel = useDayLabel();
   const params = useLocalSearchParams<{ date?: string; start?: string; instructor?: string }>();
   const settings = useScheduleSettings();
-  const { instructors, data: staff } = useStaff();
+  const { instructors, everyone: staff } = useStaff();
   const clients = useClients();
   const editing = !!lesson;
 

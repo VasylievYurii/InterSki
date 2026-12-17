@@ -68,6 +68,11 @@ export type UserProfile = {
    * other staff can't change or disable this account (firestore.rules).
    */
   owner?: boolean;
+  /**
+   * Staff deleted this instructor: no sign-in, no contact details, hidden everywhere. The name
+   * and `payPercent` stay, because pay for past lessons is worked out from them (Statistics).
+   */
+  deleted?: boolean;
   pushTokens?: string[];
   /** Android phones among pushTokens, reached through Firebase directly (functions/src/push.ts). */
   fcmPhones?: FcmPhone[];

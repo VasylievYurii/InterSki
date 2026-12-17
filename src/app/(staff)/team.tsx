@@ -4,18 +4,19 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { ContactPhone } from '@/components/contact-phone';
+import { DeleteSection } from '@/components/delete-section';
 import { LanguagesField } from '@/components/languages-field';
 import { PhoneField } from '@/components/phone-field';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { sheetNameToSave, updateStaff } from '@/lib/api';
+import { deleteInstructor, sheetNameToSave, updateStaff } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useStaff, useWorkSchedules } from '@/lib/hooks';
+import { useInstructorLessons, useStaff, useWorkSchedules } from '@/lib/hooks';
 import { parsePercent } from '@/lib/percent';
 import { optionalPhone, whatsappOf } from '@/lib/phone';
 import { describePresence, presenceOf, useNow, type Presence } from '@/lib/presence';
-import { fmtMonth, inSeason, todayISO } from '@/lib/time';
+import { addDays, fmtMonth, inSeason, todayISO } from '@/lib/time';
 import {
   DEFAULT_TEACH_LANGS,
   fullName,
@@ -326,7 +327,38 @@ function EditStaff({
           }
         />
       ) : null}
+      {!isMe && !u.owner && u.role === 'instructor' ? <DeleteInstructor user={u} /> : null}
     </View>
+  );
+}
+
+function DeleteInstructor({ user: u }: { user: UserProfile }) {
+  const { t } = useI18n();
+  const today = todayISO();
+  const lessons = useInstructorLessons(u.id, today, addDays(today, 365));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Once deleted, the card leaves the list by itself.
+  const remove = () => {
+    setBusy(true);
+    setError(null);
+    deleteInstructor(u.id).catch((e) => {
+      setError(String(e));
+      setBusy(false);
+    });
+  };
+  return (
+    <DeleteSection
+      lessons={lessons}
+      title={t('team_delete')}
+      question={t('team_deleteAsk', { name: fullName(u) })}
+      yes={t('team_deleteYes')}
+      blocked={(n, days) => t('team_deleteBlocked', { n, days })}
+      onDelete={remove}
+      busy={busy}
+      error={error}
+      testID="delete-instructor"
+    />
   );
 }
 

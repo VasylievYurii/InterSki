@@ -145,6 +145,10 @@ export const ro: Record<StringKey, string> = {
   level_intermediate: 'Intermediar',
   level_advanced: 'Avansat',
   client_lessons: 'Lecții ({n})',
+  client_delete: 'Șterge clientul',
+  client_deleteAsk: 'Ștergi definitiv clientul {name}? Datele de contact și notele vor fi eliminate din Clienți. Lecțiile trecute rămân în program și în statistici. Acțiunea nu poate fi anulată.',
+  client_deleteYes: 'Da, șterge clientul',
+  client_deleteBlocked: 'Clientul nu poate fi șters încă. Lecții viitoare: {n} ({days}). Mai întâi anulează-le sau schimbă clientul.',
   client_noLessons: 'Nicio lecție încă. Lecțiile programate pentru acest client vor apărea aici.',
 
   // Team
@@ -187,6 +191,10 @@ export const ro: Record<StringKey, string> = {
   team_disabled: 'DEZACTIVAT',
   team_disable: 'Dezactivează accesul',
   team_enable: 'Activează accesul',
+  team_delete: 'Șterge instructorul',
+  team_deleteAsk: 'Ștergi definitiv instructorul {name}? Nu se va mai putea autentifica, iar telefonul și emailul vor fi eliminate. Lecțiile și câștigurile trecute rămân în statistici. Acțiunea nu poate fi anulată. Pentru o blocare temporară, folosește „Dezactivează accesul”.',
+  team_deleteYes: 'Da, șterge instructorul',
+  team_deleteBlocked: 'Instructorul nu poate fi șters încă. Lecții viitoare: {n} ({days}). Mai întâi anulează-le sau dă-le altui instructor.',
   team_onlineNow: 'Online acum',
   team_nobodyOnline: 'Niciun instructor online',
   wa_onWhatsApp: 'Acest număr are WhatsApp',

@@ -204,14 +204,16 @@ export function useInstructorLessons(instructorId: string | undefined, from: str
   return { data, loading: a.loading || b.loading, error: a.error ?? b.error };
 }
 
+/** `everyone` also has deleted instructors: for names and pay of past lessons, never to pick from. */
 export function useStaff() {
   const live = useLiveQuery<UserProfile>(collection(db, 'users'), 'users');
-  const sorted = useMemo(
+  const everyone = useMemo(
     () => [...live.data].sort((a, b) => a.firstName.localeCompare(b.firstName)),
     [live.data],
   );
+  const sorted = useMemo(() => everyone.filter((u) => !u.deleted), [everyone]);
   const instructors = useMemo(() => sorted.filter((u) => u.role === 'instructor'), [sorted]);
-  return { ...live, data: sorted, instructors };
+  return { ...live, data: sorted, instructors, everyone };
 }
 
 export function useClients() {

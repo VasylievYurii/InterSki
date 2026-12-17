@@ -29,7 +29,7 @@ export default function Schedule() {
   const { t: tr, locale } = useI18n();
   const [date, setDate] = useState(todayISO());
   const settings = useScheduleSettings();
-  const { instructors, data: staff } = useStaff();
+  const { instructors, everyone: staff } = useStaff();
   // One live query per month; the selected day is filtered from it.
   const { from, to } = monthRange(date);
   const month = useLessonsBetween(from, to);

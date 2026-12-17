@@ -144,6 +144,10 @@ export const en = {
   level_intermediate: 'Intermediate',
   level_advanced: 'Advanced',
   client_lessons: 'Lessons ({n})',
+  client_delete: 'Delete client',
+  client_deleteAsk: "Delete {name} for good? Their contact details and notes will be removed from Clients. Past lessons stay in the schedule and in the statistics. This can't be undone.",
+  client_deleteYes: 'Yes, delete the client',
+  client_deleteBlocked: "This client can't be deleted yet. Lessons ahead: {n} ({days}). Cancel them or change their client first.",
   client_noLessons: 'No lessons yet. Lessons booked for this client will appear here.',
 
   // Team
@@ -186,6 +190,10 @@ export const en = {
   team_disabled: 'DISABLED',
   team_disable: 'Disable access',
   team_enable: 'Enable access',
+  team_delete: 'Delete instructor',
+  team_deleteAsk: "Delete {name} for good? They will no longer be able to sign in, and their phone and email will be removed. Past lessons and earnings stay in the statistics. This can't be undone. To block them only for a while, use “Disable access”.",
+  team_deleteYes: 'Yes, delete the instructor',
+  team_deleteBlocked: "This instructor can't be deleted yet. Lessons ahead: {n} ({days}). Cancel them or give them to another instructor first.",
   team_onlineNow: 'Online now',
   team_nobodyOnline: 'No instructors online',
   wa_onWhatsApp: 'This number is on WhatsApp',

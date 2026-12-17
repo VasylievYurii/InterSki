@@ -18,6 +18,7 @@ import { sendPush, type Lang } from './push';
 
 initializeApp();
 
+export { removeDeletedLogin } from './deleted-staff';
 export { notifyStaffOfLessonRequest } from './lesson-request-push';
 export {
   notifyScheduleAnswer,
