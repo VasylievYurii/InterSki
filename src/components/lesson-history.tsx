@@ -19,6 +19,7 @@ import {
 } from '@/lib/lesson-events';
 import { sizeText } from '@/lib/lesson-size';
 import { addDays, fmtDayLong, fmtRange, fromISODate, seasonRange, todayISO } from '@/lib/time';
+import { lessonName } from '@/lib/types';
 import { scheduleEvents } from '@/lib/work-schedule';
 import { space } from '@/theme';
 
@@ -196,7 +197,7 @@ export function EventCard({ event: e, onPress }: { event: LessonEvent; onPress?:
         <Txt variant="caption" muted>
           {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
           {'\n'}
-          {[l.clientName || t('noClient'), l.instructorName].filter(Boolean).join(' · ')}
+          {[lessonName(l) || t('noClient'), l.instructorName].filter(Boolean).join(' · ')}
         </Txt>
       </Card>
     </Pressable>

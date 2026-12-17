@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { ClientProfileInfo } from '@/components/client-profile';
+import { LessonPersonInfo } from '@/components/client-profile';
 import { ContactPhone } from '@/components/contact-phone';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { StatusBadge } from '@/components/status-badge';
@@ -26,7 +26,7 @@ import {
   monthRange,
   todayISO,
 } from '@/lib/time';
-import { fullName, type Lesson } from '@/lib/types';
+import { fullName, lessonWho, type Lesson } from '@/lib/types';
 import { monthOf, workOn, worksAt, workText } from '@/lib/work-schedule';
 import { space, useTheme } from '@/theme';
 
@@ -218,7 +218,7 @@ function LessonCard({ lesson: l }: { lesson: Lesson }) {
           <StatusBadge status={l.status} />
         </Row>
         <Txt variant="label">
-          {l.clientName || t('noClient')}
+          {lessonWho(l) || t('noClient')}
           {l.participants > 1 ? ` · ${t('people', { n: l.participants })}` : ''}
         </Txt>
         <Txt muted>
@@ -227,14 +227,7 @@ function LessonCard({ lesson: l }: { lesson: Lesson }) {
             ? ` · ${t('series_short', { i: l.seriesIndex ?? 1, n: l.seriesCount })}`
             : ''}
         </Txt>
-        <ClientProfileInfo
-          level={l.clientLevel}
-          ageGroup={l.clientAge}
-          lang={l.clientLang}
-          phone={l.clientPhone}
-          notes={l.clientNotes}
-          showMissingLang
-        />
+        <LessonPersonInfo lesson={l} />
       </Card>
     </Pressable>
   );

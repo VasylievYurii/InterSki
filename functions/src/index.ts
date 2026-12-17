@@ -14,6 +14,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 
+import { lessonName } from './lesson-name';
 import { sendPush, type Lang } from './push';
 
 initializeApp();
@@ -37,6 +38,8 @@ type Lesson = {
   /** Everyone teaching, lead first; missing on older lessons (then just instructorId). */
   instructorIds?: string[];
   clientName: string;
+  /** The client booked for someone else: who comes (src/lib/types.ts). */
+  guest?: { name: string } | null;
   participants: number;
   status: 'pending' | 'confirmed' | 'cancelled';
   source: 'admin' | 'instructor';
@@ -97,7 +100,7 @@ type Message = { instructorId: string; kind: Kind; lesson: Lesson; withClient: b
 function render(m: Message, lang: Lang) {
   const tx = TEXT[lang];
   const l = m.lesson;
-  const who = (l.clientName || tx.client) + (l.participants > 1 ? ` (${l.participants} ${tx.people})` : '');
+  const who = (lessonName(l) || tx.client) + (l.participants > 1 ? ` (${l.participants} ${tx.people})` : '');
   return { title: tx[m.kind].replace('{n}', String(l.seriesCount ?? 1)), body: m.withClient ? `${who} · ${when(l)}` : when(l), date: l.date };
 }
 

@@ -5,7 +5,7 @@ import { formatStamp } from '@/components/lesson-audit';
 import { Card, Chip, Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { fmtRange } from '@/lib/time';
-import type { Lesson } from '@/lib/types';
+import { lessonName, type Lesson } from '@/lib/types';
 import {
   fmtDays,
   groupChanges,
@@ -64,7 +64,7 @@ export function BookedOutside({ lessons }: { lessons: Lesson[] }) {
         {lessons.map((l) => (
           <Chip
             key={l.id}
-            label={`${fmtDays(l.date, l.date, locale)}, ${fmtRange(l.startMin, l.durationMin)} · ${l.clientName || t('noClient')}`}
+            label={`${fmtDays(l.date, l.date, locale)}, ${fmtRange(l.startMin, l.durationMin)} · ${lessonName(l) || t('noClient')}`}
             onPress={() => router.push({ pathname: '/book', params: { id: l.id } })}
           />
         ))}

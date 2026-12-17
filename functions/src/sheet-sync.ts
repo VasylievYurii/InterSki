@@ -25,6 +25,8 @@ import { logger } from 'firebase-functions';
 import { onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { GoogleAuth } from 'google-auth-library';
 
+import { lessonName } from './lesson-name';
+
 // TEST COPY. The real sheet: 1FkCNNO77n64mwG87BCRjnMu1XC0oD97OE78_NWQKoD4
 const SPREADSHEET_ID = '15GDVlM-p4ZW1Q6V2SnPhl5JLmZ0MEmBApglTXgDy9Nc';
 const API = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}`;
@@ -40,6 +42,8 @@ type Lesson = {
   clientPhone?: string;
   clientLevel?: 'first' | 'beginner' | 'intermediate' | 'advanced' | null;
   clientAge?: 'child' | 'adult' | null;
+  /** The client booked for someone else: who comes (src/lib/types.ts). */
+  guest?: { name: string; level: Lesson['clientLevel']; ageGroup: Lesson['clientAge'] } | null;
   participants: number;
   status: 'pending' | 'confirmed' | 'cancelled';
 };
@@ -222,12 +226,13 @@ const LEVEL: Record<string, string> = {
 /** "Eugen, 2 pers, 2h, începător, +40 …", the way reception writes it by hand. */
 function cellText(l: Lesson) {
   const hours = String(Math.round((l.durationMin / 60) * 100) / 100).replace('.', ',');
-  const parts = [l.clientName?.trim() || 'client', `${l.participants} pers`, `${hours}h`];
+  const parts = [lessonName(l) || 'client', `${l.participants} pers`, `${hours}h`];
   if (l.startMin % 60 || l.durationMin % 60) {
     parts.push(`${time(l.startMin)}–${time(l.startMin + l.durationMin)}`);
   }
-  if (l.clientLevel && LEVEL[l.clientLevel]) parts.push(LEVEL[l.clientLevel]);
-  if (l.clientAge === 'child') parts.push(l.participants > 1 ? 'copii' : 'copil');
+  const level = l.guest ? l.guest.level : l.clientLevel;
+  if (level && LEVEL[level]) parts.push(LEVEL[level]);
+  if ((l.guest ? l.guest.ageGroup : l.clientAge) === 'child') parts.push(l.participants > 1 ? 'copii' : 'copil');
   if (l.clientPhone) parts.push(l.clientPhone);
   return parts.join(', ');
 }

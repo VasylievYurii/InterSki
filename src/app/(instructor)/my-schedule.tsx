@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ClientProfileInfo } from '@/components/client-profile';
+import { LessonPersonInfo } from '@/components/client-profile';
 import { ContactPhone } from '@/components/contact-phone';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { StatusBadge } from '@/components/status-badge';
@@ -32,7 +32,14 @@ import {
   nowMin,
   todayISO,
 } from '@/lib/time';
-import { CANCEL_REASONS, lessonInstructorIds, type CancelReason, type Lesson } from '@/lib/types';
+import {
+  CANCEL_REASONS,
+  lessonInstructorIds,
+  lessonName,
+  lessonWho,
+  type CancelReason,
+  type Lesson,
+} from '@/lib/types';
 import { monthOf, workOn, worksAt, workText, type DayWork } from '@/lib/work-schedule';
 import { space, useTheme } from '@/theme';
 
@@ -225,7 +232,7 @@ function NextLesson({ lesson }: { lesson: Lesson }) {
         {fmtRange(lesson.startMin, lesson.durationMin)}
       </Txt>
       <Txt variant="title" color={t.onAccent}>
-        {lesson.clientName || tr('noClient')}
+        {lessonWho(lesson) || tr('noClient')}
       </Txt>
       <Txt variant="label" color={t.onAccent}>
         {tr(lesson.discipline)}
@@ -236,15 +243,7 @@ function NextLesson({ lesson }: { lesson: Lesson }) {
           {tr('me_team', { names: lesson.instructorName })}
         </Txt>
       ) : null}
-      <ClientProfileInfo
-        level={lesson.clientLevel}
-        ageGroup={lesson.clientAge}
-        lang={lesson.clientLang}
-        phone={lesson.clientPhone}
-        notes={lesson.clientNotes}
-        color={t.onAccent}
-        big
-      />
+      <LessonPersonInfo lesson={lesson} color={t.onAccent} big />
       {lesson.clientPhone ? (
         <ContactPhone
           phone={lesson.clientPhone}
@@ -312,15 +311,8 @@ function DayTimeline({
             <Card key={covering.id} style={{ borderWidth: 2, borderColor: covering.status === 'pending' ? t.warning : t.accent }}>
               <Txt variant="title">{fmtRange(covering.startMin, covering.durationMin)}</Txt>
               <StatusBadge status={covering.status} />
-              <Txt variant="heading">{covering.clientName || tr('me_myReservation')}</Txt>
-              <ClientProfileInfo
-                level={covering.clientLevel}
-                ageGroup={covering.clientAge}
-                lang={covering.clientLang}
-                phone={covering.clientPhone}
-                notes={covering.clientNotes}
-                big
-              />
+              <Txt variant="heading">{lessonWho(covering) || tr('me_myReservation')}</Txt>
+              <LessonPersonInfo lesson={covering} big />
               {covering.clientPhone ? (
                 <ContactPhone phone={covering.clientPhone} whatsapp={covering.clientWhatsApp} />
               ) : null}
@@ -376,7 +368,7 @@ function DayTimeline({
         .map((l) => (
           <Card key={l.id} style={{ opacity: 0.7 }}>
             <Txt variant="label" style={{ textDecorationLine: 'line-through' }}>
-              {fmtRange(l.startMin, l.durationMin)} · {l.clientName || tr('me_reservation')}
+              {fmtRange(l.startMin, l.durationMin)} · {lessonName(l) || tr('me_reservation')}
             </Txt>
             <StatusBadge status={l.status} />
             {l.cancelReason ? (

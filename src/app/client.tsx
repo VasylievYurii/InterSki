@@ -231,6 +231,7 @@ function ClientForm({
               <StatusBadge status={l.status} />
             </Row>
             <Txt muted>
+              {l.guest ? `${l.guest.name} · ` : ''}
               {l.instructorName || t('schedule_noInstructor')} · {t(l.discipline)} · {l.price} lei
             </Txt>
           </Card>

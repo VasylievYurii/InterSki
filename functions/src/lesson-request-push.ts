@@ -5,6 +5,7 @@
  */
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 
+import { lessonName } from './lesson-name';
 import { pushToStaff, type Lang } from './push';
 
 type Size = { durationMin: number; participants: number };
@@ -14,6 +15,8 @@ export type RequestedLesson = Size & {
   instructorId: string | null;
   instructorName?: string;
   clientName: string;
+  /** The client booked for someone else: who comes (src/lib/types.ts). */
+  guest?: { name: string } | null;
   status: 'pending' | 'confirmed' | 'cancelled';
   source: 'admin' | 'instructor';
   changeRequest?:
@@ -98,7 +101,7 @@ export function requestText(kind: Kind, l: RequestedLesson, lang: Lang) {
   const name = (kind === 'reserved' ? l.instructorName : ask?.byName) || tx.instructor;
   return {
     title: tx[kind].replace('{name}', name),
-    body: [l.clientName, when(l), details].filter(Boolean).join(' · '),
+    body: [lessonName(l), when(l), details].filter(Boolean).join(' · '),
   };
 }
 

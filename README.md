@@ -25,7 +25,7 @@
 |---|---|
 | `users/{authUid}` | role (`admin`/`instructor`), firstName, lastName, phone, email, payPercent (частка інструктора, % від ціни уроку), active, deleted (видалений інструктор або адміністратор, власника видалити не можна: контактів і входу немає, ім'я та payPercent лишаються для статистики), pushTokens, language (`en`/`ro`), online, lastSeenAt |
 | `clients/{id}` | firstName, lastName, phone, email (необов'язково), notes |
-| `lessons/{id}` | date `YYYY-MM-DD`, startMin, durationMin, instructorId/Name, clientId/Name/Phone, discipline (`ski`/`snowboard`), participants, price (lei), status (`pending`/`confirmed`/`cancelled`), source (`admin`/`instructor`) |
+| `lessons/{id}` | date `YYYY-MM-DD`, startMin, durationMin, instructorId/Name, clientId/Name/Phone, guest (хто прийде, якщо клієнт бронював для друга: name, level, ageGroup, lang), discipline (`ski`/`snowboard`), participants, price (lei), status (`pending`/`confirmed`/`cancelled`), source (`admin`/`instructor`) |
 | `settings/schedule` | dayStartMin (540 = 09:00), dayEndMin (1020 = 17:00), slotMin (60) |
 | `settings/app` | version (остання випущена версія, напр. `"1.1.0"`), androidUrl, iosUrl (звідки її встановити) |
 

@@ -16,7 +16,7 @@ import {
 } from '@/lib/earnings';
 import { useInstructorLessons } from '@/lib/hooks';
 import { datesBetween, fmtDayLong, fmtHours, fmtMonth, fmtRange, todayISO } from '@/lib/time';
-import type { UserProfile } from '@/lib/types';
+import { lessonName, type UserProfile } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
 /**
@@ -220,7 +220,7 @@ export function MyEarnings({
                 <View style={{ flexShrink: 1 }}>
                   <Txt variant="label">{fmtRange(l.startMin, l.durationMin)}</Txt>
                   <Txt variant="caption" muted numberOfLines={1}>
-                    {l.clientName || t('noClient')} · {l.price} lei
+                    {lessonName(l) || t('noClient')} · {l.price} lei
                   </Txt>
                 </View>
                 <Txt variant="heading">+{lessonPay(l, percent)} lei</Txt>

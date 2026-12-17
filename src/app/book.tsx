@@ -62,12 +62,14 @@ import {
   fullName,
   instructorsCopy,
   lessonInstructorIds,
+  lessonName,
   isValidEmail,
   langCode,
   type Client,
   type Discipline,
   type Lesson,
   type LessonField,
+  type LessonGuest,
   type LessonInput,
   type TeachLang,
   type UserProfile,
@@ -213,7 +215,17 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   // Picked here, or as saved on the client (undefined = not touched).
   const [pickedLang, setPickedLang] = useState<TeachLang | null | undefined>(undefined);
   const savedLang = (clients.data.find((c) => c.id === client?.id) ?? client)?.lang ?? null;
-  const lang = pickedLang === undefined ? savedLang : pickedLang;
+  const clientLang = pickedLang === undefined ? savedLang : pickedLang;
+  // Booked for a friend of the client: their own name, level and language, on this lesson only.
+  const [guestName, setGuestName] = useState(lesson?.guest?.name ?? '');
+  const [guestProfile, setGuestProfile] = useState<ClientProfile>({
+    level: lesson?.guest?.level ?? null,
+    ageGroup: lesson?.guest?.ageGroup ?? null,
+  });
+  // undefined = not touched: the client's language.
+  const [guestLang, setGuestLang] = useState<TeachLang | null | undefined>(lesson?.guest?.lang);
+  const hasGuest = !!guestName.trim();
+  const lang = hasGuest && guestLang !== undefined ? guestLang : clientLang;
   const chooseClient = (c: Client | null) => {
     setClient(c);
     setPickedLang(undefined);
@@ -421,17 +433,18 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           whatsapp: newWhatsApp ?? '',
           email: newClient.email.trim().toLowerCase(),
           ...newProfile,
-          lang,
+          lang: clientLang,
         };
         c = { id: await createClient(data), ...data };
       }
       // The lesson keeps a copy of the client: take the current one from the clients list.
       if (c) c = clients.data.find((x) => x.id === c?.id) ?? c;
       // Remembered on the client, so the next booking starts with it.
-      if (c && (c.lang ?? null) !== lang) {
-        await updateClient(c.id, { lang });
-        c = { ...c, lang };
+      if (c && (c.lang ?? null) !== clientLang) {
+        await updateClient(c.id, { lang: clientLang });
+        c = { ...c, lang: clientLang };
       }
+      const guest = hasGuest ? { name: guestName.trim(), ...guestProfile, lang } : null;
       const who = instructorsCopy(pickedList);
       if (lesson) {
         // The team list isn't complete (still loading): leave the same instructors as they are.
@@ -445,6 +458,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           participants,
           price: Number(price),
           ...(c ? clientCopy(c) : {}),
+          guest,
         };
         const fields = changedFields(lesson, next);
         if (fields.length) await updateLesson(lesson.id, next, 'edited', fields);
@@ -458,6 +472,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
             durationMin,
             ...who,
             ...clientCopy(c),
+            guest,
             discipline,
             participants,
             price: Number(price),
@@ -473,6 +488,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         durationMin,
         ...who,
         ...clientCopy(c),
+        guest,
         discipline,
         participants,
         price: Number(price),
@@ -641,7 +657,22 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         </>
       )}
 
-      <ClientLanguagePicker value={lang} onChange={setPickedLang} common={taughtLangs} />
+      <Field
+        label={t('book_guest')}
+        value={guestName}
+        onChangeText={setGuestName}
+        testID="guest-name"
+      />
+      <Txt variant="caption" muted>
+        {t('book_guestHint')}
+      </Txt>
+      {hasGuest ? <ClientProfilePicker value={guestProfile} onChange={setGuestProfile} /> : null}
+
+      <ClientLanguagePicker
+        value={lang}
+        onChange={hasGuest ? setGuestLang : setPickedLang}
+        common={taughtLangs}
+      />
 
       <Txt variant="heading">{t('book_step3')}</Txt>
       <Row>
@@ -795,7 +826,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           title={t('edit_cancelLesson')}
           question={t('edit_cancelAsk', {
             lesson: [
-              lesson.clientName,
+              lessonName(lesson),
               `${dayLabel(lesson.date)}, ${fmtRange(lesson.startMin, lesson.durationMin)}`,
             ]
               .filter(Boolean)
@@ -1071,6 +1102,10 @@ function SeriesInfo({ lesson }: { lesson: Lesson }) {
   );
 }
 
+/** Firestore doesn't keep the order of an object's fields, so compare by value. */
+const guestKey = (g?: LessonGuest | null) =>
+  g ? [g.name, g.level, g.ageGroup, g.lang].join('|') : '';
+
 /** Which parts of a lesson an edit changes, for its history entry. */
 function changedFields(before: Lesson, next: Partial<LessonInput>): LessonField[] {
   const out: LessonField[] = [];
@@ -1084,7 +1119,8 @@ function changedFields(before: Lesson, next: Partial<LessonInput>): LessonField[
     out.push('instructor');
   if (
     (next.clientId !== undefined && next.clientId !== before.clientId) ||
-    (next.clientLang !== undefined && next.clientLang !== (before.clientLang ?? null))
+    (next.clientLang !== undefined && next.clientLang !== (before.clientLang ?? null)) ||
+    guestKey(next.guest) !== guestKey(before.guest)
   )
     out.push('client');
   if (next.discipline !== before.discipline) out.push('discipline');

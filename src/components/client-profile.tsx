@@ -9,6 +9,7 @@ import {
   SKI_LEVELS,
   TEACH_LANGS,
   type AgeGroup,
+  type Lesson,
   type SkiLevel,
   type TeachLang,
 } from '@/lib/types';
@@ -99,8 +100,7 @@ export function ClientLanguagePicker({
 
 /**
  * "Child · Beginner", the lesson language, the country of the phone number and the notes, as the
- * instructor and staff see them. A language that isn't set is left out, except where
- * `showMissingLang` asks for it. Renders nothing when there is nothing to show.
+ * instructor and staff see them. What isn't set is left out.
  */
 export function ClientProfileInfo({
   level,
@@ -110,7 +110,6 @@ export function ClientProfileInfo({
   notes,
   color,
   big = false,
-  showMissingLang = false,
 }: {
   level?: SkiLevel | null;
   ageGroup?: AgeGroup | null;
@@ -120,17 +119,13 @@ export function ClientProfileInfo({
   color?: string;
   /** Instructor screen: label-size text, readable outdoors. */
   big?: boolean;
-  /** Staff's lesson cards: say "not set", so that they set it before the lesson. */
-  showMissingLang?: boolean;
 }) {
   const { t, lang: appLang } = useI18n();
   const country = phone ? phoneCountry(phone, appLang) : null;
   const tags = [ageGroup ? t(`age_${ageGroup}`) : null, level ? t(`level_${level}`) : null].filter(
     Boolean,
   );
-  // With a phone there is a client, so the language can be missing.
-  const showLang = !!lang || (!!phone && showMissingLang);
-  if (!tags.length && !notes && !country && !showLang) return null;
+  if (!tags.length && !notes && !country && !lang) return null;
   return (
     <View style={{ gap: 2 }}>
       {tags.length ? (
@@ -138,9 +133,9 @@ export function ClientProfileInfo({
           {tags.join(' · ')}
         </Txt>
       ) : null}
-      {showLang ? (
-        <Txt variant={big ? 'heading' : 'label'} color={color} muted={!lang && !color}>
-          {t('client_langShown', { name: lang ? t(`teach_${lang}`) : t('client_langNotSet') })}
+      {lang ? (
+        <Txt variant={big ? 'heading' : 'label'} color={color}>
+          {t('client_langShown', { name: t(`teach_${lang}`) })}
         </Txt>
       ) : null}
       {country ? (
@@ -154,5 +149,38 @@ export function ClientProfileInfo({
         </Txt>
       ) : null}
     </View>
+  );
+}
+
+/** ClientProfileInfo of whoever comes to the lesson: the client, or the friend they booked for. */
+export function LessonPersonInfo({
+  lesson: l,
+  color,
+  big,
+}: {
+  lesson: Lesson;
+  color?: string;
+  big?: boolean;
+}) {
+  const { t } = useI18n();
+  const g = l.guest;
+  return (
+    <>
+      {g && l.clientName ? (
+        <Txt variant={big ? 'label' : 'caption'} color={color} muted={!color}>
+          {t('lesson_contact', { name: l.clientName })}
+        </Txt>
+      ) : null}
+      <ClientProfileInfo
+        level={g ? g.level : l.clientLevel}
+        ageGroup={g ? g.ageGroup : l.clientAge}
+        lang={g ? g.lang : l.clientLang}
+        phone={l.clientPhone}
+        // The notes are about the client, not the friend.
+        notes={g ? undefined : l.clientNotes}
+        color={color}
+        big={big}
+      />
+    </>
   );
 }

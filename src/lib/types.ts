@@ -182,6 +182,17 @@ export type ChangeRequest = {
 };
 
 /**
+ * Who comes to a lesson that the client booked for someone else, a friend without a number of
+ * their own. The client stays the contact; nothing here is saved on the client.
+ */
+export type LessonGuest = {
+  name: string;
+  level: SkiLevel | null;
+  ageGroup: AgeGroup | null;
+  lang: TeachLang | null;
+};
+
+/**
  * Firestore: lessons/{id}
  * Client name, phone, level, age group, language and notes are copied in, so instructors
  * can see who they teach without read access to the clients collection.
@@ -211,6 +222,8 @@ export type Lesson = {
   clientAge?: AgeGroup | null;
   clientLang?: TeachLang | null;
   clientNotes?: string;
+  /** null or missing = the client themselves. */
+  guest?: LessonGuest | null;
   discipline: Discipline;
   participants: number;
   /** Total the client pays, lei. */
@@ -275,6 +288,13 @@ export const clientCopy = (c: Omit<Client, 'id'> & { id: string | null }) => ({
   clientLang: c.lang ?? null,
   clientNotes: c.notes ?? '',
 });
+
+/** Who comes to the lesson, for a card's title. */
+export const lessonWho = (l: Pick<Lesson, 'guest' | 'clientName'>) => l.guest?.name || l.clientName;
+
+/** The same in one line, with the contact: "Maria (Stepan)". */
+export const lessonName = (l: Pick<Lesson, 'guest' | 'clientName'>) =>
+  l.guest && l.clientName ? `${l.guest.name} (${l.clientName})` : lessonWho(l);
 
 /** Everyone teaching a lesson, lead first. */
 export const lessonInstructorIds = (l: Pick<Lesson, 'instructorId' | 'instructorIds'>) =>

@@ -27,7 +27,7 @@ import {
 import { sizeText } from '@/lib/lesson-size';
 import { whatsappOf } from '@/lib/phone';
 import { fmtDayLong, fmtRange } from '@/lib/time';
-import type { Lesson, UserProfile } from '@/lib/types';
+import { lessonName, type Lesson, type UserProfile } from '@/lib/types';
 import { worksAt, type ScheduleRequest } from '@/lib/work-schedule';
 import { useTheme } from '@/theme';
 
@@ -199,7 +199,7 @@ function ChangeRequestCard({
       <Txt variant="label" style={{ textTransform: 'capitalize' }}>
         {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
       </Txt>
-      {l.clientName ? <Txt muted>{l.clientName}</Txt> : null}
+      {lessonName(l) ? <Txt muted>{lessonName(l)}</Txt> : null}
       {cancel ? (
         <>
           <Txt variant="label">
@@ -226,7 +226,7 @@ function ChangeRequestCard({
             {conflicts.map((c) => (
               <Chip
                 key={c.id}
-                label={`${fmtRange(c.startMin, c.durationMin)} · ${c.clientName || t('noClient')}`}
+                label={`${fmtRange(c.startMin, c.durationMin)} · ${lessonName(c) || t('noClient')}`}
                 onPress={() => router.push({ pathname: '/book', params: { id: c.id } })}
               />
             ))}

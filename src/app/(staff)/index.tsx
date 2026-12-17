@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { ClientProfileInfo } from '@/components/client-profile';
+import { LessonPersonInfo } from '@/components/client-profile';
 import { ContactPhone } from '@/components/contact-phone';
 import { LessonAudit } from '@/components/lesson-audit';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
@@ -17,6 +17,7 @@ import {
   useWorkSchedules,
 } from '@/lib/hooks';
 import { fmtDayLong, fmtRange, fmtTime, monthRange, todayISO } from '@/lib/time';
+import { lessonWho } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
 /**
@@ -115,11 +116,7 @@ export default function Schedule() {
               title={tr('schedule_empty')}
               text={tr('schedule_emptyHint')}
             />
-          ) : (
-            <Txt variant="caption" muted>
-              {tr('edit_tapToEdit')}
-            </Txt>
-          )}
+          ) : null}
           {active.map((l) => (
             <Pressable
               key={l.id}
@@ -133,7 +130,7 @@ export default function Schedule() {
                   <StatusBadge status={l.status} />
                 </Row>
                 <Txt variant="label">
-                  {l.clientName || tr('noClient')}{' '}
+                  {lessonWho(l) || tr('noClient')}{' '}
                   {l.participants > 1 ? `· ${tr('people', { n: l.participants })}` : ''}
                 </Txt>
                 <Txt muted>
@@ -148,14 +145,7 @@ export default function Schedule() {
                     <ContactPhone phone={l.clientPhone} whatsapp={l.clientWhatsApp} kind="link" />
                   </View>
                 ) : null}
-                <ClientProfileInfo
-                  level={l.clientLevel}
-                  ageGroup={l.clientAge}
-                  lang={l.clientLang}
-                  phone={l.clientPhone}
-                  notes={l.clientNotes}
-                  showMissingLang
-                />
+                <LessonPersonInfo lesson={l} />
                 <LessonAudit lesson={l} staff={staff} />
               </Card>
             </Pressable>

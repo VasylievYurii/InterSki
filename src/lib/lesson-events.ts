@@ -2,6 +2,7 @@ import { phoneMatches } from './phone';
 import {
   fullName,
   lessonInstructorIds,
+  lessonName,
   type Lesson,
   type LessonChange,
   type UserProfile,
@@ -171,7 +172,7 @@ export function eventMatches(e: LessonEvent, search: string, scope: SearchScope)
   const q = fold(search.trim());
   if (!q) return true;
   const has = (s: string) => fold(s).includes(q);
-  const client = () => has(e.lesson.clientName) || phoneMatches(e.lesson.clientPhone, q);
+  const client = () => has(lessonName(e.lesson)) || phoneMatches(e.lesson.clientPhone, q);
   const instructor = () => has(e.lesson.instructorName) || (!e.byStaff && has(e.byName));
   const admin = () => e.byStaff && has(e.byName);
   if (scope === 'client') return client();

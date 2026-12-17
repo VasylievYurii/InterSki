@@ -18,7 +18,7 @@ import {
   seasonRange,
   todayISO,
 } from '@/lib/time';
-import { fullName, lessonInstructorIds, type Lesson, type UserProfile } from '@/lib/types';
+import { fullName, lessonInstructorIds, lessonName, type Lesson, type UserProfile } from '@/lib/types';
 import { useTheme } from '@/theme';
 
 /** One instructor's lessons and earnings in the shown period. */
@@ -269,7 +269,7 @@ export default function Stats() {
             <View style={{ gap: 2 }}>
               {s.lessons.map((l) => (
                 <Txt key={l.id} variant="caption" muted>
-                  {fmtRange(l.startMin, l.durationMin)} · {l.clientName || t('noClient')} ·{' '}
+                  {fmtRange(l.startMin, l.durationMin)} · {lessonName(l) || t('noClient')} ·{' '}
                   {l.price} lei → {lessonPay(l, s.percent)} lei
                 </Txt>
               ))}
