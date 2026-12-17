@@ -154,6 +154,7 @@ export default function Schedule() {
                   lang={l.clientLang}
                   phone={l.clientPhone}
                   notes={l.clientNotes}
+                  showMissingLang
                 />
                 <LessonAudit lesson={l} staff={staff} />
               </Card>

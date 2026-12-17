@@ -99,8 +99,8 @@ export function ClientLanguagePicker({
 
 /**
  * "Child · Beginner", the lesson language, the country of the phone number and the notes, as the
- * instructor and staff see them. Only staff are told that the language is not set: they are the
- * ones who can set it. Renders nothing when there is nothing to show.
+ * instructor and staff see them. A language that isn't set is left out, except where
+ * `showMissingLang` asks for it. Renders nothing when there is nothing to show.
  */
 export function ClientProfileInfo({
   level,
@@ -110,6 +110,7 @@ export function ClientProfileInfo({
   notes,
   color,
   big = false,
+  showMissingLang = false,
 }: {
   level?: SkiLevel | null;
   ageGroup?: AgeGroup | null;
@@ -119,6 +120,8 @@ export function ClientProfileInfo({
   color?: string;
   /** Instructor screen: label-size text, readable outdoors. */
   big?: boolean;
+  /** Staff's lesson cards: say "not set", so that they set it before the lesson. */
+  showMissingLang?: boolean;
 }) {
   const { t, lang: appLang } = useI18n();
   const country = phone ? phoneCountry(phone, appLang) : null;
@@ -126,7 +129,7 @@ export function ClientProfileInfo({
     Boolean,
   );
   // With a phone there is a client, so the language can be missing.
-  const showLang = !!lang || (!!phone && !big);
+  const showLang = !!lang || (!!phone && showMissingLang);
   if (!tags.length && !notes && !country && !showLang) return null;
   return (
     <View style={{ gap: 2 }}>

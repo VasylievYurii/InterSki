@@ -233,6 +233,7 @@ function LessonCard({ lesson: l }: { lesson: Lesson }) {
           lang={l.clientLang}
           phone={l.clientPhone}
           notes={l.clientNotes}
+          showMissingLang
         />
       </Card>
     </Pressable>
