@@ -69,12 +69,16 @@ export type UserProfile = {
    */
   owner?: boolean;
   pushTokens?: string[];
+  /** Android phones among pushTokens, reached through Firebase directly (functions/src/push.ts). */
+  fcmPhones?: FcmPhone[];
   language?: Lang;
   /** Presence, written by the app itself (see lib/presence.ts). */
   online?: boolean;
   /** Firestore Timestamp; null for a moment while the server fills it in. */
   lastSeenAt?: { toMillis: () => number } | null;
 };
+
+export type FcmPhone = { expo: string; fcm: string };
 
 /** How well the client skis or rides, so the instructor knows where to start. */
 export type SkiLevel = 'first' | 'beginner' | 'intermediate' | 'advanced';

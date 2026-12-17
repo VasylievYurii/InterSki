@@ -30,6 +30,7 @@ import { whatsappOf } from './phone';
 import {
   instructorsCopy,
   type Client,
+  type FcmPhone,
   type Lang,
   type LessonAction,
   type LessonChange,
@@ -494,7 +495,7 @@ export async function createStaffAccount(params: {
 
 export function updateStaff(
   id: string,
-  patch: Partial<Omit<UserProfile, 'id' | 'owner' | 'pushTokens' | 'online' | 'lastSeenAt'>>,
+  patch: Partial<Omit<UserProfile, 'id' | 'owner' | 'pushTokens' | 'fcmPhones' | 'online' | 'lastSeenAt'>>,
 ) {
   return updateDoc(doc(db, 'users', id), patch);
 }
@@ -510,9 +511,17 @@ export function savePushToken(token: string) {
   return updateDoc(doc(db, 'users', uid()), { pushTokens: arrayUnion(token) });
 }
 
+/** An Android phone's Firebase token, next to the Expo one saved by savePushToken. */
+export function saveFcmPhone(phone: FcmPhone) {
+  return updateDoc(doc(db, 'users', uid()), { fcmPhones: arrayUnion(phone) });
+}
+
 /** Signing out: this phone stops getting the user's notifications. */
-export function removePushToken(token: string) {
-  return updateDoc(doc(db, 'users', uid()), { pushTokens: arrayRemove(token) });
+export function removePushToken(token: string, phone: FcmPhone | null) {
+  return updateDoc(doc(db, 'users', uid()), {
+    pushTokens: arrayRemove(token),
+    ...(phone ? { fcmPhones: arrayRemove(phone) } : {}),
+  });
 }
 
 /** The signed-in user's UI language. */

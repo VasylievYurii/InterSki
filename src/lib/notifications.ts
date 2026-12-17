@@ -6,7 +6,8 @@ import { Platform } from 'react-native';
 
 import type { Translate } from '@/i18n';
 
-import { removePushToken, savePushToken } from './api';
+import { removePushToken, saveFcmPhone, savePushToken } from './api';
+import type { FcmPhone } from './types';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -19,6 +20,8 @@ Notifications.setNotificationHandler({
 
 /** This device's token, once registered. */
 let myToken: string | null = null;
+/** The same on Android, with the Firebase token, once saved. */
+let myFcmPhone: FcmPhone | null = null;
 
 /**
  * Asks for permission, gets this device's Expo push token and stores it on the
@@ -50,9 +53,22 @@ export async function registerForPush(t: Translate): Promise<{ ok: true } | { ok
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
     myToken = data;
     await savePushToken(data);
+    if (Platform.OS === 'android') await registerFcm(data);
     return { ok: true };
   } catch (e) {
     return { ok: false, reason: String(e) };
+  }
+}
+
+/** Without it pushes still come, through Expo, only with no "Call" button. */
+async function registerFcm(expo: string) {
+  try {
+    const { data } = await Notifications.getDevicePushTokenAsync();
+    const phone = { expo, fcm: String(data) };
+    await saveFcmPhone(phone);
+    myFcmPhone = phone;
+  } catch (e) {
+    console.warn('firebase token', e);
   }
 }
 
@@ -60,8 +76,10 @@ export async function registerForPush(t: Translate): Promise<{ ok: true } | { ok
 export async function unregisterPush() {
   if (!myToken) return;
   const token = myToken;
+  const phone = myFcmPhone;
   myToken = null;
-  await removePushToken(token);
+  myFcmPhone = null;
+  await removePushToken(token, phone);
 }
 
 /** Same id as CALL_CATEGORY in functions/src/push.ts. */

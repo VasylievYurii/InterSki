@@ -8,6 +8,7 @@ import {
   ClientProfilePicker,
   type ClientProfile,
 } from '@/components/client-profile';
+import { ConfirmButton } from '@/components/confirm-button';
 import { goBack } from '@/components/header-back';
 import { ContactPhone } from '@/components/contact-phone';
 import { LessonAudit } from '@/components/lesson-audit';
@@ -787,7 +788,21 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         disabled={!canSave}
       />
       {lesson && lesson.status !== 'cancelled' ? (
-        <Button title={t('edit_cancelLesson')} kind="danger" onPress={cancel} disabled={busy} />
+        <ConfirmButton
+          title={t('edit_cancelLesson')}
+          question={t('edit_cancelAsk', {
+            lesson: [
+              lesson.clientName,
+              `${dayLabel(lesson.date)}, ${fmtRange(lesson.startMin, lesson.durationMin)}`,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          })}
+          yes={t('edit_cancelYes')}
+          onConfirm={cancel}
+          disabled={busy}
+          testID="cancel-lesson"
+        />
       ) : null}
 
       {lesson?.seriesId ? <SeriesInfo lesson={lesson} /> : null}
@@ -1038,13 +1053,15 @@ function SeriesInfo({ lesson }: { lesson: Lesson }) {
       <ErrorText text={error ?? series.error} />
       {/* For this lesson alone there is "Cancel lesson" above. */}
       {ahead.some((l) => l.id !== lesson.id) ? (
-        <Button
+        <ConfirmButton
           title={t(ahead.length === series.data.length ? 'series_cancelAll' : 'series_cancelRest', {
             n: ahead.length,
           })}
-          kind="danger"
-          onPress={cancelAll}
+          question={t('series_cancelAsk', { days: ahead.map((l) => dayLabel(l.date)).join(', ') })}
+          yes={t('series_cancelYes')}
+          onConfirm={cancelAll}
           loading={busy}
+          testID="cancel-series"
         />
       ) : null}
     </>

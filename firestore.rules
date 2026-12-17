@@ -72,7 +72,7 @@ service cloud.firestore {
             && (!isOwnerDoc() || request.auth.uid == uid))
         || (signedIn() && request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys()
-                 .hasOnly(['pushTokens', 'language', 'online', 'lastSeenAt']));
+                 .hasOnly(['pushTokens', 'fcmPhones', 'language', 'online', 'lastSeenAt']));
     }
 
     // Clients (names, phones, spend) are visible to staff only.

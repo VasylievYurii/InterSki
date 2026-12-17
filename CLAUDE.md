@@ -11,6 +11,8 @@
   for gloves). Brand: navy #05151b, lime #d7ff00, font Archivo (from interski.ro). Keep instructor UI glanceable.
 - Firebase JS SDK (works in Expo Go and web). `src/lib/firebase.native.ts` vs `firebase.ts` for auth persistence.
 - Push: Cloud Functions in `functions/` send via Expo Push Service (a phone's token is removed on sign-out); needs Blaze plan, EAS projectId, dev build.
+  Android phones get a data-only message straight from Firebase (`users/{uid}.fcmPhones`, `functions/src/push.ts`), with
+  Expo as the fallback: a push drawn by Android itself has no "Call" button, and its tap is lost if the app was unloaded.
 - UI is English + Romanian: strings in `src/i18n/en.ts` / `ro.ts` (ro typed against en keys), `useI18n()` gives
   `t`, `locale`, `setLang`. Language is per user in `users/{uid}.language` (Settings screen); push texts in
   `functions/` follow it. Never inline UI strings. Prices from interski.ro in `src/constants/pricing.ts`.
