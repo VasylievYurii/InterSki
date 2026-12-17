@@ -21,7 +21,7 @@ const KINDS = [
 const PAGE = 30;
 
 /**
- * `/messages`: what staff told an instructor about their lessons (Settings → Messages).
+ * `/messages`: what staff told an instructor about their lessons (the bell in their header).
  * Built from the history of the lessons they can read, so a lesson given to someone else
  * takes its messages with it.
  */

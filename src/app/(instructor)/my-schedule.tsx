@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ClientProfileInfo } from '@/components/client-profile';
 import { ContactPhone } from '@/components/contact-phone';
@@ -35,6 +35,37 @@ import {
 import { CANCEL_REASONS, lessonInstructorIds, type CancelReason, type Lesson } from '@/lib/types';
 import { monthOf, workOn, worksAt, workText, type DayWork } from '@/lib/work-schedule';
 import { space, useTheme } from '@/theme';
+
+/** An icon in the header: as tall as the other targets, narrow enough for three on a small phone. */
+function HeaderIcon({
+  icon,
+  label,
+  onPress,
+  testID,
+}: {
+  icon: ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  onPress: () => void;
+  testID: string;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={testID}
+      style={({ pressed }) => ({
+        width: 52,
+        minHeight: t.touch,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: pressed ? 0.6 : 1,
+      })}>
+      <Ionicons name={icon} size={28} color={t.text} />
+    </Pressable>
+  );
+}
 
 /**
  * Instructor's only screen. Built for outside: dark background, huge type,
@@ -88,14 +119,19 @@ export default function MySchedule() {
   return (
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Logo height={36} />
+        <Logo height={30} />
         <Row style={{ gap: 0, flexWrap: 'nowrap' }}>
           <WeatherButton color={t.text} />
-          <Button
-            title={tr('settings')}
-            kind="ghost"
+          <HeaderIcon
+            icon="notifications-outline"
+            label={tr('messages_title')}
+            onPress={() => router.push('/messages')}
+            testID="open-messages"
+          />
+          <HeaderIcon
+            icon="settings-outline"
+            label={tr('settings')}
             onPress={() => router.push('/settings')}
-            style={{ paddingHorizontal: space.md }}
             testID="open-settings"
           />
         </Row>
