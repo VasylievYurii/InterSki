@@ -117,15 +117,41 @@ type ClientFields = Pick<
   | 'lang'
 >;
 
+const signed = (a: { id: string; name: string }) => ({
+  updatedBy: a.id,
+  updatedByName: a.name,
+  updatedAt: serverTimestamp(),
+});
+
 /** Staff edits a client; the change is signed like lesson edits. */
 export async function updateClient(id: string, patch: Partial<ClientFields>) {
   const a = await actor();
-  return updateDoc(doc(db, 'clients', id), {
-    ...patch,
-    updatedBy: a.id,
-    updatedByName: a.name,
-    updatedAt: serverTimestamp(),
-  });
+  return updateDoc(doc(db, 'clients', id), { ...patch, ...signed(a) });
+}
+
+/**
+ * Puts two clients in one group ("Booked together"). If the other one already has a group, its
+ * people come along. `all` is the clients list.
+ */
+export async function linkClients(a: Client, b: Client, all: Client[]) {
+  const by = await actor();
+  const groupId = a.groupId ?? b.groupId ?? doc(collection(db, 'clients')).id;
+  const ids = new Set([a.id, b.id]);
+  if (b.groupId) all.filter((c) => c.groupId === b.groupId).forEach((c) => ids.add(c.id));
+  const batch = writeBatch(db);
+  for (const id of ids) batch.update(doc(db, 'clients', id), { groupId, ...signed(by) });
+  return batch.commit();
+}
+
+/** Takes one client out of their group. A group of one is no group, so the last one leaves too. */
+export async function unlinkClient(c: Client, group: Client[]) {
+  const by = await actor();
+  const rest = group.filter((x) => x.id !== c.id);
+  const batch = writeBatch(db);
+  for (const x of rest.length > 1 ? [c] : [c, ...rest]) {
+    batch.update(doc(db, 'clients', x.id), { groupId: deleteField(), ...signed(by) });
+  }
+  return batch.commit();
 }
 
 /** Their past lessons stay, with the copy of the name and phone each one keeps. */
