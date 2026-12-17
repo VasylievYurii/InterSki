@@ -18,6 +18,30 @@ Notifications.setNotificationHandler({
   }),
 });
 
+const CHANNEL = 'lessons';
+
+// Android: our pushes are data-only (functions/src/push.ts). The library draws them while the app
+// is in the background, but leaves them to us while it is open. The copy shown here is a local
+// notification, so it goes through the handler above and doesn't come back to this listener's `if`.
+if (Platform.OS === 'android') {
+  Notifications.addNotificationReceivedListener(({ request: { content, trigger } }) => {
+    const remote =
+      trigger && 'type' in trigger && trigger.type === 'push' && 'remoteMessage' in trigger
+        ? trigger.remoteMessage
+        : null;
+    if (!remote || remote.notification || !content.title) return;
+    Notifications.scheduleNotificationAsync({
+      content: {
+        title: content.title,
+        body: content.body,
+        data: content.data,
+        categoryIdentifier: content.categoryIdentifier ?? undefined,
+      },
+      trigger: { channelId: CHANNEL },
+    }).catch((e) => console.warn('show push', e));
+  });
+}
+
 /** This device's token, once registered. */
 let myToken: string | null = null;
 /** The same on Android, with the Firebase token, once saved. */
@@ -33,7 +57,7 @@ export async function registerForPush(t: Translate): Promise<{ ok: true } | { ok
   if (!Device.isDevice) return { ok: false, reason: t('push_deviceOnly') };
 
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('lessons', {
+    await Notifications.setNotificationChannelAsync(CHANNEL, {
       name: t('push_channel'),
       // eslint-disable-next-line import/namespace -- exported via `export *`; tsc resolves it
       importance: Notifications.AndroidImportance.MAX,
