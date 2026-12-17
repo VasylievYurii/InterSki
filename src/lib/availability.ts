@@ -26,6 +26,19 @@ export function isInstructorFree(
   );
 }
 
+/** Other lessons of the same instructors that this lesson would run into at `durationMin`. */
+export function lessonConflicts(lesson: Lesson, lessons: Lesson[], durationMin: number) {
+  const ids = lessonInstructorIds(lesson);
+  return lessons.filter(
+    (l) =>
+      l.id !== lesson.id &&
+      l.date === lesson.date &&
+      blocking(l) &&
+      lessonInstructorIds(l).some((id) => ids.includes(id)) &&
+      overlaps(l.startMin, l.durationMin, lesson.startMin, durationMin),
+  );
+}
+
 /** Whether the instructor's work schedule covers this time (hooks.ts useWorkSchedules). */
 export type Works = (id: string, date: string, startMin: number, durationMin: number) => boolean;
 

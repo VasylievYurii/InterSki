@@ -222,9 +222,12 @@ export async function updateLesson(
 }
 
 export const confirmLesson = (id: string) => updateLesson(id, { status: 'confirmed' }, 'confirmed');
-/** `declined` for an instructor's reservation, `cancelled` for a booked lesson. */
+/**
+ * `declined` for an instructor's reservation, `cancelled` for a booked lesson. Also closes
+ * the instructor's open request, if any: there is nothing left to answer.
+ */
 export const cancelLesson = (id: string, action: 'cancelled' | 'declined' = 'cancelled') =>
-  updateLesson(id, { status: 'cancelled' }, action);
+  updateLesson(id, { status: 'cancelled', changeRequest: null }, action);
 
 // ---------- Instructor change requests ----------
 

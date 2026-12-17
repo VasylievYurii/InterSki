@@ -17,7 +17,7 @@ import {
   withdrawLessonChange,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { isInstructorFree, slotStarts } from '@/lib/availability';
+import { isInstructorFree, lessonConflicts, slotStarts } from '@/lib/availability';
 import { useInstructorLessons, useMonthSchedule, useScheduleSettings } from '@/lib/hooks';
 import { sizeText } from '@/lib/lesson-size';
 import { onNotificationOpened, registerForPush } from '@/lib/notifications';
@@ -291,7 +291,7 @@ function DayTimeline({
                 </Txt>
               ) : null}
               {/* Only the lead instructor asks for changes (firestore.rules). */}
-              {covering.instructorId === profile?.id ? <ChangePanel lesson={covering} /> : null}
+              {covering.instructorId === profile?.id ? <ChangePanel lesson={covering} dayLessons={lessons} /> : null}
             </Card>
           );
         }
@@ -358,7 +358,7 @@ const HOUR_CHOICES = [60, 120, 180, 240];
  * Instructor asks to change the hours or group size of their lesson, or to cancel
  * it with a reason. The lesson stays as it is until staff approves the request.
  */
-function ChangePanel({ lesson }: { lesson: Lesson }) {
+function ChangePanel({ lesson, dayLessons }: { lesson: Lesson; dayLessons: Lesson[] }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const [mode, setMode] = useState<'closed' | 'change' | 'cancel'>('closed');
@@ -470,6 +470,8 @@ function ChangePanel({ lesson }: { lesson: Lesson }) {
   const hours = HOUR_CHOICES.includes(lesson.durationMin)
     ? HOUR_CHOICES
     : [...HOUR_CHOICES, lesson.durationMin].sort((a, b) => a - b);
+  const overlapping =
+    duration > lesson.durationMin ? lessonConflicts(lesson, dayLessons, duration) : [];
   const same = duration === lesson.durationMin && people === lesson.participants;
   return (
     <View style={{ gap: space.md }}>
@@ -484,6 +486,13 @@ function ChangePanel({ lesson }: { lesson: Lesson }) {
           />
         ))}
       </Row>
+      {overlapping.length ? (
+        <Txt variant="label" color={t.warning}>
+          {tr('me_changeOverlap', {
+            value: overlapping.map((l) => fmtRange(l.startMin, l.durationMin)).join(', '),
+          })}
+        </Txt>
+      ) : null}
       <Txt variant="label">{tr('me_changePeople')}</Txt>
       <Row style={{ alignItems: 'center' }}>
         <Button

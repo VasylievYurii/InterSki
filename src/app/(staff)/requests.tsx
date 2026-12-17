@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { ContactPhone } from '@/components/contact-phone';
@@ -13,9 +14,11 @@ import {
   declineLessonChange,
   priceAfterChange,
 } from '@/lib/api';
+import { lessonConflicts } from '@/lib/availability';
 import {
   useChangeRequests,
   useInstructorLessons,
+  useLessonsOnDate,
   usePendingLessons,
   usePendingScheduleRequests,
   useStaff,
@@ -23,8 +26,9 @@ import {
 import { sizeText } from '@/lib/lesson-size';
 import { whatsappOf } from '@/lib/phone';
 import { fmtDayLong, fmtRange } from '@/lib/time';
-import type { UserProfile } from '@/lib/types';
+import type { Lesson, UserProfile } from '@/lib/types';
 import { worksAt, type ScheduleRequest } from '@/lib/work-schedule';
+import { useTheme } from '@/theme';
 
 /** Requests waiting for an answer, or the history of every request and lesson change. */
 export default function Requests() {
@@ -98,52 +102,9 @@ function WaitingRequests() {
           </Txt>
         </>
       ) : null}
-      {changes.data.map((l) => {
-        const ask = l.changeRequest!;
-        const price = ask.kind === 'cancel' ? l.price : priceAfterChange(l, ask);
-        return (
-          <Card key={l.id}>
-            <Txt variant="heading">{l.instructorName}</Txt>
-            <CallInstructor user={person(l.instructorId)} />
-            <Txt variant="label" style={{ textTransform: 'capitalize' }}>
-              {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
-            </Txt>
-            {l.clientName ? <Txt muted>{l.clientName}</Txt> : null}
-            {ask.kind === 'cancel' ? (
-              <>
-                <Txt variant="label">
-                  {t('requests_cancelAsk', { reason: t(`cancel_${ask.reason ?? 'other'}`) })}
-                </Txt>
-                {ask.note ? <Txt muted>{ask.note}</Txt> : null}
-              </>
-            ) : (
-              <>
-                <Txt>{t('requests_changeFrom', { value: sizeText(l, t) })}</Txt>
-                <Txt variant="label">
-                  {t('requests_changeTo', {
-                    value: sizeText(ask, t),
-                  })}
-                </Txt>
-                {price !== l.price ? (
-                  <Txt muted>{t('requests_changePrice', { from: l.price, to: price })}</Txt>
-                ) : null}
-              </>
-            )}
-            <Row>
-              <Button
-                title={ask.kind === 'cancel' ? t('requests_approveCancel') : t('requests_approve')}
-                kind={ask.kind === 'cancel' ? 'danger' : 'primary'}
-                onPress={() => run(() => approveLessonChange(l))}
-              />
-              <Button
-                title={t('requests_decline')}
-                kind={ask.kind === 'cancel' ? 'secondary' : 'danger'}
-                onPress={() => run(() => declineLessonChange(l.id))}
-              />
-            </Row>
-          </Card>
-        );
-      })}
+      {changes.data.map((l) => (
+        <ChangeRequestCard key={l.id} lesson={l} instructor={person(l.instructorId)} run={run} />
+      ))}
 
       {pending.data.length && (changes.data.length || schedules.data.length) ? (
         <Txt variant="heading">{t('requests_reservations')}</Txt>
@@ -179,6 +140,83 @@ function WaitingRequests() {
 function CallInstructor({ user }: { user: UserProfile | undefined }) {
   if (!user) return null;
   return <ContactPhone phone={user.phone ?? ''} whatsapp={whatsappOf(user)} kind="link" />;
+}
+
+/** With the lessons a longer one would run into, so staff can move them before approving. */
+function ChangeRequestCard({
+  lesson: l,
+  instructor,
+  run,
+}: {
+  lesson: Lesson;
+  instructor: UserProfile | undefined;
+  run: (fn: () => Promise<unknown>) => void;
+}) {
+  const { t, locale } = useI18n();
+  const th = useTheme();
+  const day = useLessonsOnDate(l.date);
+  const ask = l.changeRequest;
+  if (!ask) return null;
+  const cancel = ask.kind === 'cancel';
+  const price = cancel ? l.price : priceAfterChange(l, ask);
+  const longer = !cancel && ask.durationMin > l.durationMin;
+  const conflicts = longer ? lessonConflicts(l, day.data, ask.durationMin) : [];
+  return (
+    <Card>
+      <Txt variant="heading">{l.instructorName}</Txt>
+      <CallInstructor user={instructor} />
+      <Txt variant="label" style={{ textTransform: 'capitalize' }}>
+        {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
+      </Txt>
+      {l.clientName ? <Txt muted>{l.clientName}</Txt> : null}
+      {cancel ? (
+        <>
+          <Txt variant="label">
+            {t('requests_cancelAsk', { reason: t(`cancel_${ask.reason ?? 'other'}`) })}
+          </Txt>
+          {ask.note ? <Txt muted>{ask.note}</Txt> : null}
+        </>
+      ) : (
+        <>
+          <Txt>{t('requests_changeFrom', { value: sizeText(l, t) })}</Txt>
+          <Txt variant="label">{t('requests_changeTo', { value: sizeText(ask, t) })}</Txt>
+          {price !== l.price ? (
+            <Txt muted>{t('requests_changePrice', { from: l.price, to: price })}</Txt>
+          ) : null}
+        </>
+      )}
+      {longer ? <ErrorText text={day.error} /> : null}
+      {conflicts.length ? (
+        <>
+          <Txt variant="label" color={th.danger}>
+            {t('requests_conflict')}
+          </Txt>
+          <Row>
+            {conflicts.map((c) => (
+              <Chip
+                key={c.id}
+                label={`${fmtRange(c.startMin, c.durationMin)} · ${c.clientName || t('noClient')}`}
+                onPress={() => router.push({ pathname: '/book', params: { id: c.id } })}
+              />
+            ))}
+          </Row>
+        </>
+      ) : null}
+      <Row>
+        <Button
+          title={cancel ? t('requests_approveCancel') : t('requests_approve')}
+          kind={cancel ? 'danger' : 'primary'}
+          disabled={longer && day.loading}
+          onPress={() => run(() => approveLessonChange(l))}
+        />
+        <Button
+          title={t('requests_decline')}
+          kind={cancel ? 'secondary' : 'danger'}
+          onPress={() => run(() => declineLessonChange(l.id))}
+        />
+      </Row>
+    </Card>
+  );
 }
 
 /** With the lessons already booked at the times the instructor wants off, so staff can move them. */

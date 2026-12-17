@@ -50,6 +50,7 @@ import {
   fmtRange,
   fmtTime,
   monthRange,
+  nowMin,
   todayISO,
 } from '@/lib/time';
 import {
@@ -90,6 +91,8 @@ const names = (list: UserProfile[]) =>
     .slice(0, 3)
     .map((i) => i.firstName)
     .join(', ') + (list.length > 3 ? ` +${list.length - 3}` : '');
+
+const isActive = (p: UserProfile) => p.active && p.role === 'instructor';
 
 /** `/book` books a new lesson; `/book?id=…` edits an existing one. */
 export default function BookRoute() {
@@ -228,7 +231,8 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       startMin === null ? [] : freeOnDates(pool, dayData, dates, startMin, durationMin, dayTimes),
     [pool, dayData, dates, startMin, durationMin, dayTimes],
   );
-  const pickedList = instructorIds.flatMap((id) => instructors.filter((i) => i.id === id));
+  // From the whole team: someone on the lesson may be disabled or no longer an instructor.
+  const pickedList = instructorIds.flatMap((id) => staff.filter((i) => i.id === id));
   const picked = pickedList[0];
   const offNow =
     startMin === null
@@ -255,7 +259,17 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
             ),
           }));
   // Nobody fits, or a chosen instructor doesn't: offer alternatives.
-  const stuck = free.length === 0 || pickedBusy.length > 0;
+  const stuck =
+    free.length === 0 || pickedBusy.filter((b) => isActive(b.instructor)).length > 0;
+  // Edited without leaving its own time, a lesson may keep whoever is on it already, so a
+  // disabled instructor doesn't block other changes.
+  const mayKeep = (id: string) =>
+    !!lesson &&
+    startMin !== null &&
+    date === lesson.date &&
+    startMin >= lesson.startMin &&
+    startMin + durationMin <= lesson.startMin + lesson.durationMin &&
+    lessonInstructorIds(lesson).includes(id);
   const suggestions = useMemo(
     () =>
       startMin === null || lessons.loading || schedules.loading || !stuck
@@ -278,6 +292,12 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
     lesson && !DURATIONS.includes(lesson.durationMin)
       ? [...DURATIONS, lesson.durationMin].sort((a, b) => a - b)
       : DURATIONS;
+  // A lesson at list price follows its new length; an agreed price stays, with the list price
+  // shown next to it (same rule as priceAfterChange in api.ts).
+  const pickDuration = (d: number) => {
+    if (lesson && Number(price) === suggestedPrice(participants, durationMin)) setPriceText(null);
+    setDurationMin(d);
+  };
   // Moving a lesson keeps its instructor; saving checks they are still free.
   const resetInstructor = () => {
     if (!editing && !onlyId) setInstructorIds([]);
@@ -340,8 +360,12 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
 
   const save = async () => {
     if (startMin === null) return;
-    if (instructorIds.some((id) => !free.some((i) => i.id === id))) {
-      setError(t('book_instructorBusy'));
+    const blocked = instructorIds.find((id) => !free.some((i) => i.id === id) && !mayKeep(id));
+    if (blocked) {
+      const gone = pickedList.find((i) => i.id === blocked && !isActive(i));
+      setError(
+        gone ? t('book_pickedInactive', { name: fullName(gone) }) : t('book_instructorBusy'),
+      );
       return;
     }
     setBusy(true);
@@ -364,11 +388,13 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       if (c) c = clients.data.find((x) => x.id === c?.id) ?? c;
       const who = instructorsCopy(pickedList);
       if (lesson) {
+        // The team list isn't complete (still loading): leave the same instructors as they are.
+        const unknown = pickedList.length < instructorIds.length;
         const next: Partial<LessonInput> = {
           date,
           startMin,
           durationMin,
-          ...who,
+          ...(unknown ? {} : who),
           discipline,
           participants,
           price: Number(price),
@@ -453,7 +479,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       </Row>
       <Row>
         {durations.map((d) => (
-          <Chip key={d} label={t('hours', { n: d / 60 })} selected={d === durationMin} onPress={() => setDurationMin(d)} />
+          <Chip key={d} label={t('hours', { n: d / 60 })} selected={d === durationMin} onPress={() => pickDuration(d)} />
         ))}
       </Row>
       {editing ? null : (
@@ -567,6 +593,13 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         keyboardType="numeric"
         onChangeText={setPriceText}
       />
+      {lesson &&
+      durationMin !== lesson.durationMin &&
+      Number(price) !== suggestedPrice(participants, durationMin) ? (
+        <Txt variant="caption" muted>
+          {t('book_listPrice', { sum: suggestedPrice(participants, durationMin) })}
+        </Txt>
+      ) : null}
       {series && Number(price) > 0 ? (
         <Txt variant="caption" muted>
           {t('book_total', { n: dates.length, sum: Number(price) * dates.length })}
@@ -647,13 +680,31 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         ? pickedBusy.map((b) => (
             <ErrorText
               key={b.instructor.id}
-              text={t('book_pickedBusy', {
-                name: fullName(b.instructor),
-                days: b.days.map(dayLabel).join(', '),
-              })}
+              text={
+                isActive(b.instructor)
+                  ? t('book_pickedBusy', {
+                      name: fullName(b.instructor),
+                      days: b.days.map(dayLabel).join(', '),
+                    })
+                  : t('book_pickedInactive', { name: fullName(b.instructor) })
+              }
             />
           ))
         : null}
+      {/* They aren't among the free ones above, so this is where they are taken off. */}
+      {!onlyId && pickedBusy.length ? (
+        <Row>
+          {pickedBusy.map(({ instructor: i }) => (
+            <Chip
+              key={i.id}
+              label={`${fullName(i)}  ✕`}
+              selected
+              onPress={() => toggleInstructor(i.id)}
+              testID={`remove-instructor-${i.id}`}
+            />
+          ))}
+        </Row>
+      ) : null}
       {onlyId ? (
         <Button
           title={t('book_allInstructors')}
@@ -890,6 +941,12 @@ function Option({ title, text, onPress }: { title: string; text: string; onPress
   );
 }
 
+/** Not started yet. Lessons already taught stay: they count in the instructor's pay. */
+const isAhead = (l: Lesson) => {
+  const today = todayISO();
+  return l.date > today || (l.date === today && l.startMin > nowMin());
+};
+
 /** Editing one lesson of a series: where it sits, and cancelling the rest in one go. */
 function SeriesInfo({ lesson }: { lesson: Lesson }) {
   const { t } = useI18n();
@@ -898,12 +955,13 @@ function SeriesInfo({ lesson }: { lesson: Lesson }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const open = series.data.filter((l) => l.status !== 'cancelled');
+  const ahead = open.filter(isAhead);
 
   const cancelAll = async () => {
     setBusy(true);
     setError(null);
     try {
-      await Promise.all(open.map((l) => cancelLesson(l.id)));
+      await Promise.all(open.filter(isAhead).map((l) => cancelLesson(l.id)));
       goBack();
     } catch (e) {
       setError(String(e));
@@ -922,9 +980,12 @@ function SeriesInfo({ lesson }: { lesson: Lesson }) {
           .join(' · ')}
       </Txt>
       <ErrorText text={error ?? series.error} />
-      {open.length > 1 ? (
+      {/* For this lesson alone there is "Cancel lesson" above. */}
+      {ahead.some((l) => l.id !== lesson.id) ? (
         <Button
-          title={t('series_cancelAll', { n: open.length })}
+          title={t(ahead.length === series.data.length ? 'series_cancelAll' : 'series_cancelRest', {
+            n: ahead.length,
+          })}
           kind="danger"
           onPress={cancelAll}
           loading={busy}

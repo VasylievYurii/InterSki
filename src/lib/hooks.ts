@@ -159,11 +159,20 @@ export function usePendingLessons() {
   return { ...live, data: useMemo(() => [...live.data].sort(byStart), [live.data]) };
 }
 
-/** Staff: lessons where an instructor asked to change hours or group size. */
+/**
+ * Staff: lessons where an instructor asked to change hours or group size, or to cancel.
+ * Lessons cancelled before cancelling closed the request (api.ts) may still carry one.
+ */
 export function useChangeRequests() {
   const q = query(collection(db, 'lessons'), where('changeRequest', '!=', null));
   const live = useLiveQuery<Lesson>(q, 'changeRequests');
-  return { ...live, data: useMemo(() => [...live.data].sort(byStart), [live.data]) };
+  return {
+    ...live,
+    data: useMemo(
+      () => live.data.filter((l) => l.status !== 'cancelled').sort(byStart),
+      [live.data],
+    ),
+  };
 }
 
 /**
