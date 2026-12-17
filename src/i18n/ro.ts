@@ -146,6 +146,7 @@ export const ro: Record<StringKey, string> = {
   level_beginner: 'Începător',
   level_intermediate: 'Intermediar',
   level_advanced: 'Avansat',
+  client_linked: 'Au rezervat împreună',
   client_lessons: 'Lecții ({n})',
   client_delete: 'Șterge clientul',
   client_deleteAsk: 'Ștergi definitiv clientul {name}? Datele de contact și notele vor fi eliminate din Clienți. Lecțiile trecute rămân în program și în statistici. Acțiunea nu poate fi anulată.',

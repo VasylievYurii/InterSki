@@ -12,7 +12,7 @@ import { StatusBadge } from '@/components/status-badge';
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { deleteClient, updateClient, updateLesson } from '@/lib/api';
-import { useClient, useClientLessons } from '@/lib/hooks';
+import { useClient, useClientLessons, useLinkedClients } from '@/lib/hooks';
 import { normalizePhone, optionalPhone, whatsappOf } from '@/lib/phone';
 import { fmtDayLong, fmtRange, todayISO } from '@/lib/time';
 import { clientCopy, fullName, isValidEmail, type Client, type Lesson } from '@/lib/types';
@@ -200,6 +200,8 @@ function ClientForm({
         <Button title={t('edit_save')} onPress={save} loading={busy} disabled={!canSave} />
       </Card>
 
+      <LinkedClients client={client} />
+
       <DeleteSection
         lessons={lessons}
         title={t('client_delete')}
@@ -238,5 +240,31 @@ function ClientForm({
         </Pressable>
       ))}
     </Screen>
+  );
+}
+
+/** Who else was booked with this client; a tap opens their card. */
+function LinkedClients({ client }: { client: Client }) {
+  const { t } = useI18n();
+  const linked = useLinkedClients(client);
+  if (linked.data.length === 0 && !linked.error) return null;
+  return (
+    <>
+      <Txt variant="heading">{t('client_linked')}</Txt>
+      <ErrorText text={linked.error} />
+      {linked.data.map((c) => (
+        <Pressable
+          key={c.id}
+          accessibilityRole="link"
+          testID={`linked-${c.id}`}
+          onPress={() => router.push({ pathname: '/client', params: { id: c.id } })}
+          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+          <Card>
+            <Txt variant="label">{fullName(c)}</Txt>
+            <Txt muted>{c.phone}</Txt>
+          </Card>
+        </Pressable>
+      ))}
+    </>
   );
 }

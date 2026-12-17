@@ -13,6 +13,7 @@ import { db } from './firebase';
 import { fromISODate } from './time';
 import {
   DEFAULT_SCHEDULE,
+  fullName,
   type Client,
   type Lesson,
   type ScheduleSettings,
@@ -231,6 +232,20 @@ export function useClients() {
     data: useMemo(
       () => [...live.data].sort((a, b) => a.lastName.localeCompare(b.lastName)),
       [live.data],
+    ),
+  };
+}
+
+/** Staff: the others in a client's group (see Client.groupId). */
+export function useLinkedClients({ id, groupId }: Pick<Client, 'id' | 'groupId'>) {
+  const q = groupId ? query(collection(db, 'clients'), where('groupId', '==', groupId)) : null;
+  const live = useLiveQuery<Client>(q, `group:${groupId ?? ''}`);
+  return {
+    ...live,
+    data: useMemo(
+      () =>
+        live.data.filter((c) => c.id !== id).sort((a, b) => fullName(a).localeCompare(fullName(b))),
+      [live.data, id],
     ),
   };
 }

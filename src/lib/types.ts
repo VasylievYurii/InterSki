@@ -108,6 +108,8 @@ export type Client = {
   lang?: TeachLang | null;
   /** For the instructor: copied onto the client's lessons. */
   notes?: string;
+  /** Same on everyone who was booked together (family, friends): their cards link to each other. */
+  groupId?: string;
   /** Last edit (Clients → tap a client). */
   updatedBy?: string;
   updatedByName?: string;

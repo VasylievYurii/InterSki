@@ -145,6 +145,7 @@ export const en = {
   level_beginner: 'Beginner',
   level_intermediate: 'Intermediate',
   level_advanced: 'Advanced',
+  client_linked: 'Booked together',
   client_lessons: 'Lessons ({n})',
   client_delete: 'Delete client',
   client_deleteAsk: "Delete {name} for good? Their contact details and notes will be removed from Clients. Past lessons stay in the schedule and in the statistics. This can't be undone.",
