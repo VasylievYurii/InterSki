@@ -204,7 +204,7 @@ export function useInstructorLessons(instructorId: string | undefined, from: str
   return { data, loading: a.loading || b.loading, error: a.error ?? b.error };
 }
 
-/** `everyone` also has deleted instructors: for names and pay of past lessons, never to pick from. */
+/** `everyone` also has deleted people: for names and pay of past lessons, never to pick from. */
 export function useStaff() {
   const live = useLiveQuery<UserProfile>(collection(db, 'users'), 'users');
   const everyone = useMemo(

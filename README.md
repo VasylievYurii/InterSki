@@ -23,7 +23,7 @@
 
 | Колекція | Поля |
 |---|---|
-| `users/{authUid}` | role (`admin`/`instructor`), firstName, lastName, phone, email, payPercent (частка інструктора, % від ціни уроку), active, deleted (видалений інструктор: контактів і входу немає, ім'я та payPercent лишаються для статистики), pushTokens, language (`en`/`ro`), online, lastSeenAt |
+| `users/{authUid}` | role (`admin`/`instructor`), firstName, lastName, phone, email, payPercent (частка інструктора, % від ціни уроку), active, deleted (видалений інструктор або адміністратор, власника видалити не можна: контактів і входу немає, ім'я та payPercent лишаються для статистики), pushTokens, language (`en`/`ro`), online, lastSeenAt |
 | `clients/{id}` | firstName, lastName, phone, email (необов'язково), notes |
 | `lessons/{id}` | date `YYYY-MM-DD`, startMin, durationMin, instructorId/Name, clientId/Name/Phone, discipline (`ski`/`snowboard`), participants, price (lei), status (`pending`/`confirmed`/`cancelled`), source (`admin`/`instructor`) |
 | `settings/schedule` | dayStartMin (540 = 09:00), dayEndMin (1020 = 17:00), slotMin (60) |

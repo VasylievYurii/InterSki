@@ -10,7 +10,7 @@ import { PhoneField } from '@/components/phone-field';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { deleteInstructor, sheetNameToSave, updateStaff } from '@/lib/api';
+import { deleteStaff, sheetNameToSave, updateStaff } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useInstructorLessons, useStaff, useWorkSchedules } from '@/lib/hooks';
 import { parsePercent } from '@/lib/percent';
@@ -315,7 +315,7 @@ function EditStaff({
         />
         <Button title={t('cancel')} kind="ghost" onPress={onDone} />
       </Row>
-      {/* Nobody can disable themselves or the owner (firestore.rules). */}
+      {/* Nobody can disable or delete themselves or the owner (firestore.rules). */}
       {!isMe && !u.owner ? (
         <Button
           title={u.active ? t('team_disable') : t('team_enable')}
@@ -327,14 +327,17 @@ function EditStaff({
           }
         />
       ) : null}
-      {!isMe && !u.owner && u.role === 'instructor' ? <DeleteInstructor user={u} /> : null}
+      {!isMe && !u.owner ? <DeleteStaff user={u} /> : null}
     </View>
   );
 }
 
-function DeleteInstructor({ user: u }: { user: UserProfile }) {
+/** An instructor or another admin; never yourself or the owner. */
+function DeleteStaff({ user: u }: { user: UserProfile }) {
   const { t } = useI18n();
   const today = todayISO();
+  const admin = u.role === 'admin';
+  // An admin can have lessons too, if they were an instructor before.
   const lessons = useInstructorLessons(u.id, today, addDays(today, 365));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -342,7 +345,7 @@ function DeleteInstructor({ user: u }: { user: UserProfile }) {
   const remove = () => {
     setBusy(true);
     setError(null);
-    deleteInstructor(u.id).catch((e) => {
+    deleteStaff(u.id).catch((e) => {
       setError(String(e));
       setBusy(false);
     });
@@ -350,14 +353,14 @@ function DeleteInstructor({ user: u }: { user: UserProfile }) {
   return (
     <DeleteSection
       lessons={lessons}
-      title={t('team_delete')}
-      question={t('team_deleteAsk', { name: fullName(u) })}
-      yes={t('team_deleteYes')}
+      title={t(admin ? 'team_deleteAdmin' : 'team_delete')}
+      question={t(admin ? 'team_deleteAdminAsk' : 'team_deleteAsk', { name: fullName(u) })}
+      yes={t(admin ? 'team_deleteAdminYes' : 'team_deleteYes')}
       blocked={(n, days) => t('team_deleteBlocked', { n, days })}
       onDelete={remove}
       busy={busy}
       error={error}
-      testID="delete-instructor"
+      testID="delete-staff"
     />
   );
 }

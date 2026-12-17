@@ -69,7 +69,7 @@ export type UserProfile = {
    */
   owner?: boolean;
   /**
-   * Staff deleted this instructor: no sign-in, no contact details, hidden everywhere. The name
+   * Staff deleted this person: no sign-in, no contact details, hidden everywhere. The name
    * and `payPercent` stay, because pay for past lessons is worked out from them (Statistics).
    */
   deleted?: boolean;

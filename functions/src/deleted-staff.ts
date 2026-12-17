@@ -1,6 +1,6 @@
 /**
- * Staff deleted an instructor in the app (users/{uid}.deleted, see deleteInstructor in
- * src/lib/api.ts): remove their sign-in too. The app can't delete someone else's login, and
+ * Staff deleted an instructor or another admin in the app (users/{uid}.deleted, see deleteStaff
+ * in src/lib/api.ts): remove their sign-in too. The app can't delete someone else's login, and
  * while it exists its email can't be used for a new account.
  */
 import { getAuth } from 'firebase-admin/auth';
@@ -12,7 +12,8 @@ export const removeDeletedLogin = onDocumentUpdated(
     const before = event.data?.before.data();
     const after = event.data?.after.data();
     if (before?.deleted === true || after?.deleted !== true) return;
-    if (after.owner === true || after.role !== 'instructor') return;
+    // Never the owner: the rules keep other staff out of that profile, this is the second lock.
+    if (before?.owner === true || after.owner === true) return;
     try {
       await getAuth().deleteUser(event.params.uid);
     } catch (e) {
