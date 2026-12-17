@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View, type ImageSourcePropType } from 'react-native';
 
 import { ContactPhone } from '@/components/contact-phone';
 import { DeleteSection } from '@/components/delete-section';
@@ -26,8 +26,19 @@ import {
 } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
+/** "Skier" and "shield-account" of Material Design Icons, as images: the whole font is 1.3 MB. */
+const ROLE_ICONS: Record<Role, ImageSourcePropType> = {
+  instructor: require('@/assets/images/role-instructor.png'),
+  admin: require('@/assets/images/role-admin.png'),
+};
+
+/** Instructors first, then admins, each by name. */
+const byRoleAndName = (a: UserProfile, b: UserProfile) =>
+  Number(a.role === 'admin') - Number(b.role === 'admin') || fullName(a).localeCompare(fullName(b));
+
 export default function Team() {
   const { t } = useI18n();
+  const th = useTheme();
   const { profile } = useAuth();
   const staff = useStaff();
   const now = useNow();
@@ -42,6 +53,12 @@ export default function Team() {
     !schedules.error &&
     schedules.workOn(u.id, today) === null;
   const [error, setError] = useState<string | null>(null);
+  /** Show only these; null = everyone. */
+  const [only, setOnly] = useState<Role | null>(null);
+  const shown = useMemo(
+    () => staff.data.filter((u) => !only || u.role === only).sort(byRoleAndName),
+    [staff.data, only],
+  );
 
   const onlineInstructors = useMemo(
     () => staff.instructors.filter((u) => u.active && presenceOf(u, now).online),
@@ -51,7 +68,21 @@ export default function Team() {
   return (
     <Screen edges={['left', 'right']}>
       <Row>
-        <Button title={t('team_addAccount')} onPress={() => router.push('/new-account')} />
+        <Button
+          title=""
+          icon={<Ionicons name="add" size={28} color={th.onPrimary} />}
+          accessibilityLabel={t('team_newAccount')}
+          onPress={() => router.push('/new-account')}
+          testID="add-account"
+        />
+        {(['instructor', 'admin'] as Role[]).map((r) => (
+          <RoleFilter
+            key={r}
+            role={r}
+            selected={only === r}
+            onPress={() => setOnly(only === r ? null : r)}
+          />
+        ))}
       </Row>
 
       <Card>
@@ -71,7 +102,7 @@ export default function Team() {
       </Card>
 
       <ErrorText text={staff.error ?? schedules.error ?? error} />
-      {staff.data.map((u) => (
+      {shown.map((u) => (
         <StaffCard
           key={u.id}
           user={u}
@@ -82,6 +113,45 @@ export default function Team() {
         />
       ))}
     </Screen>
+  );
+}
+
+/** Shows only one role in the list; a second tap shows everyone again. */
+function RoleFilter({
+  role,
+  selected,
+  onPress,
+}: {
+  role: Role;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { t } = useI18n();
+  const th = useTheme();
+  return (
+    <Pressable
+      testID={`filter-${role}`}
+      accessibilityRole="button"
+      accessibilityLabel={t(`team_only_${role}`)}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: th.touch,
+        minWidth: 64,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 2,
+        borderRadius: th.radius,
+        borderColor: selected ? th.accent : th.line,
+        backgroundColor: selected ? th.accent : th.surface,
+        opacity: pressed ? 0.75 : 1,
+      })}>
+      <Image
+        source={ROLE_ICONS[role]}
+        style={{ width: 28, height: 28 }}
+        tintColor={selected ? th.onAccent : th.text}
+      />
+    </Pressable>
   );
 }
 
