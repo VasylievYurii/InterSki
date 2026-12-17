@@ -3,6 +3,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import {
+  ClientLanguagePicker,
   ClientProfileInfo,
   ClientProfilePicker,
   type ClientProfile,
@@ -21,6 +22,7 @@ import {
   createClient,
   createLesson,
   createLessonSeries,
+  updateClient,
   updateLesson,
 } from '@/lib/api';
 import {
@@ -55,15 +57,18 @@ import {
 } from '@/lib/time';
 import {
   clientCopy,
+  DEFAULT_TEACH_LANGS,
   fullName,
   instructorsCopy,
   lessonInstructorIds,
   isValidEmail,
+  langCode,
   type Client,
   type Discipline,
   type Lesson,
   type LessonField,
   type LessonInput,
+  type TeachLang,
   type UserProfile,
 } from '@/lib/types';
 import { space, useTheme } from '@/theme';
@@ -91,6 +96,21 @@ const names = (list: UserProfile[]) =>
     .slice(0, 3)
     .map((i) => i.firstName)
     .join(', ') + (list.length > 3 ? ` +${list.length - 3}` : '');
+
+/** Place of the language among those the instructor teaches in; Infinity = doesn't. */
+const langRank = (p: UserProfile, lang: TeachLang) => {
+  const i = p.teachLangs?.indexOf(lang) ?? -1;
+  return i < 0 ? Infinity : i;
+};
+/** Who teaches in the language first, and of those, who prefers it most. */
+const byLanguage = (list: UserProfile[], lang: TeachLang | null) =>
+  lang
+    ? [...list].sort((a, b) => {
+        const x = langRank(a, lang);
+        const y = langRank(b, lang);
+        return x === y ? 0 : x - y;
+      })
+    : list;
 
 const isActive = (p: UserProfile) => p.active && p.role === 'instructor';
 
@@ -172,6 +192,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           phone: lesson.clientPhone,
           level: lesson.clientLevel ?? null,
           ageGroup: lesson.clientAge ?? null,
+          lang: lesson.clientLang ?? null,
           notes: lesson.clientNotes ?? '',
         }
       : null,
@@ -185,6 +206,14 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   });
   const [newOnWhatsApp, setNewOnWhatsApp] = useState(false);
   const [newProfile, setNewProfile] = useState<ClientProfile>({ level: null, ageGroup: null });
+  // Picked here, or as saved on the client (undefined = not touched).
+  const [pickedLang, setPickedLang] = useState<TeachLang | null | undefined>(undefined);
+  const savedLang = (clients.data.find((c) => c.id === client?.id) ?? client)?.lang ?? null;
+  const lang = pickedLang === undefined ? savedLang : pickedLang;
+  const chooseClient = (c: Client | null) => {
+    setClient(c);
+    setPickedLang(undefined);
+  };
   // Everyone teaching the lesson, lead first. A big group can have several instructors.
   const [instructorIds, setInstructorIds] = useState<string[]>(() =>
     lesson ? lessonInstructorIds(lesson) : params.instructor ? [params.instructor] : [],
@@ -223,8 +252,8 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
     [lessons.data, lesson, works],
   );
   const pool = useMemo(
-    () => (onlyId ? instructors.filter((i) => i.id === onlyId) : instructors),
-    [instructors, onlyId],
+    () => byLanguage(onlyId ? instructors.filter((i) => i.id === onlyId) : instructors, lang),
+    [instructors, onlyId, lang],
   );
   const free = useMemo(
     () =>
@@ -286,6 +315,13 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           }),
     [settings, pool, dayData, dates, startMin, durationMin, lastDate, dayTimes, lessons.loading, schedules.loading, stuck],
   );
+  // Languages somebody at the school teaches in come first in the picker.
+  const taughtLangs = instructors.flatMap((i) => (i.active ? (i.teachLangs ?? []) : []));
+  if (!taughtLangs.length) taughtLangs.push(...DEFAULT_TEACH_LANGS);
+  // Free instructors in the order to offer them: who hasn't chosen work days goes last.
+  const offered = [...free.filter((i) => !isNotSet(i)), ...notSet];
+  const speaking = lang ? offered.filter((i) => i.teachLangs?.includes(lang)) : [];
+  const others = offered.filter((i) => !speaking.includes(i));
   const series = dates.length > 1;
   const price = priceText ?? String(suggestedPrice(participants, durationMin));
   const durations =
@@ -381,11 +417,17 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           whatsapp: newWhatsApp ?? '',
           email: newClient.email.trim().toLowerCase(),
           ...newProfile,
+          lang,
         };
         c = { id: await createClient(data), ...data };
       }
       // The lesson keeps a copy of the client: take the current one from the clients list.
       if (c) c = clients.data.find((x) => x.id === c?.id) ?? c;
+      // Remembered on the client, so the next booking starts with it.
+      if (c && (c.lang ?? null) !== lang) {
+        await updateClient(c.id, { lang });
+        c = { ...c, lang };
+      }
       const who = instructorsCopy(pickedList);
       if (lesson) {
         // The team list isn't complete (still loading): leave the same instructors as they are.
@@ -449,6 +491,29 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       setError(String(e));
       setBusy(false);
     }
+  };
+
+  const instructorChip = (i: UserProfile) => {
+    const langs = i.teachLangs?.length ? ` · ${i.teachLangs.map(langCode).join(', ')}` : '';
+    const lead =
+      instructorIds.length > 1 && i.id === instructorIds[0] ? ` · ${t('book_lead')}` : '';
+    return (
+      <Chip
+        key={i.id}
+        dim={isNotSet(i)}
+        label={`${fullName(i)}${langs}${lead}`}
+        selected={instructorIds.includes(i.id)}
+        onPress={() => {
+          if (isNotSet(i) && !instructorIds.includes(i.id)) {
+            setRemindId(i.id === remindId ? null : i.id);
+            return;
+          }
+          setRemindId(null);
+          toggleInstructor(i.id);
+        }}
+        testID={`instructor-${i.id}`}
+      />
+    );
   };
 
   return (
@@ -531,7 +596,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           <Txt variant="label">{fullName(client)}</Txt>
           <Txt muted>{[client.phone, client.email].filter(Boolean).join(' · ')}</Txt>
           <ClientProfileInfo level={client.level} ageGroup={client.ageGroup} notes={client.notes} />
-          <Button title={t('change')} kind="ghost" onPress={() => setClient(null)} />
+          <Button title={t('change')} kind="ghost" onPress={() => chooseClient(null)} />
         </Card>
       ) : (
         <>
@@ -542,7 +607,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           ) : null}
           <Field label={t('book_searchClient')} value={search} onChangeText={setSearch} />
           {matches.map((c) => (
-            <Chip key={c.id} label={`${fullName(c)} · ${c.phone}`} onPress={() => setClient(c)} />
+            <Chip key={c.id} label={`${fullName(c)} · ${c.phone}`} onPress={() => chooseClient(c)} />
           ))}
           <Txt variant="caption" muted>
             {t('book_orNewClient')}
@@ -571,6 +636,8 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           <ClientProfilePicker value={newProfile} onChange={setNewProfile} />
         </>
       )}
+
+      <ClientLanguagePicker value={lang} onChange={setPickedLang} common={taughtLangs} />
 
       <Txt variant="heading">{t('book_step3')}</Txt>
       <Row>
@@ -619,29 +686,18 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         </Txt>
       ) : (
         <>
-          <Row>
-            {[...free.filter((i) => !isNotSet(i)), ...notSet].map((i) => (
-              <Chip
-                key={i.id}
-                dim={isNotSet(i)}
-                label={
-                  instructorIds.length > 1 && i.id === instructorIds[0]
-                    ? `${fullName(i)} · ${t('book_lead')}`
-                    : fullName(i)
-                }
-                selected={instructorIds.includes(i.id)}
-                onPress={() => {
-                  if (isNotSet(i) && !instructorIds.includes(i.id)) {
-                    setRemindId(i.id === remindId ? null : i.id);
-                    return;
-                  }
-                  setRemindId(null);
-                  toggleInstructor(i.id);
-                }}
-                testID={`instructor-${i.id}`}
-              />
-            ))}
-          </Row>
+          {lang ? (
+            <Txt variant="label">
+              {t(speaking.length ? 'book_langMatch' : 'book_langNone', {
+                name: t(`teach_${lang}`),
+              })}
+            </Txt>
+          ) : null}
+          {speaking.length ? <Row>{speaking.map(instructorChip)}</Row> : null}
+          {speaking.length && others.length ? (
+            <Txt variant="label">{t('book_langOther')}</Txt>
+          ) : null}
+          {others.length ? <Row>{others.map(instructorChip)}</Row> : null}
           {free.length > 1 ? (
             <Txt variant="caption" muted>
               {instructorIds.length > 1
@@ -1006,7 +1062,11 @@ function changedFields(before: Lesson, next: Partial<LessonInput>): LessonField[
     next.instructorIds.join() !== lessonInstructorIds(before).join()
   )
     out.push('instructor');
-  if (next.clientId !== undefined && next.clientId !== before.clientId) out.push('client');
+  if (
+    (next.clientId !== undefined && next.clientId !== before.clientId) ||
+    (next.clientLang !== undefined && next.clientLang !== (before.clientLang ?? null))
+  )
+    out.push('client');
   if (next.discipline !== before.discipline) out.push('discipline');
   if (next.participants !== before.participants) out.push('participants');
   if (next.price !== before.price) out.push('price');

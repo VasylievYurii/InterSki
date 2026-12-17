@@ -204,6 +204,7 @@ function NextLesson({ lesson }: { lesson: Lesson }) {
       <ClientProfileInfo
         level={lesson.clientLevel}
         ageGroup={lesson.clientAge}
+        lang={lesson.clientLang}
         notes={lesson.clientNotes}
         color={t.onAccent}
         big
@@ -279,6 +280,7 @@ function DayTimeline({
               <ClientProfileInfo
                 level={covering.clientLevel}
                 ageGroup={covering.clientAge}
+                lang={covering.clientLang}
                 notes={covering.clientNotes}
                 big
               />

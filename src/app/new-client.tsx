@@ -1,6 +1,10 @@
 import { useState } from 'react';
 
-import { ClientProfilePicker, type ClientProfile } from '@/components/client-profile';
+import {
+  ClientLanguagePicker,
+  ClientProfilePicker,
+  type ClientProfile,
+} from '@/components/client-profile';
 import { goBack } from '@/components/header-back';
 import { PhoneField } from '@/components/phone-field';
 import { Button, Card, ErrorText, Field, Row, Screen } from '@/components/ui';
@@ -8,7 +12,7 @@ import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { useI18n } from '@/i18n';
 import { createClient } from '@/lib/api';
 import { normalizePhone, optionalPhone } from '@/lib/phone';
-import { isValidEmail } from '@/lib/types';
+import { isValidEmail, type TeachLang } from '@/lib/types';
 
 const EMPTY = { firstName: '', lastName: '', phone: '', whatsapp: '', email: '', notes: '' };
 const NO_PROFILE = { level: null, ageGroup: null };
@@ -18,6 +22,7 @@ export default function NewClient() {
   const { t } = useI18n();
   const [form, setForm] = useState(EMPTY);
   const [profile, setProfile] = useState<ClientProfile>(NO_PROFILE);
+  const [lang, setLang] = useState<TeachLang | null>(null);
   const [onWhatsApp, setOnWhatsApp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +45,7 @@ export default function NewClient() {
         email: form.email.trim().toLowerCase(),
         notes: form.notes.trim(),
         ...profile,
+        lang,
       });
       goBack();
     } catch (e) {
@@ -80,6 +86,7 @@ export default function NewClient() {
         />
         {whatsapp === null ? <ErrorText text={t('phone_invalid')} /> : null}
         <ClientProfilePicker value={profile} onChange={setProfile} />
+        <ClientLanguagePicker value={lang} onChange={setLang} />
         <Field
           label={t('client_notes')}
           value={form.notes}

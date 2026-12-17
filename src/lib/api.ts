@@ -38,6 +38,7 @@ import {
   type Lesson,
   type LessonInput,
   type Role,
+  type TeachLang,
   type UserProfile,
 } from './types';
 import type { ScheduleReason, ScheduleRequest, WorkDays } from './work-schedule';
@@ -87,6 +88,7 @@ export async function createClient(input: Omit<Client, 'id'>) {
   if (!data.notes) delete data.notes;
   if (!data.level) delete data.level;
   if (!data.ageGroup) delete data.ageGroup;
+  if (!data.lang) delete data.lang;
   const ref = await addDoc(collection(db, 'clients'), {
     ...data,
     createdAt: serverTimestamp(),
@@ -106,6 +108,7 @@ type ClientFields = Pick<
   | 'notes'
   | 'level'
   | 'ageGroup'
+  | 'lang'
 >;
 
 /** Staff edits a client; the change is signed like lesson edits. */
@@ -453,6 +456,7 @@ export async function createStaffAccount(params: {
   phoneOnWhatsApp: boolean;
   whatsapp: string;
   payPercent?: number;
+  teachLangs?: TeachLang[];
 }) {
   const { email, password, ...profile } = params;
   if (!secondaryAuth) {
@@ -479,6 +483,7 @@ export async function createStaffAccount(params: {
     pushTokens: [],
   };
   if (data.payPercent === undefined) delete data.payPercent;
+  if (data.teachLangs === undefined) delete data.teachLangs;
   await setDoc(doc(db, 'users', cred.user.uid), {
     ...data,
     createdAt: serverTimestamp(),

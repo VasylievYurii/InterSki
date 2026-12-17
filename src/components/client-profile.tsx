@@ -1,8 +1,16 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Chip, Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { AGE_GROUPS, SKI_LEVELS, type AgeGroup, type SkiLevel } from '@/lib/types';
+import {
+  AGE_GROUPS,
+  SKI_LEVELS,
+  TEACH_LANGS,
+  type AgeGroup,
+  type SkiLevel,
+  type TeachLang,
+} from '@/lib/types';
 import { space } from '@/theme';
 
 export type ClientProfile = { level: SkiLevel | null; ageGroup: AgeGroup | null };
@@ -48,28 +56,72 @@ export function ClientProfilePicker({
   );
 }
 
+/** Asked for most often; the rest are behind "More languages". */
+const COMMON_LANGS: readonly TeachLang[] = TEACH_LANGS.slice(0, 7);
+
+/** The language to teach the client in. Tapping the selected chip clears it. */
+export function ClientLanguagePicker({
+  value,
+  onChange,
+  common = COMMON_LANGS,
+}: {
+  value: TeachLang | null;
+  onChange: (next: TeachLang | null) => void;
+  /** Languages shown without "More languages". */
+  common?: readonly TeachLang[];
+}) {
+  const { t } = useI18n();
+  const [all, setAll] = useState(false);
+  const shown = TEACH_LANGS.filter((l) => all || common.includes(l) || l === value);
+  return (
+    <View style={{ gap: space.sm }}>
+      <Txt variant="caption" muted>
+        {t('client_lang')}
+      </Txt>
+      <Row>
+        {shown.map((l) => (
+          <Chip
+            key={l}
+            label={t(`teach_${l}`)}
+            selected={l === value}
+            onPress={() => onChange(l === value ? null : l)}
+            testID={`client-lang-${l}`}
+          />
+        ))}
+        {shown.length < TEACH_LANGS.length ? (
+          <Chip label={t('client_langMore')} onPress={() => setAll(true)} />
+        ) : null}
+      </Row>
+    </View>
+  );
+}
+
 /**
- * "Child · Beginner" and the notes, as the instructor and staff see them on a lesson.
+ * "Child · Beginner · German" and the notes, as the instructor and staff see them on a lesson.
  * Renders nothing when the client has no profile yet.
  */
 export function ClientProfileInfo({
   level,
   ageGroup,
+  lang,
   notes,
   color,
   big = false,
 }: {
   level?: SkiLevel | null;
   ageGroup?: AgeGroup | null;
+  lang?: TeachLang | null;
   notes?: string;
   color?: string;
   /** Instructor screen: label-size text, readable outdoors. */
   big?: boolean;
 }) {
   const { t } = useI18n();
-  const tags = [ageGroup ? t(`age_${ageGroup}`) : null, level ? t(`level_${level}`) : null].filter(
-    Boolean,
-  );
+  const tags = [
+    ageGroup ? t(`age_${ageGroup}`) : null,
+    level ? t(`level_${level}`) : null,
+    lang ? t(`teach_${lang}`) : null,
+  ].filter(Boolean);
   if (!tags.length && !notes) return null;
   return (
     <View style={{ gap: 2 }}>

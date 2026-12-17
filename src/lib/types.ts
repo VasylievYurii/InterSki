@@ -4,6 +4,37 @@ export type Role = 'admin' | 'instructor';
 /** UI language, chosen by each user in Settings. */
 export type Lang = 'en' | 'ro';
 
+/** Languages an instructor can teach in (labels: teach_<code> in i18n). */
+export const TEACH_LANGS = [
+  'ro',
+  'en',
+  'de',
+  'fr',
+  'it',
+  'es',
+  'hu',
+  'ru',
+  'uk',
+  'pl',
+  'cs',
+  'bg',
+  'sr',
+  'el',
+  'tr',
+  'he',
+  'ar',
+  'nl',
+  'pt',
+] as const;
+export type TeachLang = (typeof TEACH_LANGS)[number];
+/** Short form for tight places, next to an instructor's name. */
+export const langCode = (l: TeachLang) =>
+  (({ uk: 'ua', cs: 'cz', el: 'gr' }) as Partial<Record<TeachLang, string>>)[l]?.toUpperCase() ??
+  l.toUpperCase();
+
+/** What a new instructor starts with. */
+export const DEFAULT_TEACH_LANGS: TeachLang[] = ['ro', 'en'];
+
 /** i18n key for a user's role label: the owner shows as "Admin". */
 export const roleLabelKey = (u: Pick<UserProfile, 'role' | 'owner'>) =>
   u.owner ? ('role_owner' as const) : (`role_${u.role}` as const);
@@ -24,6 +55,8 @@ export type UserProfile = {
   email: string;
   /** Instructor's share of the price of each lesson they teach, percent (0–100). */
   payPercent?: number;
+  /** Instructor: languages they teach in, best first. Missing = not filled in yet. */
+  teachLangs?: TeachLang[];
   active: boolean;
   /**
    * How the instructor is named in column A of the backup Google Sheet, when it isn't their
@@ -62,6 +95,8 @@ export type Client = {
   email?: string;
   level?: SkiLevel | null;
   ageGroup?: AgeGroup | null;
+  /** The language the client wants to be taught in. */
+  lang?: TeachLang | null;
   /** For the instructor: copied onto the client's lessons. */
   notes?: string;
   /** Last edit (Clients → tap a client). */
@@ -139,7 +174,7 @@ export type ChangeRequest = {
 
 /**
  * Firestore: lessons/{id}
- * Client name, phone, level, age group and notes are copied in, so instructors
+ * Client name, phone, level, age group, language and notes are copied in, so instructors
  * can see who they teach without read access to the clients collection.
  */
 export type Lesson = {
@@ -165,6 +200,7 @@ export type Lesson = {
   clientWhatsApp?: string;
   clientLevel?: SkiLevel | null;
   clientAge?: AgeGroup | null;
+  clientLang?: TeachLang | null;
   clientNotes?: string;
   discipline: Discipline;
   participants: number;
@@ -227,6 +263,7 @@ export const clientCopy = (c: Omit<Client, 'id'> & { id: string | null }) => ({
   clientWhatsApp: (c.phoneOnWhatsApp ? c.phone : c.whatsapp) || '',
   clientLevel: c.level ?? null,
   clientAge: c.ageGroup ?? null,
+  clientLang: c.lang ?? null,
   clientNotes: c.notes ?? '',
 });
 

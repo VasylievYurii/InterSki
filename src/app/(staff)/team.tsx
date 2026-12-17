@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { ContactPhone } from '@/components/contact-phone';
+import { LanguagesField } from '@/components/languages-field';
 import { PhoneField } from '@/components/phone-field';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
@@ -15,7 +16,13 @@ import { parsePercent } from '@/lib/percent';
 import { optionalPhone, whatsappOf } from '@/lib/phone';
 import { describePresence, presenceOf, useNow, type Presence } from '@/lib/presence';
 import { fmtMonth, inSeason, todayISO } from '@/lib/time';
-import { fullName, roleLabelKey, type Role, type UserProfile } from '@/lib/types';
+import {
+  DEFAULT_TEACH_LANGS,
+  fullName,
+  roleLabelKey,
+  type Role,
+  type UserProfile,
+} from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
 export default function Team() {
@@ -111,7 +118,7 @@ function StaffCard({
   const details =
     !editing &&
     ((whatsappNumber && u.phone && !u.phoneOnWhatsApp) ||
-      (u.role === 'instructor' && u.payPercent) ||
+      (u.role === 'instructor' && (u.payPercent || u.teachLangs?.length)) ||
       !u.active);
   // The reminder and the phone number stay readable.
   const faded = noSchedule && !editing ? 0.5 : 1;
@@ -161,6 +168,13 @@ function StaffCard({
           {u.role === 'instructor' && u.payPercent ? (
             <Txt muted>{t('team_percent', { n: u.payPercent })}</Txt>
           ) : null}
+          {u.role === 'instructor' && u.teachLangs?.length ? (
+            <Txt muted>
+              {t('team_languagesShort', {
+                list: u.teachLangs.map((l) => t(`teach_${l}`)).join(', '),
+              })}
+            </Txt>
+          ) : null}
           {u.active ? null : (
             <Txt variant="caption" color={th.danger}>
               {t('team_disabled')}
@@ -207,6 +221,9 @@ function EditStaff({
     sheetName: u.sheetName ?? '',
   });
   const [role, setRole] = useState<Role>(u.role);
+  const [teachLangs, setTeachLangs] = useState(
+    u.teachLangs?.length ? u.teachLangs : DEFAULT_TEACH_LANGS,
+  );
   const [onWhatsApp, setOnWhatsApp] = useState(u.phoneOnWhatsApp ?? false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -230,6 +247,7 @@ function EditStaff({
         role,
         sheetName: form.sheetName.trim(),
         ...(percent !== undefined ? { payPercent: percent } : {}),
+        ...(role === 'instructor' ? { teachLangs } : {}),
       });
       onDone();
     } catch (e) {
@@ -275,6 +293,9 @@ function EditStaff({
             onChangeText={set('sheetName')}
           />
         </Row>
+      ) : null}
+      {role === 'instructor' ? (
+        <LanguagesField value={teachLangs} onChange={setTeachLangs} />
       ) : null}
       <ErrorText text={percent === null ? t('team_percentInvalid') : null} />
       <Txt variant="caption" muted>

@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable } from 'react-native';
 
-import { ClientProfilePicker } from '@/components/client-profile';
+import { ClientLanguagePicker, ClientProfilePicker } from '@/components/client-profile';
 import { ContactPhone } from '@/components/contact-phone';
 import { goBack } from '@/components/header-back';
 import { PhoneField } from '@/components/phone-field';
@@ -59,6 +59,7 @@ function ClientForm({ client }: { client: Client }) {
     level: client.level ?? null,
     ageGroup: client.ageGroup ?? null,
   });
+  const [lang, setLang] = useState(client.lang ?? null);
   const [onWhatsApp, setOnWhatsApp] = useState(client.phoneOnWhatsApp ?? false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +75,7 @@ function ClientForm({ client }: { client: Client }) {
     email: form.email.trim().toLowerCase(),
     notes: form.notes.trim(),
     ...profile,
+    lang,
   };
   const changed =
     next.firstName !== client.firstName ||
@@ -84,7 +86,8 @@ function ClientForm({ client }: { client: Client }) {
     next.email !== (client.email ?? '') ||
     next.notes !== (client.notes ?? '') ||
     next.level !== (client.level ?? null) ||
-    next.ageGroup !== (client.ageGroup ?? null);
+    next.ageGroup !== (client.ageGroup ?? null) ||
+    next.lang !== (client.lang ?? null);
   const canSave =
     changed && !!next.firstName && !!phone && whatsapp !== null && isValidEmail(next.email);
 
@@ -106,6 +109,7 @@ function ClientForm({ client }: { client: Client }) {
             (l.clientWhatsApp ?? '') !== copy.clientWhatsApp ||
             (l.clientLevel ?? null) !== copy.clientLevel ||
             (l.clientAge ?? null) !== copy.clientAge ||
+            (l.clientLang ?? null) !== copy.clientLang ||
             (l.clientNotes ?? '') !== copy.clientNotes),
       );
       for (const l of stale) {
@@ -148,6 +152,7 @@ function ClientForm({ client }: { client: Client }) {
         {whatsapp === null ? <ErrorText text={t('phone_invalid')} /> : null}
         {isValidEmail(form.email) ? null : <ErrorText text={t('clients_invalidEmail')} />}
         <ClientProfilePicker value={profile} onChange={setProfile} />
+        <ClientLanguagePicker value={lang} onChange={setLang} />
         <Field label={t('client_notes')} value={form.notes} onChangeText={set('notes')} multiline />
         <Txt variant="caption" muted>
           {t('client_syncNote')}

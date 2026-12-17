@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { goBack } from '@/components/header-back';
+import { LanguagesField } from '@/components/languages-field';
 import { PhoneField } from '@/components/phone-field';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
@@ -8,7 +9,7 @@ import { useI18n, type StringKey } from '@/i18n';
 import { createStaffAccount } from '@/lib/api';
 import { parsePercent } from '@/lib/percent';
 import { optionalPhone } from '@/lib/phone';
-import type { Role } from '@/lib/types';
+import { DEFAULT_TEACH_LANGS, type Role } from '@/lib/types';
 
 const EMPTY = {
   firstName: '',
@@ -33,6 +34,7 @@ export default function NewAccount() {
   const { t } = useI18n();
   const [role, setRole] = useState<Role>('instructor');
   const [form, setForm] = useState(EMPTY);
+  const [teachLangs, setTeachLangs] = useState(DEFAULT_TEACH_LANGS);
   const [onWhatsApp, setOnWhatsApp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +61,7 @@ export default function NewAccount() {
         email: form.email,
         password: form.password,
         payPercent: role === 'instructor' ? (percent ?? undefined) : undefined,
+        teachLangs: role === 'instructor' ? teachLangs : undefined,
       });
       goBack();
     } catch (e) {
@@ -109,6 +112,9 @@ export default function NewAccount() {
             />
           ) : null}
         </Row>
+        {role === 'instructor' ? (
+          <LanguagesField value={teachLangs} onChange={setTeachLangs} />
+        ) : null}
         <ErrorText text={percent === null ? t('team_percentInvalid') : null} />
         <ErrorText text={error} />
         <Button
