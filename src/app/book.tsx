@@ -666,12 +666,19 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       <Txt variant="caption" muted>
         {t('book_guestHint')}
       </Txt>
-      {hasGuest ? <ClientProfilePicker value={guestProfile} onChange={setGuestProfile} /> : null}
+      {hasGuest ? (
+        <ClientProfilePicker
+          value={guestProfile}
+          onChange={setGuestProfile}
+          name={guestName.trim()}
+        />
+      ) : null}
 
       <ClientLanguagePicker
         value={lang}
         onChange={hasGuest ? setGuestLang : setPickedLang}
         common={taughtLangs}
+        name={hasGuest ? guestName.trim() : undefined}
       />
 
       <Txt variant="heading">{t('book_step3')}</Txt>

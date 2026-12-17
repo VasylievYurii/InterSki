@@ -21,15 +21,19 @@ export type ClientProfile = { level: SkiLevel | null; ageGroup: AgeGroup | null 
 export function ClientProfilePicker({
   value,
   onChange,
+  name,
 }: {
   value: ClientProfile;
   onChange: (next: ClientProfile) => void;
+  /** Whose answers these are ("Maria: Level"), when the form also asks about somebody else. */
+  name?: string;
 }) {
   const { t } = useI18n();
+  const whose = name ? `${name}: ` : '';
   return (
     <View style={{ gap: space.sm }}>
       <Txt variant="caption" muted>
-        {t('client_ageGroup')}
+        {whose + t('client_ageGroup')}
       </Txt>
       <Row>
         {AGE_GROUPS.map((a) => (
@@ -42,7 +46,7 @@ export function ClientProfilePicker({
         ))}
       </Row>
       <Txt variant="caption" muted>
-        {t('client_level')}
+        {whose + t('client_level')}
       </Txt>
       <Row>
         {SKI_LEVELS.map((l) => (
@@ -66,11 +70,14 @@ export function ClientLanguagePicker({
   value,
   onChange,
   common = COMMON_LANGS,
+  name,
 }: {
   value: TeachLang | null;
   onChange: (next: TeachLang | null) => void;
   /** Languages shown without "More languages". */
   common?: readonly TeachLang[];
+  /** As in ClientProfilePicker. */
+  name?: string;
 }) {
   const { t } = useI18n();
   const [all, setAll] = useState(false);
@@ -78,7 +85,7 @@ export function ClientLanguagePicker({
   return (
     <View style={{ gap: space.sm }}>
       <Txt variant="caption" muted>
-        {t('client_lang')}
+        {(name ? `${name}: ` : '') + t('client_lang')}
       </Txt>
       <Row>
         {shown.map((l) => (
