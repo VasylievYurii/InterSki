@@ -16,7 +16,8 @@
   `functions/` follow it. Never inline UI strings. Prices from interski.ro in `src/constants/pricing.ts`.
 - Work schedule: an instructor picks their days (or hours) for a month once, without approval
   (`schedules/{YYYY-MM}/instructors/{uid}`, screen `/work-days`); after that only staff writes it, by approving a
-  `scheduleRequests/{id}` with a reason (Requests tab). `src/lib/work-schedule.ts` has the logic. Booking hides
+  `scheduleRequests/{id}` with a reason (Requests tab) or by editing the days itself
+  (`/work-days?instructor=<id>` from the instructor's profile; logged in `scheduleRequests` as `byStaff`). `src/lib/work-schedule.ts` has the logic. Booking hides
   instructors who are off at that time; a month not picked yet counts as available. Staff get a push about each
   request (they register for push in `(staff)/_layout.tsx`), the instructor gets one about the answer.
 - Staff pushes: every instructor request (reservation, lesson change or cancel, schedule change) goes to all active
@@ -31,6 +32,11 @@
   authorised auth domain.
 - Weather: `src/lib/weather.ts` (Open-Meteo, no key, Poiana Brașov coords, one shared fetch every 30 min);
   header `WeatherButton` → `/weather` (hourly by default, 7 days); instructors get `HourlyStrip` above Next lesson.
+- Phones update themselves (EAS Update, `src/lib/ota.native.ts`; runtime version = `version` in `app.json`):
+  - only JS, texts or bundled images changed: keep `version`, publish with `npx eas-cli update` to channel `preview` for
+    Android (the APK is the `preview` profile) and `production` for iOS (`update:android` / `update:ios` in package.json);
+  - anything native changed (a package with native code, `app.json` plugins/icons/permissions, SDK): bump `version` and
+    build. Never publish an update with native changes under an old `version`: it would crash installed apps.
 - New-version banner (`src/lib/app-update.ts`): web compares the bundled `EXPO_PUBLIC_BUILD_ID` with the deployed
   `version.json`; native compares `app.json` `version` with Firestore `settings/app.version` (set by hand per release).
 - Before declaring work done: `npm run typecheck`, `npx expo lint`, `npx expo export -p web`.

@@ -1,9 +1,8 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { ContactPhone } from '@/components/contact-phone';
 import { LessonHistory } from '@/components/lesson-history';
-import { ScheduleChanges, ScheduleReasonText } from '@/components/schedule-request';
+import { BookedOutside, ScheduleChanges, ScheduleReasonText } from '@/components/schedule-request';
 import { Button, Card, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import {
@@ -25,8 +24,7 @@ import { sizeText } from '@/lib/lesson-size';
 import { whatsappOf } from '@/lib/phone';
 import { fmtDayLong, fmtRange } from '@/lib/time';
 import type { UserProfile } from '@/lib/types';
-import { fmtDays, worksAt, type ScheduleRequest } from '@/lib/work-schedule';
-import { useTheme } from '@/theme';
+import { worksAt, type ScheduleRequest } from '@/lib/work-schedule';
 
 /** Requests waiting for an answer, or the history of every request and lesson change. */
 export default function Requests() {
@@ -193,8 +191,7 @@ function ScheduleRequestCard({
   instructor: UserProfile | undefined;
   onAnswer: (status: 'approved' | 'declined') => void;
 }) {
-  const { t, locale } = useI18n();
-  const th = useTheme();
+  const { t } = useI18n();
   const days = Object.keys(r.changes).sort();
   const lessons = useInstructorLessons(r.instructorId, days[0], days[days.length - 1]);
   const booked = lessons.data.filter(
@@ -210,22 +207,7 @@ function ScheduleRequestCard({
       <ScheduleChanges request={r} />
       <ScheduleReasonText request={r} />
       <ErrorText text={lessons.error} />
-      {booked.length ? (
-        <>
-          <Txt variant="label" color={th.danger}>
-            {t('work_booked', { n: booked.length })}
-          </Txt>
-          <Row>
-            {booked.map((l) => (
-              <Chip
-                key={l.id}
-                label={`${fmtDays(l.date, l.date, locale)}, ${fmtRange(l.startMin, l.durationMin)} · ${l.clientName || t('noClient')}`}
-                onPress={() => router.push({ pathname: '/book', params: { id: l.id } })}
-              />
-            ))}
-          </Row>
-        </>
-      ) : null}
+      <BookedOutside lessons={booked} />
       <Row>
         <Button title={t('requests_approve')} onPress={() => onAnswer('approved')} />
         <Button title={t('requests_decline')} kind="danger" onPress={() => onAnswer('declined')} />

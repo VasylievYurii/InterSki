@@ -1,12 +1,17 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { ScheduleChanges, ScheduleReasonText } from '@/components/schedule-request';
+import { BookedOutside, ScheduleChanges, ScheduleReasonText } from '@/components/schedule-request';
 import { Button, Card, Chip, ErrorText, Field, Loading, Row, Screen, Txt } from '@/components/ui';
 import { WorkCalendar } from '@/components/work-calendar';
 import { useI18n } from '@/i18n';
-import { answerScheduleRequest, requestScheduleChange, saveMonthSchedule } from '@/lib/api';
+import {
+  answerScheduleRequest,
+  requestScheduleChange,
+  saveMonthSchedule,
+  setScheduleByStaff,
+} from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { slotStarts } from '@/lib/availability';
 import {
@@ -14,8 +19,10 @@ import {
   useMonthSchedule,
   useScheduleRequestsOf,
   useScheduleSettings,
+  useStaff,
 } from '@/lib/hooks';
 import { datesBetween, fmtDayLong, fmtTime, fromISODate, monthRange, todayISO } from '@/lib/time';
+import { fullName, type UserProfile } from '@/lib/types';
 import {
   fmtDays,
   monthOf,
@@ -38,20 +45,43 @@ const isWeekend = (d: string) => [0, 6].includes(fromISODate(d).getDay());
  * `/work-days?date=…`: the instructor's work days, month by month. A month they haven't
  * saved yet is picked freely. A saved one is changed through a request with a reason, which
  * staff approves in Requests.
+ * `&instructor=<id>`: staff fills in or changes that instructor's days, without a request.
  */
 export default function WorkDaysScreen() {
+  const { isStaff } = useAuth();
+  return isStaff ? <StaffWorkDays /> : <WorkDaysForm />;
+}
+
+function StaffWorkDays() {
+  const { t } = useI18n();
+  const { instructor: id } = useLocalSearchParams<{ instructor?: string }>();
+  const staff = useStaff();
+  const instructor = staff.instructors.find((u) => u.id === id);
+  if (instructor) return <WorkDaysForm instructor={instructor} />;
+  return (
+    <Screen edges={['left', 'right', 'bottom']}>
+      <ErrorText text={staff.error} />
+      {staff.loading ? <Loading /> : <Txt muted>{t('instr_notFound')}</Txt>}
+    </Screen>
+  );
+}
+
+/** With `instructor` staff edits their days; without it, the signed-in instructor's own. */
+function WorkDaysForm({ instructor }: { instructor?: UserProfile }) {
   const { t, locale } = useI18n();
   const th = useTheme();
   const { profile } = useAuth();
+  const byStaff = !!instructor;
+  const who = instructor ?? profile;
   const params = useLocalSearchParams<{ date?: string }>();
   const today = todayISO();
   const settings = useScheduleSettings();
   const [shown, setShown] = useState(params.date ?? today);
   const month = monthOf(shown);
   const { from, to } = monthRange(shown);
-  const { schedule, error: loadError } = useMonthSchedule(profile?.id, month);
-  const requests = useScheduleRequestsOf(profile?.id);
-  const lessons = useInstructorLessons(profile?.id, from, to);
+  const { schedule, error: loadError } = useMonthSchedule(who?.id, month);
+  const requests = useScheduleRequestsOf(who?.id);
+  const lessons = useInstructorLessons(who?.id, from, to);
 
   // Unsaved taps of every month, so looking at another month doesn't lose them.
   const [draft, setDraft] = useState<WorkDays>({});
@@ -79,7 +109,7 @@ export default function WorkDaysScreen() {
 
   const past = to < today;
   const first = schedule === null && !loadError;
-  const editing = !past && (first || (!!schedule && asking));
+  const editing = !past && (first || (!!schedule && (byStaff || asking)));
   const firstDay = from < today ? today : from;
   const days = datesBetween(from, to);
 
@@ -156,6 +186,24 @@ export default function WorkDaysScreen() {
     const picked = open.filter((d) => (draft[d] ?? 'off') !== 'off').map((d) => [d, draft[d]]);
     return run(() => saveMonthSchedule(month, firstDay, Object.fromEntries(picked)), reset);
   };
+  // Filling in a month with no work days at all is a choice too: off the whole month.
+  const staffChanges =
+    first && !changedDays.length
+      ? Object.fromEntries(open.map((d) => [d, 'off' as const]))
+      : changes;
+  const saveAsStaff = () =>
+    instructor &&
+    run(async () => {
+      const done = await setScheduleByStaff(
+        { id: instructor.id, name: fullName(instructor) },
+        { month, changes: staffChanges, before: first ? {} : before },
+        note,
+        first ? firstDay : null,
+      );
+      if (!done) throw new Error(t('work_changedMeanwhile'));
+      reset();
+      if (router.canGoBack()) router.back();
+    });
   const send = () =>
     reason && run(() => requestScheduleChange({ month, changes, before }, reason, note), reset);
 
@@ -164,14 +212,17 @@ export default function WorkDaysScreen() {
 
   return (
     <Screen edges={['left', 'right', 'bottom']} contentStyle={{ maxWidth: 560 }}>
+      {instructor ? <Stack.Screen options={{ title: fullName(instructor) }} /> : null}
       {past ? (
         <Txt muted>{t('work_past')}</Txt>
       ) : schedule === undefined ? null : editing ? (
-        <Txt muted>{t(first ? 'work_pickHint' : 'work_askHint')}</Txt>
+        <Txt muted>
+          {t(byStaff ? 'work_staffHint' : first ? 'work_pickHint' : 'work_askHint')}
+        </Txt>
       ) : (
         <Txt muted>{t('work_saved')}</Txt>
       )}
-      {editing && first ? (
+      {editing && (first || byStaff) ? (
         <Row>
           <Chip label={t('work_everyDay')} onPress={() => pick(() => true)} />
           <Chip label={t('work_weekdays')} onPress={() => pick((d) => !isWeekend(d))} />
@@ -193,6 +244,12 @@ export default function WorkDaysScreen() {
       />
       <ErrorText text={loadError ?? requests.error ?? lessons.error} />
       {schedule === undefined && !loadError ? <Loading /> : null}
+
+      {byStaff && days.some((d) => waitingDays.has(d)) ? (
+        <Txt variant="label" color={th.warning}>
+          {t('work_staffWaiting')}
+        </Txt>
+      ) : null}
 
       {day && dayWork ? (
         <Card>
@@ -219,7 +276,8 @@ export default function WorkDaysScreen() {
       {schedule !== undefined && !past ? (
         <Txt variant="heading">{t('work_saveCount', { n: workDayCount })}</Txt>
       ) : null}
-      {editing && uncovered.length ? (
+      {byStaff && editing ? <BookedOutside lessons={uncovered} /> : null}
+      {!byStaff && editing && uncovered.length ? (
         <Txt variant="label" color={th.warning}>
           {t('work_lessonsOff', {
             days: [...new Set(uncovered.map((l) => fmtDays(l.date, l.date, locale)))].join('; '),
@@ -227,7 +285,33 @@ export default function WorkDaysScreen() {
         </Txt>
       ) : null}
 
-      {editing && first ? (
+      {byStaff && editing ? (
+        <>
+          {first ? (
+            workDayCount ? null : (
+              <Txt variant="label" color={th.warning}>
+                {t('work_staffNoDays')}
+              </Txt>
+            )
+          ) : changedDays.length ? (
+            <Card>
+              <Txt variant="label">{t('work_askWhat')}</Txt>
+              <ScheduleChanges request={{ changes, before }} />
+            </Card>
+          ) : null}
+          <Field label={t('work_staffNote')} value={note} maxLength={300} onChangeText={setNote} />
+          <Txt muted>{t('work_staffSaveNote')}</Txt>
+          <ErrorText text={error} />
+          <Button
+            title={t('work_staffSave')}
+            onPress={saveAsStaff}
+            loading={busy}
+            disabled={!open.length || (!first && !changedDays.length)}
+          />
+        </>
+      ) : null}
+
+      {!byStaff && editing && first ? (
         <>
           <Txt muted>{t('work_saveNote')}</Txt>
           <ErrorText text={error} />
@@ -235,11 +319,11 @@ export default function WorkDaysScreen() {
         </>
       ) : null}
 
-      {schedule && !past && !asking ? (
+      {!byStaff && schedule && !past && !asking ? (
         <Button title={t('work_ask')} kind="secondary" onPress={() => setAsking(true)} />
       ) : null}
 
-      {editing && !first ? (
+      {!byStaff && editing && !first ? (
         <>
           {changedDays.length ? (
             <>
@@ -278,9 +362,9 @@ export default function WorkDaysScreen() {
       ) : null}
 
       {!editing ? <ErrorText text={error} /> : null}
-      {!asking ? (
+      {!byStaff && !asking ? (
         <MyRequests
-          requests={requests.data.slice(0, 5)}
+          requests={requests.data.filter((r) => r.status !== 'byStaff').slice(0, 5)}
           busy={busy}
           onWithdraw={(r) => run(() => answerScheduleRequest(r, 'withdrawn'))}
         />
@@ -306,6 +390,7 @@ function MyRequests({
     approved: th.success,
     declined: th.danger,
     withdrawn: th.textMuted,
+    byStaff: th.textMuted,
   };
   return (
     <>

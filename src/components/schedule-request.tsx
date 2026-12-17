@@ -1,8 +1,11 @@
+import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { formatStamp } from '@/components/lesson-audit';
-import { Card, Row, Txt } from '@/components/ui';
+import { Card, Chip, Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
+import { fmtRange } from '@/lib/time';
+import type { Lesson } from '@/lib/types';
 import {
   fmtDays,
   groupChanges,
@@ -10,6 +13,7 @@ import {
   type ScheduleEvent,
   type ScheduleRequest,
 } from '@/lib/work-schedule';
+import { useTheme } from '@/theme';
 
 /** Which days a request changes, to what, and what they were. */
 export function ScheduleChanges({
@@ -25,9 +29,11 @@ export function ScheduleChanges({
           <Txt variant="label">
             {fmtDays(g.from, g.to, locale)}: {workText(g.work, t)}
           </Txt>
-          <Txt variant="caption" muted>
-            {t('work_was', { value: workText(g.before, t) })}
-          </Txt>
+          {g.before ? (
+            <Txt variant="caption" muted>
+              {t('work_was', { value: workText(g.before, t) })}
+            </Txt>
+          ) : null}
         </View>
       ))}
     </View>
@@ -38,13 +44,36 @@ export function ScheduleReasonText({ request: r }: { request: ScheduleRequest })
   const { t } = useI18n();
   return (
     <>
-      <Txt>{t(`work_reason_${r.reason}`)}</Txt>
+      {r.reason ? <Txt>{t(`work_reason_${r.reason}`)}</Txt> : null}
       {r.note ? <Txt muted>“{r.note}”</Txt> : null}
     </>
   );
 }
 
-/** A schedule request or its answer in Requests → History and in the instructor's Messages. */
+/** Lessons left outside new working hours: staff taps one to give it to someone else. */
+export function BookedOutside({ lessons }: { lessons: Lesson[] }) {
+  const { t, locale } = useI18n();
+  const th = useTheme();
+  if (!lessons.length) return null;
+  return (
+    <>
+      <Txt variant="label" color={th.danger}>
+        {t('work_booked', { n: lessons.length })}
+      </Txt>
+      <Row>
+        {lessons.map((l) => (
+          <Chip
+            key={l.id}
+            label={`${fmtDays(l.date, l.date, locale)}, ${fmtRange(l.startMin, l.durationMin)} · ${l.clientName || t('noClient')}`}
+            onPress={() => router.push({ pathname: '/book', params: { id: l.id } })}
+          />
+        ))}
+      </Row>
+    </>
+  );
+}
+
+/** A schedule request, its answer or staff's own edit in Requests → History and in the instructor's Messages. */
 export function ScheduleEventCard({ event: e }: { event: ScheduleEvent }) {
   const { t, locale } = useI18n();
   return (

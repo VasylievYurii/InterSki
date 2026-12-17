@@ -4,7 +4,8 @@
 // from, and bakes the same commit into the bundle (EXPO_PUBLIC_BUILD_ID). When the two
 // differ, the open page is out of date and a reload fixes it.
 //
-// Android / iOS: Firestore settings/app holds the newest released version and where to
+// Android / iOS: JavaScript changes arrive by themselves (ota.native.ts). A change in native
+// code needs a new build: Firestore settings/app holds the newest released version and where to
 // get it. Set it by hand in the console after a release, e.g.
 //   { version: "1.1.0", androidUrl: "https://…", iosUrl: "https://…" }
 // and bump "version" in app.json for that build. Older builds then show the banner.
@@ -14,12 +15,13 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { db } from '@/lib/firebase';
+import { useOtaReady } from '@/lib/ota';
 
 /** Firestore: settings/app */
 export type AppRelease = { version?: string; androidUrl?: string; iosUrl?: string };
 
 export type AvailableUpdate =
-  { kind: 'web' } | { kind: 'native'; version: string; url: string | null };
+  { kind: 'web' } | { kind: 'ota' } | { kind: 'native'; version: string; url: string | null };
 
 const WEB_CHECK_MS = 10 * 60 * 1000;
 
@@ -40,7 +42,9 @@ export const currentVersion = () => Constants.expoConfig?.version ?? '0.0.0';
 export function useAvailableUpdate(signedIn: boolean): AvailableUpdate | null {
   const web = useWebUpdate();
   const native = useNativeUpdate(signedIn);
-  return Platform.OS === 'web' ? web : native;
+  const ota = useOtaReady();
+  if (Platform.OS === 'web') return web;
+  return native ?? (ota ? { kind: 'ota' } : null);
 }
 
 function useWebUpdate(): AvailableUpdate | null {

@@ -89,6 +89,19 @@ function RootNavigator() {
           />
         </Stack.Protected>
 
+        {/* An instructor's own days, or staff editing an instructor's. */}
+        <Stack.Protected guard={isInstructor || isStaff}>
+          <Stack.Screen
+            name="work-days"
+            options={{
+              ...modal,
+              title: tr('work_title'),
+              headerStyle: { backgroundColor: theme.surface },
+              headerTintColor: theme.text,
+            }}
+          />
+        </Stack.Protected>
+
         <Stack.Protected guard={isInstructor}>
           <Stack.Screen name="(instructor)" />
           <Stack.Screen
@@ -96,15 +109,6 @@ function RootNavigator() {
             options={{
               ...modal,
               title: tr('messages_title'),
-              headerStyle: { backgroundColor: theme.surface },
-              headerTintColor: theme.text,
-            }}
-          />
-          <Stack.Screen
-            name="work-days"
-            options={{
-              ...modal,
-              title: tr('work_title'),
               headerStyle: { backgroundColor: theme.surface },
               headerTintColor: theme.text,
             }}

@@ -85,6 +85,10 @@ export type OpenedNotification = {
 /** The response handled last, so one press never acts twice. */
 let handled = { key: '', at: 0 };
 
+/** A notification was pressed and is being handled: not the moment to restart the app. */
+export const notificationJustPressed = () =>
+  !!Notifications.getLastNotificationResponse() || Date.now() - handled.at < 60_000;
+
 /**
  * Calls `onOpen` when the user taps a notification or its button, also when that is what
  * started the app: the press then comes before anyone listens and is read afterwards.

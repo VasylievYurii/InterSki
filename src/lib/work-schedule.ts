@@ -13,7 +13,7 @@ type Stamp = { toMillis: () => number } | null;
 /**
  * Firestore: schedules/{YYYY-MM}/instructors/{uid}. The days an instructor picked for a month.
  * They save it once without asking anyone; after that only staff can write it, by approving a
- * ScheduleRequest (firestore.rules). No document = not picked yet.
+ * ScheduleRequest or editing the days themselves (firestore.rules). No document = not picked yet.
  */
 export type MonthSchedule = {
   id: string;
@@ -29,7 +29,10 @@ export type MonthSchedule = {
 export const SCHEDULE_REASONS = ['ill', 'dayOff', 'family', 'travel', 'moreWork', 'other'] as const;
 export type ScheduleReason = (typeof SCHEDULE_REASONS)[number];
 
-/** Firestore: scheduleRequests/{id}. Never deleted, so it is also the history. */
+/**
+ * Firestore: scheduleRequests/{id}. Never deleted, so it is also the history. Staff's own edits
+ * are kept here too, already answered, with the status 'byStaff'.
+ */
 export type ScheduleRequest = {
   id: string;
   instructorId: string;
@@ -37,12 +40,13 @@ export type ScheduleRequest = {
   /** YYYY-MM: one request stays within one month. */
   month: string;
   changes: WorkDays;
-  /** The same days as they were when asked. */
+  /** The same days as they were when asked. Empty when staff filled in a month not picked yet. */
   before: WorkDays;
-  reason: ScheduleReason;
+  /** Missing when staff made the change. */
+  reason?: ScheduleReason;
   /** Free text; required when the reason is 'other'. */
   note?: string;
-  status: 'pending' | 'approved' | 'declined' | 'withdrawn';
+  status: 'pending' | 'approved' | 'declined' | 'withdrawn' | 'byStaff';
   createdAt: Stamp;
   /** Who approved, declined or withdrew it. */
   answeredBy?: string;
@@ -91,10 +95,10 @@ export const workText = (w: DayWork, t: Translate) =>
 
 /** Consecutive days with the same change, as one line. */
 export function groupChanges(r: Pick<ScheduleRequest, 'changes' | 'before'>) {
-  const out: { from: string; to: string; work: DayWork; before: DayWork }[] = [];
+  const out: { from: string; to: string; work: DayWork; before: DayWork | null }[] = [];
   for (const date of Object.keys(r.changes).sort()) {
     const work = r.changes[date];
-    const before = r.before[date] ?? 'off';
+    const before = r.before[date] ?? null;
     const last = out[out.length - 1];
     if (
       last &&
@@ -120,7 +124,7 @@ export type ScheduleEvent = {
   key: string;
   at: number;
   kind: 'schedule';
-  action: 'asked' | 'approved' | 'declined' | 'withdrawn';
+  action: 'asked' | 'approved' | 'declined' | 'withdrawn' | 'byStaff';
   byName: string;
   byStaff: boolean;
   request: ScheduleRequest;
@@ -132,7 +136,7 @@ export function scheduleEvents(requests: ScheduleRequest[], since: number): Sche
       const asked = r.createdAt?.toMillis?.();
       const answered = r.answeredAt?.toMillis?.();
       return [
-        ...(asked == null
+        ...(asked == null || r.status === 'byStaff'
           ? []
           : [
               {

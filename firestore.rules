@@ -131,6 +131,23 @@ service cloud.firestore {
         && request.resource.data.get('note', '').size() <= 300
         && (request.resource.data.reason != 'other' || request.resource.data.get('note', '').size() > 0);
 
+      // Staff's own edit of the schedule, kept as an already answered entry.
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly(
+             ['instructorId', 'instructorName', 'month', 'changes', 'before', 'note', 'status',
+              'createdAt', 'answeredBy', 'answeredByName', 'answeredAt'])
+        && request.resource.data.status == 'byStaff'
+        && request.resource.data.instructorId is string
+        && request.resource.data.month is string
+        && request.resource.data.changes is map
+        && request.resource.data.changes.size() >= 1 && request.resource.data.changes.size() <= 31
+        && request.resource.data.before is map && request.resource.data.before.size() <= 31
+        && request.resource.data.get('note', '') is string
+        && request.resource.data.get('note', '').size() <= 300
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.answeredAt == request.time
+        && request.resource.data.answeredBy == request.auth.uid;
+
       allow update: if (isStaff() && answered(['approved', 'declined']))
         || (isInstructor() && resource.data.instructorId == request.auth.uid && answered(['withdrawn']));
     }

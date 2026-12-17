@@ -7,7 +7,7 @@ import { ContactPhone } from '@/components/contact-phone';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { StatusBadge } from '@/components/status-badge';
 import { MyEarnings } from '@/components/my-earnings';
-import { Card, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
+import { Button, Card, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { slotStarts } from '@/lib/availability';
 import {
@@ -138,6 +138,20 @@ export default function InstructorCalendar() {
             <Txt variant="label" color={th.warning}>
               {t('work_notSet')}
             </Txt>
+          ) : null}
+          {instructor.active && schedule !== undefined && month.to >= todayISO() ? (
+            <View style={{ alignItems: 'flex-start' }}>
+              <Button
+                title={t(schedule ? 'work_edit' : 'work_fillIn')}
+                kind="secondary"
+                onPress={() =>
+                  router.push({
+                    pathname: '/work-days',
+                    params: { instructor: instructor.id, date },
+                  })
+                }
+              />
+            </View>
           ) : null}
           <Txt variant="heading" style={{ textTransform: 'capitalize' }}>
             {fmtDayLong(date, locale)}

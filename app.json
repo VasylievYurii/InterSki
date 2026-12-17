@@ -2,7 +2,7 @@
   "expo": {
     "name": "InterSki",
     "slug": "interski",
-    "version": "1.5.0",
+    "version": "1.5.1",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "interski",
@@ -70,6 +70,12 @@
         "projectId": "16ff7e1f-5fef-4efb-82ed-fabea2be6f46"
       }
     },
-    "owner": "uraplanetianin"
+    "owner": "uraplanetianin",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/16ff7e1f-5fef-4efb-82ed-fabea2be6f46"
+    }
   }
 }

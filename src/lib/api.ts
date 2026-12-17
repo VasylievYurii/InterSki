@@ -14,6 +14,7 @@ import {
   collection,
   doc,
   getDoc,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -353,6 +354,54 @@ export async function requestScheduleChange(
     ...(note.trim() ? { note: note.trim() } : {}),
     status: 'pending',
     createdAt: serverTimestamp(),
+  });
+}
+
+/**
+ * Staff sets an instructor's days without a request: fills in a month they haven't picked
+ * (`since` is given then), or changes a saved one. Kept with the requests as 'byStaff', which
+ * is also what the instructor's push is sent from. Returns false, changing nothing, when the
+ * instructor picked the month themselves in the meantime.
+ */
+export async function setScheduleByStaff(
+  instructor: { id: string; name: string },
+  edit: Pick<ScheduleRequest, 'month' | 'changes' | 'before'>,
+  note: string,
+  since: string | null,
+) {
+  const a = await actor();
+  const ref = doc(db, 'schedules', edit.month, 'instructors', instructor.id);
+  const signed = { updatedBy: a.id, updatedByName: a.name, updatedAt: serverTimestamp() };
+  return runTransaction(db, async (tx) => {
+    if ((await tx.get(ref)).exists() !== (since === null)) return false;
+    tx.set(
+      ref,
+      {
+        ...(since === null
+          ? {}
+          : {
+              month: edit.month,
+              since,
+              instructorName: instructor.name,
+              createdAt: serverTimestamp(),
+            }),
+        days: edit.changes,
+        ...signed,
+      },
+      { merge: true },
+    );
+    tx.set(doc(collection(db, 'scheduleRequests')), {
+      ...edit,
+      instructorId: instructor.id,
+      instructorName: instructor.name,
+      ...(note.trim() ? { note: note.trim() } : {}),
+      status: 'byStaff',
+      createdAt: serverTimestamp(),
+      answeredBy: a.id,
+      answeredByName: a.name,
+      answeredAt: serverTimestamp(),
+    });
+    return true;
   });
 }
 

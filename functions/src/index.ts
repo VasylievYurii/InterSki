@@ -19,7 +19,11 @@ import { sendPush, type Lang } from './push';
 initializeApp();
 
 export { notifyStaffOfLessonRequest } from './lesson-request-push';
-export { notifyScheduleAnswer, notifyStaffOfScheduleRequest } from './schedule-push';
+export {
+  notifyScheduleAnswer,
+  notifyScheduleEditedByStaff,
+  notifyStaffOfScheduleRequest,
+} from './schedule-push';
 export { syncSheet, syncSheetForInstructor } from './sheet-sync';
 // Keep functions next to the Firestore database. Change if the database is elsewhere.
 setGlobalOptions({ region: 'europe-west1' });
