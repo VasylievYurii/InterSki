@@ -68,6 +68,9 @@ export const inSeason = (s: string) => {
   return s >= from && s <= to;
 };
 
+/** Later than any lesson: the end of a date range that has none. */
+export const LAST_DAY = '9999-12-31';
+
 /** Every date from `from` to `to`, inclusive. */
 export const datesBetween = (from: string, to: string) => {
   const out: string[] = [];
@@ -77,3 +80,30 @@ export const datesBetween = (from: string, to: string) => {
 
 export const fmtMonth = (s: string, locale: string) =>
   fromISODate(s).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+
+/**
+ * Days in one short line, oldest first: "23, 24 Dec", "28–31 Dec, 2 Jan". Three or more
+ * days in a row become a range; the month is written once, after its last day.
+ */
+export const fmtDayList = (dates: string[], locale: string) => {
+  const months: { name: string; runs: number[][] }[] = [];
+  let prev = '';
+  for (const d of [...new Set(dates)].sort()) {
+    const day = fromISODate(d).getDate();
+    if (d.slice(0, 7) !== prev.slice(0, 7)) {
+      const name = fromISODate(d).toLocaleDateString(locale, { month: 'short' }).replace('.', '');
+      months.push({ name, runs: [[day]] });
+    } else {
+      const { runs } = months[months.length - 1];
+      if (d === addDays(prev, 1)) runs[runs.length - 1].push(day);
+      else runs.push([day]);
+    }
+    prev = d;
+  }
+  return months
+    .map(({ name, runs }) => {
+      const days = runs.map((r) => (r.length > 2 ? `${r[0]}–${r[r.length - 1]}` : r.join(', ')));
+      return `${days.join(', ')} ${name}`;
+    })
+    .join(', ');
+};

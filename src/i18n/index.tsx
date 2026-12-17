@@ -18,9 +18,15 @@ export const LANGUAGES: { code: Lang; label: string }[] = [
   { code: 'en', label: 'English' },
 ];
 
+/** "{n}" is the value; "{n|lesson|lessons}" is the word that goes with it: the first for 1. */
 export function translate(lang: Lang, key: StringKey, vars?: Vars) {
   const s = DICTS[lang][key] ?? en[key];
-  return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
+  if (!vars) return s;
+  return s.replace(/\{(\w+)(?:\|([^|}]*)\|([^}]*))?\}/g, (m, k: string, one?: string, many?: string) => {
+    if (!(k in vars)) return m;
+    if (one === undefined) return String(vars[k]);
+    return (Number(vars[k]) === 1 ? one : many) ?? m;
+  });
 }
 
 /** BCP 47 locale for dates and numbers. */

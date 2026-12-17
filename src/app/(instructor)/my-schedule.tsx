@@ -22,6 +22,7 @@ import { useInstructorLessons, useMonthSchedule, useScheduleSettings } from '@/l
 import { sizeText } from '@/lib/lesson-size';
 import { onNotificationOpened, registerForPush } from '@/lib/notifications';
 import {
+  LAST_DAY,
   addDays,
   fmtDayLong,
   fmtMonth,
@@ -96,6 +97,7 @@ export default function MySchedule() {
     month.from < today ? month.from : today,
     month.to > soon ? month.to : soon,
   );
+  const upcoming = useInstructorLessons(profile?.id, today, LAST_DAY).data;
   const monthLessons = useMemo(
     () => lessons.data.filter((l) => l.date >= month.from && l.date <= month.to),
     [lessons.data, month.from, month.to],
@@ -154,7 +156,7 @@ export default function MySchedule() {
 
       {/* Hour by hour, right above the next lesson: what to dress for. */}
       <HourlyStrip hours={12} />
-      {next ? <NextLesson lesson={next} /> : null}
+      {next ? <NextLesson lesson={next} upcoming={upcoming} /> : null}
       <WorkDaysNudge userId={profile?.id} />
 
       <Txt variant="label" muted>
@@ -183,6 +185,7 @@ export default function MySchedule() {
       <DayTimeline
         date={date}
         lessons={dayLessons}
+        upcoming={upcoming}
         slots={slotStarts(settings)}
         slotMin={settings.slotMin}
         work={work}
@@ -219,7 +222,7 @@ function WorkDaysNudge({ userId }: { userId: string | undefined }) {
   );
 }
 
-function NextLesson({ lesson }: { lesson: Lesson }) {
+function NextLesson({ lesson, upcoming }: { lesson: Lesson; upcoming: Lesson[] }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const isToday = lesson.date === todayISO();
@@ -243,7 +246,7 @@ function NextLesson({ lesson }: { lesson: Lesson }) {
           {tr('me_team', { names: lesson.instructorName })}
         </Txt>
       ) : null}
-      <LessonPersonInfo lesson={lesson} color={t.onAccent} big />
+      <LessonPersonInfo lesson={lesson} upcoming={upcoming} color={t.onAccent} big />
       {lesson.clientPhone ? (
         <ContactPhone
           phone={lesson.clientPhone}
@@ -263,12 +266,14 @@ function NextLesson({ lesson }: { lesson: Lesson }) {
 function DayTimeline({
   date,
   lessons,
+  upcoming,
   slots,
   slotMin,
   work,
 }: {
   date: string;
   lessons: Lesson[];
+  upcoming: Lesson[];
   slots: number[];
   slotMin: number;
   /** The instructor's own working hours that day; null = not chosen. */
@@ -312,7 +317,7 @@ function DayTimeline({
               <Txt variant="title">{fmtRange(covering.startMin, covering.durationMin)}</Txt>
               <StatusBadge status={covering.status} />
               <Txt variant="heading">{lessonWho(covering) || tr('me_myReservation')}</Txt>
-              <LessonPersonInfo lesson={covering} big />
+              <LessonPersonInfo lesson={covering} upcoming={upcoming} big />
               {covering.clientPhone ? (
                 <ContactPhone phone={covering.clientPhone} whatsapp={covering.clientWhatsApp} />
               ) : null}

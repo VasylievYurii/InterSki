@@ -4,10 +4,13 @@ import { View } from 'react-native';
 import { Chip, Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { phoneCountry } from '@/lib/phone';
+import { fmtDayList } from '@/lib/time';
 import {
   AGE_GROUPS,
   SKI_LEVELS,
   TEACH_LANGS,
+  lessonWho,
+  otherDaysTogether,
   type AgeGroup,
   type Lesson,
   type SkiLevel,
@@ -162,17 +165,26 @@ export function ClientProfileInfo({
 /** ClientProfileInfo of whoever comes to the lesson: the client, or the friend they booked for. */
 export function LessonPersonInfo({
   lesson: l,
+  upcoming,
   color,
   big,
 }: {
   lesson: Lesson;
+  /** Lessons from today on, to name the other days with the same person. */
+  upcoming: Lesson[];
   color?: string;
   big?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const g = l.guest;
+  const others = otherDaysTogether(l, upcoming);
   return (
     <>
+      {others.length ? (
+        <Txt variant="label" color={color}>
+          {t('lesson_otherDays', { name: lessonWho(l), days: fmtDayList(others, locale) })}
+        </Txt>
+      ) : null}
       {g && l.clientName ? (
         <Txt variant={big ? 'label' : 'caption'} color={color} muted={!color}>
           {t('lesson_contact', { name: l.clientName })}

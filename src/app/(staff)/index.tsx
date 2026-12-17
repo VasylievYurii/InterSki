@@ -12,6 +12,7 @@ import { useI18n } from '@/i18n';
 import { dayAvailability } from '@/lib/availability';
 import {
   useLessonsBetween,
+  useLessonsFrom,
   useScheduleSettings,
   useStaff,
   useWorkSchedules,
@@ -34,6 +35,7 @@ export default function Schedule() {
   // One live query per month; the selected day is filtered from it.
   const { from, to } = monthRange(date);
   const month = useLessonsBetween(from, to);
+  const upcoming = useLessonsFrom(todayISO()).data;
   const { works, error: worksError } = useWorkSchedules(from, to);
   const load = useMemo(() => loadByDay(month.data), [month.data]);
   const dayLessons = useMemo(() => month.data.filter((l) => l.date === date), [month.data, date]);
@@ -145,7 +147,7 @@ export default function Schedule() {
                     <ContactPhone phone={l.clientPhone} whatsapp={l.clientWhatsApp} kind="link" />
                   </View>
                 ) : null}
-                <LessonPersonInfo lesson={l} />
+                <LessonPersonInfo lesson={l} upcoming={upcoming} />
                 <LessonAudit lesson={l} staff={staff} />
               </Card>
             </Pressable>

@@ -126,6 +126,14 @@ export function useLessonsBetween(from: string, to: string) {
   return { ...live, data: useMemo(() => [...live.data].sort(byStart), [live.data]) };
 }
 
+/** Staff: every lesson from `from` on (which other days a client has with the instructor). */
+export function useLessonsFrom(from: string) {
+  return useLiveQuery<Lesson>(
+    query(collection(db, 'lessons'), where('date', '>=', from)),
+    `from:${from}`,
+  );
+}
+
 /**
  * Staff: lessons whose history may have entries since the start of `from` (Requests →
  * History). Two queries, merged: lessons on that day or later, and earlier lessons staff
@@ -133,7 +141,7 @@ export function useLessonsBetween(from: string, to: string) {
  */
 export function useLessonsTouchedSince(from: string) {
   const lessons = collection(db, 'lessons');
-  const a = useLiveQuery<Lesson>(query(lessons, where('date', '>=', from)), `from:${from}`);
+  const a = useLessonsFrom(from);
   const b = useLiveQuery<Lesson>(
     query(lessons, where('updatedAt', '>=', fromISODate(from))),
     `updated:${from}`,

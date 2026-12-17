@@ -300,6 +300,26 @@ export const lessonName = (l: Pick<Lesson, 'guest' | 'clientName'>) =>
 export const lessonInstructorIds = (l: Pick<Lesson, 'instructorId' | 'instructorIds'>) =>
   l.instructorIds?.length ? l.instructorIds : l.instructorId ? [l.instructorId] : [];
 
+/**
+ * The other days on which an instructor of this lesson teaches the same person. `upcoming` is
+ * where to look: lessons from today on. A friend the client booked for is another person.
+ */
+export const otherDaysTogether = (l: Lesson, upcoming: Lesson[]) => {
+  if (!l.clientId) return [];
+  const guest = (x: Lesson) => x.guest?.name.trim().toLowerCase() ?? '';
+  const ids = lessonInstructorIds(l);
+  return upcoming
+    .filter(
+      (x) =>
+        x.clientId === l.clientId &&
+        x.date !== l.date &&
+        x.status !== 'cancelled' &&
+        guest(x) === guest(l) &&
+        lessonInstructorIds(x).some((id) => ids.includes(id)),
+    )
+    .map((x) => x.date);
+};
+
 /** The instructor fields of a lesson taught by `list` (lead first). */
 export const instructorsCopy = (list: Pick<UserProfile, 'id' | 'firstName' | 'lastName'>[]) => ({
   instructorId: list[0]?.id ?? null,

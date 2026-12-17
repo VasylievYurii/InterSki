@@ -18,6 +18,7 @@ import {
 } from '@/lib/hooks';
 import { whatsappOf } from '@/lib/phone';
 import {
+  LAST_DAY,
   datesBetween,
   fmtDayLong,
   fmtHours,
@@ -45,6 +46,7 @@ export default function InstructorCalendar() {
   const [date, setDate] = useState(todayISO());
   const month = monthRange(date);
   const lessons = useInstructorLessons(id, month.from, month.to);
+  const upcoming = useInstructorLessons(id, todayISO(), LAST_DAY).data;
 
   const active = useMemo(
     () => lessons.data.filter((l) => l.status !== 'cancelled'),
@@ -161,7 +163,7 @@ export default function InstructorCalendar() {
 
           {rows.map((r) =>
             r.lesson ? (
-              <LessonCard key={r.key} lesson={r.lesson} />
+              <LessonCard key={r.key} lesson={r.lesson} upcoming={upcoming} />
             ) : r.off !== undefined ? (
               <Txt key={r.key} variant="label" muted style={{ paddingHorizontal: space.md }}>
                 {t('work_slotOff', { time: fmtTime(r.off) })}
@@ -204,7 +206,7 @@ export default function InstructorCalendar() {
   );
 }
 
-function LessonCard({ lesson: l }: { lesson: Lesson }) {
+function LessonCard({ lesson: l, upcoming }: { lesson: Lesson; upcoming: Lesson[] }) {
   const { t } = useI18n();
   return (
     <Pressable
@@ -227,7 +229,7 @@ function LessonCard({ lesson: l }: { lesson: Lesson }) {
             ? ` · ${t('series_short', { i: l.seriesIndex ?? 1, n: l.seriesCount })}`
             : ''}
         </Txt>
-        <LessonPersonInfo lesson={l} />
+        <LessonPersonInfo lesson={l} upcoming={upcoming} />
       </Card>
     </Pressable>
   );
