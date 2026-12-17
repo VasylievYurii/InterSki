@@ -393,7 +393,6 @@ export const en = {
   field_price: 'price',
 
   // Instructor
-  me_hello: 'Hi, {name}!',
   me_pushOff: 'Notifications are off: {reason}',
   me_nextToday: 'NEXT LESSON',
   me_nextOn: 'NEXT: {date}',

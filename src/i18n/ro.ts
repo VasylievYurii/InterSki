@@ -394,7 +394,6 @@ export const ro: Record<StringKey, string> = {
   field_price: 'prețul',
 
   // Instructor
-  me_hello: 'Salut, {name}!',
   me_pushOff: 'Notificările sunt oprite: {reason}',
   me_nextToday: 'URMĂTOAREA LECȚIE',
   me_nextOn: 'URMĂTOAREA: {date}',

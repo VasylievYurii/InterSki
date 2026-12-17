@@ -136,7 +136,6 @@ export default function MySchedule() {
           />
         </Row>
       </Row>
-      <Txt variant="title">{tr('me_hello', { name: profile?.firstName ?? '' })}</Txt>
 
       {pushProblem ? (
         <Card style={{ borderColor: t.warning }}>
