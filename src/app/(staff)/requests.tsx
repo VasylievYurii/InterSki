@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ContactPhone } from '@/components/contact-phone';
 import { LessonHistory } from '@/components/lesson-history';
 import { BookedOutside, ScheduleChanges, ScheduleReasonText } from '@/components/schedule-request';
-import { Button, Card, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
+import { Button, Card, Chip, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import {
   answerScheduleRequest,
@@ -13,6 +13,7 @@ import {
   confirmLesson,
   declineLessonChange,
   priceAfterChange,
+  reservationPrice,
 } from '@/lib/api';
 import { lessonConflicts } from '@/lib/availability';
 import {
@@ -58,7 +59,7 @@ export default function Requests() {
  * to the hours or group size of their lessons. Nothing is final until staff acts.
  */
 function WaitingRequests() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const pending = usePendingLessons();
   const changes = useChangeRequests();
   const schedules = usePendingScheduleRequests();
@@ -115,22 +116,7 @@ function WaitingRequests() {
         </Txt>
       ) : null}
       {pending.data.map((l) => (
-        <Card key={l.id}>
-          <Txt variant="heading">{l.instructorName}</Txt>
-          <CallInstructor user={person(l.instructorId)} />
-          <Txt variant="label" style={{ textTransform: 'capitalize' }}>
-            {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
-          </Txt>
-          {l.clientName ? <Txt muted>{t('requests_note', { note: l.clientName })}</Txt> : null}
-          <Row>
-            <Button title={t('requests_confirm')} onPress={() => run(() => confirmLesson(l.id))} />
-            <Button
-              title={t('requests_decline')}
-              kind="danger"
-              onPress={() => run(() => cancelLesson(l.id, 'declined'))}
-            />
-          </Row>
-        </Card>
+        <ReservationCard key={l.id} lesson={l} instructor={person(l.instructorId)} run={run} />
       ))}
     </>
   );
@@ -140,6 +126,51 @@ function WaitingRequests() {
 function CallInstructor({ user }: { user: UserProfile | undefined }) {
   if (!user) return null;
   return <ContactPhone phone={user.phone ?? ''} whatsapp={whatsappOf(user)} kind="link" />;
+}
+
+/** Time an instructor reserved. Staff sees the list price and can change it before confirming. */
+function ReservationCard({
+  lesson: l,
+  instructor,
+  run,
+}: {
+  lesson: Lesson;
+  instructor: UserProfile | undefined;
+  run: (fn: () => Promise<unknown>) => void;
+}) {
+  const { t, locale } = useI18n();
+  const [typed, setTyped] = useState<string | null>(null);
+  const price = typed ?? String(reservationPrice(l));
+  return (
+    <Card>
+      <Txt variant="heading">{l.instructorName}</Txt>
+      <CallInstructor user={instructor} />
+      <Txt variant="label" style={{ textTransform: 'capitalize' }}>
+        {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
+      </Txt>
+      {l.clientName ? <Txt muted>{t('requests_note', { note: l.clientName })}</Txt> : null}
+      <Field
+        label={t('book_price')}
+        value={price}
+        keyboardType="number-pad"
+        maxLength={6}
+        onChangeText={(v) => setTyped(v.replace(/\D/g, ''))}
+        testID={`reservation-price-${l.id}`}
+      />
+      <Row>
+        <Button
+          title={t('requests_confirm')}
+          disabled={price === ''}
+          onPress={() => run(() => confirmLesson(l, Number(price)))}
+        />
+        <Button
+          title={t('requests_decline')}
+          kind="danger"
+          onPress={() => run(() => cancelLesson(l.id, 'declined'))}
+        />
+      </Row>
+    </Card>
+  );
 }
 
 /** With the lessons a longer one would run into, so staff can move them before approving. */

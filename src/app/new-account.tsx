@@ -6,7 +6,7 @@ import { PhoneField } from '@/components/phone-field';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { useI18n, type StringKey } from '@/i18n';
-import { createStaffAccount } from '@/lib/api';
+import { createStaffAccount, sheetNameToSave } from '@/lib/api';
 import { parsePercent } from '@/lib/percent';
 import { optionalPhone } from '@/lib/phone';
 import { DEFAULT_TEACH_LANGS, type Role } from '@/lib/types';
@@ -35,6 +35,8 @@ export default function NewAccount() {
   const [role, setRole] = useState<Role>('instructor');
   const [form, setForm] = useState(EMPTY);
   const [teachLangs, setTeachLangs] = useState(DEFAULT_TEACH_LANGS);
+  /** null = not touched: the same as the first name. */
+  const [sheetName, setSheetName] = useState<string | null>(null);
   const [onWhatsApp, setOnWhatsApp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +63,7 @@ export default function NewAccount() {
         email: form.email,
         password: form.password,
         payPercent: role === 'instructor' ? (percent ?? undefined) : undefined,
+        sheetName: role === 'instructor' ? sheetNameToSave(sheetName, form.firstName) : undefined,
         teachLangs: role === 'instructor' ? teachLangs : undefined,
       });
       goBack();
@@ -109,6 +112,15 @@ export default function NewAccount() {
               value={form.payPercent}
               keyboardType="numeric"
               onChangeText={set('payPercent')}
+            />
+          ) : null}
+          {role === 'instructor' ? (
+            <Field
+              label={t('team_sheetName')}
+              value={sheetName ?? form.firstName}
+              placeholder={form.firstName.trim()}
+              onChangeText={setSheetName}
+              testID="sheet-name"
             />
           ) : null}
         </Row>

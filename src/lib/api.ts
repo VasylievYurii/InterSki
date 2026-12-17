@@ -225,7 +225,22 @@ export async function updateLesson(
   });
 }
 
-export const confirmLesson = (id: string) => updateLesson(id, { status: 'confirmed' }, 'confirmed');
+/**
+ * What a reservation should cost: instructors can't set a price (it is saved as 0), so it
+ * comes from the price list, unless staff already put one in the lesson.
+ */
+export const reservationPrice = (l: Lesson) =>
+  l.price || suggestedPrice(l.participants, l.durationMin);
+
+/** Staff accepts an instructor's reservation at the price they see on the request. */
+export const confirmLesson = (l: Lesson, price: number) =>
+  updateLesson(
+    l.id,
+    { status: 'confirmed', price },
+    'confirmed',
+    price !== reservationPrice(l) ? ['price'] : undefined,
+  );
+
 /**
  * `declined` for an instructor's reservation, `cancelled` for a booked lesson. Also closes
  * the instructor's open request, if any: there is nothing left to answer.
@@ -457,6 +472,7 @@ export async function createStaffAccount(params: {
   phoneOnWhatsApp: boolean;
   whatsapp: string;
   payPercent?: number;
+  sheetName?: string;
   teachLangs?: TeachLang[];
 }) {
   const { email, password, ...profile } = params;
@@ -484,6 +500,7 @@ export async function createStaffAccount(params: {
     pushTokens: [],
   };
   if (data.payPercent === undefined) delete data.payPercent;
+  if (data.sheetName === undefined) delete data.sheetName;
   if (data.teachLangs === undefined) delete data.teachLangs;
   await setDoc(doc(db, 'users', cred.user.uid), {
     ...data,
@@ -492,6 +509,15 @@ export async function createStaffAccount(params: {
   });
   return cred.user.uid;
 }
+
+/**
+ * What to save from the "name in the Google Sheet" field. The first name is the default and is
+ * stored as '', so the sheet keeps following it if the first name is corrected later.
+ */
+export const sheetNameToSave = (typed: string | null, firstName: string) => {
+  const name = (typed ?? '').trim();
+  return name === firstName.trim() ? '' : name;
+};
 
 export function updateStaff(
   id: string,

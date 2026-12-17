@@ -9,7 +9,7 @@ import { PhoneField } from '@/components/phone-field';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { updateStaff } from '@/lib/api';
+import { sheetNameToSave, updateStaff } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useStaff, useWorkSchedules } from '@/lib/hooks';
 import { parsePercent } from '@/lib/percent';
@@ -218,8 +218,9 @@ function EditStaff({
     phone: u.phone ?? '',
     whatsapp: u.whatsapp ?? '',
     payPercent: u.payPercent ? String(u.payPercent) : '',
-    sheetName: u.sheetName ?? '',
   });
+  /** null = the same as the first name. */
+  const [sheetName, setSheetName] = useState<string | null>(u.sheetName || null);
   const [role, setRole] = useState<Role>(u.role);
   const [teachLangs, setTeachLangs] = useState(
     u.teachLangs?.length ? u.teachLangs : DEFAULT_TEACH_LANGS,
@@ -245,7 +246,7 @@ function EditStaff({
         phoneOnWhatsApp: !!phone && onWhatsApp,
         whatsapp,
         role,
-        sheetName: form.sheetName.trim(),
+        sheetName: sheetNameToSave(sheetName, form.firstName),
         ...(percent !== undefined ? { payPercent: percent } : {}),
         ...(role === 'instructor' ? { teachLangs } : {}),
       });
@@ -288,9 +289,9 @@ function EditStaff({
           />
           <Field
             label={t('team_sheetName')}
-            value={form.sheetName}
+            value={sheetName ?? form.firstName}
             placeholder={form.firstName.trim()}
-            onChangeText={set('sheetName')}
+            onChangeText={setSheetName}
           />
         </Row>
       ) : null}

@@ -180,7 +180,10 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   const [durationMin, setDurationMin] = useState(lesson?.durationMin ?? 120);
   const [discipline, setDiscipline] = useState<Discipline>(lesson?.discipline ?? 'ski');
   const [participants, setParticipants] = useState(lesson?.participants ?? 1);
-  const [priceText, setPriceText] = useState<string | null>(lesson ? String(lesson.price) : null);
+  // An unanswered reservation has no price yet (0): offer the list price, as Requests does.
+  const [priceText, setPriceText] = useState<string | null>(
+    lesson && (lesson.price || lesson.status !== 'pending') ? String(lesson.price) : null,
+  );
 
   const [search, setSearch] = useState('');
   // Editing: the lesson's client, from the copy stored on the lesson.
