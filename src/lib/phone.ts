@@ -18,14 +18,20 @@ export function normalizePhone(input: string): string | null {
 
 const countries = new Map<string, CountryCode | null>();
 
-/** "Germany" for a +49 number, in the app's language; null for a wrong or international one. */
-export function phoneCountry(phone: string, lang: Lang): string | null {
+/** "DE" for a +49 number; null for a wrong or international one. */
+export function phoneCountryCode(phone: string): CountryCode | null {
   let code = countries.get(phone);
   if (code === undefined) {
     const p = parsePhoneNumberFromString(phone.trim().replace(/^00/, '+'), DEFAULT_COUNTRY);
     code = (p?.isValid() && p.country) || null;
     countries.set(phone, code);
   }
+  return code;
+}
+
+/** "Germany" for a +49 number, in the app's language; null for a wrong or international one. */
+export function phoneCountry(phone: string, lang: Lang): string | null {
+  const code = phoneCountryCode(phone);
   return code ? COUNTRY_NAMES[code][lang] : null;
 }
 

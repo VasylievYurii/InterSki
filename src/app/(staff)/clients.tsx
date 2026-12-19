@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { ClientProfileInfo } from '@/components/client-profile';
+import { CountryFilter, countryOf, type CountryKey } from '@/components/country-filter';
 import { ContactPhone } from '@/components/contact-phone';
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
@@ -14,17 +15,20 @@ export default function Clients() {
   const { t } = useI18n();
   const clients = useClients();
   const [search, setSearch] = useState('');
+  const [country, setCountry] = useState<CountryKey | null>(null);
+  // The last client from the chosen country may be gone: show everyone again.
+  const only = clients.data.some((c) => countryOf(c) === country) ? country : null;
 
   const list = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return q
-      ? clients.data.filter(
-          (c) =>
-            `${c.firstName} ${c.lastName} ${c.phone} ${c.email ?? ''}`.toLowerCase().includes(q) ||
-            phoneMatches(c.phone, q),
-        )
-      : clients.data;
-  }, [search, clients.data]);
+    return clients.data.filter(
+      (c) =>
+        (!only || countryOf(c) === only) &&
+        (!q ||
+          `${c.firstName} ${c.lastName} ${c.phone} ${c.email ?? ''}`.toLowerCase().includes(q) ||
+          phoneMatches(c.phone, q)),
+    );
+  }, [search, only, clients.data]);
 
   return (
     <Screen edges={['left', 'right']}>
@@ -33,6 +37,14 @@ export default function Clients() {
       </Row>
 
       <Field label={t('search')} value={search} onChangeText={setSearch} />
+      {clients.data.length ? (
+        <>
+          <CountryFilter clients={clients.data} value={only} onChange={setCountry} />
+          <Txt variant="heading" testID="clients-count">
+            {t('clients_count', { n: list.length })}
+          </Txt>
+        </>
+      ) : null}
       <ErrorText text={clients.error} />
       {list.length === 0 && !clients.loading ? (
         search.trim() ? (
