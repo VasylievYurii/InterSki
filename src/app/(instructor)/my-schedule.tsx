@@ -123,7 +123,8 @@ export default function MySchedule() {
   const work = workOn(schedule, date);
 
   return (
-    <Screen>
+    // No tab bar here, so the last hour has to clear the phone's own buttons.
+    <Screen edges={['top', 'left', 'right', 'bottom']}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Logo height={30} />
         <Row style={{ gap: 0, flexWrap: 'nowrap' }}>
