@@ -3,8 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { LessonPersonInfo } from '@/components/client-profile';
-import { ContactPhone } from '@/components/contact-phone';
+import { InstructorLessonInfo } from '@/components/instructor-lesson';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { StatusBadge } from '@/components/status-badge';
 import { HourlyStrip, WeatherButton } from '@/components/weather';
@@ -35,9 +34,7 @@ import {
 } from '@/lib/time';
 import {
   CANCEL_REASONS,
-  lessonInstructorIds,
   lessonName,
-  lessonWho,
   type CancelReason,
   type Lesson,
 } from '@/lib/types';
@@ -234,31 +231,12 @@ function NextLesson({ lesson, upcoming }: { lesson: Lesson; upcoming: Lesson[] }
       <Txt variant="hero" color={t.onAccent}>
         {fmtRange(lesson.startMin, lesson.durationMin)}
       </Txt>
-      <Txt variant="title" color={t.onAccent}>
-        {lessonWho(lesson) || tr('noClient')}
-      </Txt>
-      <Txt variant="label" color={t.onAccent}>
-        {tr(lesson.discipline)}
-        {` · ${lesson.participants > 1 ? tr('people', { n: lesson.participants }) : tr('me_privateLesson')}`}
-      </Txt>
-      {lessonInstructorIds(lesson).length > 1 ? (
-        <Txt variant="label" color={t.onAccent}>
-          {tr('me_team', { names: lesson.instructorName })}
-        </Txt>
-      ) : null}
-      <LessonPersonInfo lesson={lesson} upcoming={upcoming} color={t.onAccent} big />
-      {lesson.clientPhone ? (
-        <ContactPhone
-          phone={lesson.clientPhone}
-          whatsapp={lesson.clientWhatsApp}
-          // With WhatsApp the tap offers both, so the button shows just the number.
-          title={
-            lesson.clientWhatsApp ? lesson.clientPhone : tr('me_call', { phone: lesson.clientPhone })
-          }
-          style={{ backgroundColor: t.bg, borderColor: t.bg }}
-          textColor={t.text}
-        />
-      ) : null}
+      <InstructorLessonInfo
+        lesson={lesson}
+        upcoming={upcoming}
+        emptyName={tr('noClient')}
+        onAccent
+      />
     </View>
   );
 }
@@ -313,19 +291,14 @@ function DayTimeline({
           if (shown.has(covering.id)) return null;
           shown.add(covering.id);
           return (
-            <Card key={covering.id} style={{ borderWidth: 2, borderColor: covering.status === 'pending' ? t.warning : t.accent }}>
+            <Card key={covering.id} style={{ gap: space.md, borderWidth: 2, borderColor: covering.status === 'pending' ? t.warning : t.accent }}>
               <Txt variant="title">{fmtRange(covering.startMin, covering.durationMin)}</Txt>
               <StatusBadge status={covering.status} />
-              <Txt variant="heading">{lessonWho(covering) || tr('me_myReservation')}</Txt>
-              <LessonPersonInfo lesson={covering} upcoming={upcoming} big />
-              {covering.clientPhone ? (
-                <ContactPhone phone={covering.clientPhone} whatsapp={covering.clientWhatsApp} />
-              ) : null}
-              {lessonInstructorIds(covering).length > 1 ? (
-                <Txt variant="label" muted>
-                  {tr('me_team', { names: covering.instructorName })}
-                </Txt>
-              ) : null}
+              <InstructorLessonInfo
+                lesson={covering}
+                upcoming={upcoming}
+                emptyName={tr('me_myReservation')}
+              />
               {/* Only the lead instructor asks for changes (firestore.rules). */}
               {covering.instructorId === profile?.id ? <ChangePanel lesson={covering} dayLessons={lessons} /> : null}
             </Card>

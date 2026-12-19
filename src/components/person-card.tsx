@@ -36,12 +36,15 @@ export function Avatar({
   level,
   tone = 'client',
   online,
+  onAccent = false,
 }: {
   person: { firstName: string; lastName: string };
   level?: SkiLevel | null;
   tone?: 'client' | 'instructor' | 'admin';
   /** Team: the dot on the edge. Leave out to show no dot. */
   online?: boolean;
+  /** On a lime card. */
+  onAccent?: boolean;
 }) {
   const t = useTheme();
   const [bg, fg] =
@@ -51,10 +54,27 @@ export function Avatar({
         ? [palette.lime, palette.navy]
         : level
           ? [piste[level], palette.white]
-          : [piste.unset, palette.navy];
+          : onAccent
+            ? [palette.navy, palette.lime]
+            : [piste.unset, palette.navy];
+  const size = AVATAR * t.fontScale;
+  // A white edge, as on the real signs: black and blue would sink into the dark theme.
+  const edge = t.name === 'outdoor' && !onAccent ? 2 : 0;
   return (
     // The name is read right after it.
-    <View aria-hidden style={[styles.avatar, { backgroundColor: bg }]}>
+    <View
+      aria-hidden
+      style={[
+        styles.avatar,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: bg,
+          borderWidth: edge,
+          borderColor: palette.white,
+        },
+      ]}>
       <Txt variant="label" color={fg} style={{ fontFamily: fonts.bold, letterSpacing: 0.4 }}>
         {initials(person.firstName, person.lastName)}
       </Txt>
@@ -76,22 +96,43 @@ export function Tag({
   icon,
   dot,
   accessibilityLabel,
+  onAccent = false,
 }: {
   label: string;
   icon?: IconName;
   dot?: string;
   /** What the icon stands for, in words: "Lesson language: English". */
   accessibilityLabel?: string;
+  /** On a lime card: an outline instead of a fill. */
+  onAccent?: boolean;
 }) {
   const t = useTheme();
+  const outdoor = t.name === 'outdoor';
+  const color = onAccent ? t.onAccent : t.text;
   return (
     <View
       accessible
       accessibilityLabel={accessibilityLabel ?? label}
-      style={[styles.tag, { backgroundColor: t.bg }]}>
-      {dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
-      {icon ? <Ionicons name={icon} size={14} color={t.textMuted} /> : null}
-      <Txt variant="caption" style={{ fontFamily: fonts.semibold }}>
+      style={[
+        styles.tag,
+        onAccent ? { borderWidth: 1.5, borderColor: color } : { backgroundColor: t.bg },
+      ]}>
+      {dot ? (
+        <View
+          style={[
+            styles.dot,
+            { backgroundColor: dot },
+            outdoor && !onAccent ? styles.dotEdge : null,
+          ]}
+        />
+      ) : null}
+      {icon ? (
+        <Ionicons name={icon} size={outdoor ? 18 : 14} color={onAccent ? color : t.textMuted} />
+      ) : null}
+      <Txt
+        variant={outdoor ? 'label' : 'caption'}
+        color={color}
+        style={{ fontFamily: fonts.semibold }}>
         {label}
       </Txt>
     </View>
@@ -104,21 +145,24 @@ export function PersonTags({
   ageGroup,
   lang,
   phone,
+  onAccent,
 }: {
   level?: SkiLevel | null;
   ageGroup?: AgeGroup | null;
   lang?: TeachLang | null;
   phone?: string;
+  onAccent?: boolean;
 }) {
   const { t, lang: appLang } = useI18n();
   const country = phone ? phoneCountry(phone, appLang) : null;
   if (!level && !ageGroup && !lang && !country) return null;
   return (
     <Row style={{ gap: 6 }}>
-      {level ? <Tag label={t(`level_${level}`)} dot={piste[level]} /> : null}
-      {ageGroup ? <Tag label={t(`age_${ageGroup}`)} /> : null}
+      {level ? <Tag onAccent={onAccent} label={t(`level_${level}`)} dot={piste[level]} /> : null}
+      {ageGroup ? <Tag onAccent={onAccent} label={t(`age_${ageGroup}`)} /> : null}
       {lang ? (
         <Tag
+          onAccent={onAccent}
           label={t(`teach_${lang}`)}
           icon="chatbubble-ellipses-outline"
           accessibilityLabel={t('client_langShown', { name: t(`teach_${lang}`) })}
@@ -126,6 +170,7 @@ export function PersonTags({
       ) : null}
       {country ? (
         <Tag
+          onAccent={onAccent}
           label={country}
           icon="location-outline"
           accessibilityLabel={t('client_phoneCountry', { name: country })}
@@ -188,9 +233,6 @@ export function useGridCard(wide = false): StyleProp<ViewStyle> {
 
 const styles = StyleSheet.create({
   avatar: {
-    width: AVATAR,
-    height: AVATAR,
-    borderRadius: AVATAR / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -213,6 +255,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   dot: { width: 10, height: 10, borderRadius: 5 },
+  dotEdge: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: palette.white },
   contacts: { flexDirection: 'row', gap: space.sm },
   round: {
     width: 44,

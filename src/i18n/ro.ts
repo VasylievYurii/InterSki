@@ -428,7 +428,6 @@ export const ro: Record<StringKey, string> = {
   me_nextToday: 'URMĂTOAREA LECȚIE',
   me_nextOn: 'URMĂTOAREA: {date}',
   me_privateLesson: 'individual',
-  me_call: 'Sună {phone}',
   me_myReservation: 'Rezervarea mea',
   me_reservation: 'Rezervare',
   me_team: 'Instructori: {names}',

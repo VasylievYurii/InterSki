@@ -2,32 +2,25 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { LessonPersonInfo } from '@/components/client-profile';
 import { ContactPhone } from '@/components/contact-phone';
+import { LessonCard } from '@/components/lesson-card';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
-import { StatusBadge } from '@/components/status-badge';
 import { MyEarnings } from '@/components/my-earnings';
-import { Button, Card, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
+import { Button, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { slotStarts } from '@/lib/availability';
-import {
-  useInstructorLessons,
-  useMonthSchedule,
-  useScheduleSettings,
-  useStaff,
-} from '@/lib/hooks';
+import { useInstructorLessons, useMonthSchedule, useScheduleSettings, useStaff } from '@/lib/hooks';
 import { whatsappOf } from '@/lib/phone';
 import {
   LAST_DAY,
   datesBetween,
   fmtDayLong,
   fmtHours,
-  fmtRange,
   fmtTime,
   monthRange,
   todayISO,
 } from '@/lib/time';
-import { fullName, lessonWho, type Lesson } from '@/lib/types';
+import { fullName, type Lesson } from '@/lib/types';
 import { monthOf, workOn, worksAt, workText } from '@/lib/work-schedule';
 import { space, useTheme } from '@/theme';
 
@@ -203,34 +196,5 @@ export default function InstructorCalendar() {
         </>
       ) : null}
     </Screen>
-  );
-}
-
-function LessonCard({ lesson: l, upcoming }: { lesson: Lesson; upcoming: Lesson[] }) {
-  const { t } = useI18n();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint={t('edit_title')}
-      onPress={() => router.push({ pathname: '/book', params: { id: l.id } })}
-      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-      <Card>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Txt variant="heading">{fmtRange(l.startMin, l.durationMin)}</Txt>
-          <StatusBadge status={l.status} />
-        </Row>
-        <Txt variant="label">
-          {lessonWho(l) || t('noClient')}
-          {l.participants > 1 ? ` · ${t('people', { n: l.participants })}` : ''}
-        </Txt>
-        <Txt muted>
-          {t(l.discipline)} · {l.price} lei
-          {l.seriesCount
-            ? ` · ${t('series_short', { i: l.seriesIndex ?? 1, n: l.seriesCount })}`
-            : ''}
-        </Txt>
-        <LessonPersonInfo lesson={l} upcoming={upcoming} />
-      </Card>
-    </Pressable>
   );
 }

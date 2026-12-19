@@ -7,8 +7,9 @@ import { Avatar, ContactButtons, PersonTags } from '@/components/person-card';
 import { StatusBadge } from '@/components/status-badge';
 import { Card, Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
+import { lessonPerson } from '@/lib/lesson-person';
 import { fmtDayList, fmtRange } from '@/lib/time';
-import { lessonWho, otherDaysTogether, type Lesson, type UserProfile } from '@/lib/types';
+import { lessonInstructorIds, otherDaysTogether, type Lesson, type UserProfile } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
 /** A lesson on the staff schedule, in the look of the client cards. Tap to edit. */
@@ -20,15 +21,13 @@ export function LessonCard({
   lesson: Lesson;
   /** Lessons from today on, to name the other days with the same person. */
   upcoming: Lesson[];
-  staff: UserProfile[];
+  /** Adds who booked and changed it. Left out on one instructor's calendar, whose name is known. */
+  staff?: UserProfile[];
 }) {
   const th = useTheme();
   const { t, locale } = useI18n();
-  // Whoever comes to the lesson: the client, or the friend they booked for.
-  const g = l.guest;
-  const who = lessonWho(l);
-  const words = who.trim().split(/\s+/);
-  const level = g ? g.level : l.clientLevel;
+  const p = lessonPerson(l);
+  const named = !!staff || lessonInstructorIds(l).length > 1;
   const others = otherDaysTogether(l, upcoming);
   const facts = [
     t(l.discipline),
@@ -57,18 +56,12 @@ export function LessonCard({
           accessibilityHint={t('edit_title')}
           style={(s) => [open.style(s), { flex: 1 }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <Avatar
-              person={{
-                firstName: words[0] || '?',
-                lastName: words.length > 1 ? words[words.length - 1] : '',
-              }}
-              level={level}
-            />
+            <Avatar person={p.name} level={p.level} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Txt variant="heading">{who || t('noClient')}</Txt>
-              {g && l.clientName ? (
+              <Txt variant="heading">{p.who || t('noClient')}</Txt>
+              {p.contact ? (
                 <Txt variant="caption" muted>
-                  {t('lesson_contact', { name: l.clientName })}
+                  {t('lesson_contact', { name: p.contact })}
                 </Txt>
               ) : null}
               {l.clientPhone ? (
@@ -87,18 +80,15 @@ export function LessonCard({
       </View>
       <Pressable {...open} tabIndex={-1}>
         <View style={{ gap: space.sm }}>
-          <PersonTags
-            level={level}
-            ageGroup={g ? g.ageGroup : l.clientAge}
-            lang={g ? g.lang : l.clientLang}
-            phone={l.clientPhone}
-          />
+          <PersonTags level={p.level} ageGroup={p.ageGroup} lang={p.lang} phone={l.clientPhone} />
           <View style={{ flexDirection: 'row', gap: space.sm }}>
-            <Ionicons name="person-outline" size={18} color={th.textMuted} />
+            {named ? <Ionicons name="person-outline" size={18} color={th.textMuted} /> : null}
             <View style={{ flex: 1, gap: 2 }}>
-              <Txt variant="label" color={l.instructorName ? undefined : th.danger}>
-                {l.instructorName || t('schedule_noInstructor')}
-              </Txt>
+              {named ? (
+                <Txt variant="label" color={l.instructorName ? undefined : th.danger}>
+                  {l.instructorName || t('schedule_noInstructor')}
+                </Txt>
+              ) : null}
               <Txt variant="caption" muted>
                 {facts.join(' · ')}
               </Txt>
@@ -106,12 +96,11 @@ export function LessonCard({
           </View>
           {others.length ? (
             <Txt variant="label">
-              {t('lesson_otherDays', { name: who, days: fmtDayList(others, locale) })}
+              {t('lesson_otherDays', { name: p.who, days: fmtDayList(others, locale) })}
             </Txt>
           ) : null}
-          {/* The notes are about the client, not the friend. */}
-          {!g && l.clientNotes ? <Txt variant="caption">{l.clientNotes}</Txt> : null}
-          <LessonAudit lesson={l} staff={staff} />
+          {p.notes ? <Txt variant="caption">{p.notes}</Txt> : null}
+          {staff ? <LessonAudit lesson={l} staff={staff} /> : null}
         </View>
       </Pressable>
     </Card>

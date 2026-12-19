@@ -427,7 +427,6 @@ export const en = {
   me_nextToday: 'NEXT LESSON',
   me_nextOn: 'NEXT: {date}',
   me_privateLesson: 'private',
-  me_call: 'Call {phone}',
   me_myReservation: 'My reservation',
   me_reservation: 'Reservation',
   me_team: 'Instructors: {names}',
