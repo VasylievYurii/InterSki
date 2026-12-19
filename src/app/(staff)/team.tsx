@@ -3,9 +3,9 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, View, type ImageSourcePropType } from 'react-native';
 
-import { ContactPhone } from '@/components/contact-phone';
 import { DeleteSection } from '@/components/delete-section';
 import { LanguagesField } from '@/components/languages-field';
+import { Avatar, CardGrid, ContactButtons, Tag, useGridCard } from '@/components/person-card';
 import { PhoneField } from '@/components/phone-field';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
@@ -20,6 +20,7 @@ import { addDays, fmtMonth, inSeason, todayISO } from '@/lib/time';
 import {
   DEFAULT_TEACH_LANGS,
   fullName,
+  langCode,
   roleLabelKey,
   type Role,
   type UserProfile,
@@ -102,16 +103,18 @@ export default function Team() {
       </Card>
 
       <ErrorText text={staff.error ?? schedules.error ?? error} />
-      {shown.map((u) => (
-        <StaffCard
-          key={u.id}
-          user={u}
-          isMe={u.id === profile?.id}
-          noSchedule={noSchedule(u)}
-          now={now}
-          onError={setError}
-        />
-      ))}
+      <CardGrid>
+        {shown.map((u) => (
+          <StaffCard
+            key={u.id}
+            user={u}
+            isMe={u.id === profile?.id}
+            noSchedule={noSchedule(u)}
+            now={now}
+            onError={setError}
+          />
+        ))}
+      </CardGrid>
     </Screen>
   );
 }
@@ -176,95 +179,107 @@ function StaffCard({
   // Other staff can't touch the owner's account (firestore.rules); the owner can edit their own.
   const canEdit = isMe || !u.owner;
   const whatsappNumber = whatsappOf(u);
+  const width = useGridCard(editing);
 
-  // Tap the card's text to edit it. Calendar and the phone are buttons of their own, so
-  // they sit between and below the two tap areas (a button inside a button is invalid on
-  // the web). The login email shows in the edit form.
-  const editable = {
-    disabled: !canEdit || editing,
-    onPress: () => setEditing(true),
-    accessibilityRole: canEdit && !editing ? ('button' as const) : undefined,
-    accessibilityHint: canEdit && !editing ? t('team_tapToEdit') : undefined,
-  };
-  const details =
-    !editing &&
-    ((whatsappNumber && u.phone && !u.phoneOnWhatsApp) ||
-      (u.role === 'instructor' && (u.payPercent || u.teachLangs?.length)) ||
-      !u.active);
-  // The reminder and the phone number stay readable.
+  const canOpen = canEdit && !editing;
+  // The reminder and the contact buttons stay readable.
   const faded = noSchedule && !editing ? 0.5 : 1;
-  return (
-    <Card style={noSchedule ? { backgroundColor: th.surfaceAlt } : undefined}>
-      <Pressable
-        {...editable}
-        style={({ pressed }) => ({ gap: space.sm, opacity: pressed ? 0.7 : faded })}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Txt variant="label">{fullName(u)}</Txt>
-          <Txt muted>{t(roleLabelKey(u))}</Txt>
-        </Row>
-        {!isMe ? (
-          <Row style={{ gap: 6 }}>
-            <PresenceDot presence={presence} />
-            <Txt variant="caption" muted={!presence.online}>
-              {describePresence(presence, now, t, locale)}
-            </Txt>
-          </Row>
+  const tags =
+    u.role === 'instructor' && (u.teachLangs?.length || u.payPercent) ? (
+      <>
+        {(u.teachLangs ?? []).map((l) => (
+          <Tag key={l} label={langCode(l)} accessibilityLabel={t(`teach_${l}`)} />
+        ))}
+        {u.payPercent ? (
+          <Tag
+            label={`${u.payPercent}%`}
+            icon="wallet-outline"
+            accessibilityLabel={t('team_percent', { n: u.payPercent })}
+          />
         ) : null}
-      </Pressable>
+      </>
+    ) : null;
+  return (
+    <Card
+      style={[
+        { gap: space.md },
+        noSchedule ? { backgroundColor: th.surfaceAlt } : undefined,
+        width,
+      ]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        {/* Tap the name to edit. The buttons are beside it: a button in a button is invalid on the web. */}
+        <Pressable
+          disabled={!canOpen}
+          onPress={() => setEditing(true)}
+          accessibilityRole={canOpen ? 'button' : undefined}
+          accessibilityHint={canOpen ? t('team_tapToEdit') : undefined}
+          style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.6 : faded })}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <Avatar person={u} tone={u.role} online={isMe ? undefined : presence.online} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt variant="heading">{fullName(u)}</Txt>
+              <Txt variant="caption" muted>
+                {t(roleLabelKey(u))}
+              </Txt>
+              {!isMe ? (
+                <Txt variant="caption" color={presence.online ? th.success : th.textMuted}>
+                  {describePresence(presence, now, t, locale)}
+                </Txt>
+              ) : null}
+            </View>
+          </View>
+        </Pressable>
+        {editing ? null : (
+          <ContactButtons
+            name={fullName(u)}
+            phone={u.phone ?? ''}
+            whatsapp={whatsappNumber}
+            whatsappOnly={!!u.owner}
+          />
+        )}
+      </View>
 
       {noSchedule ? (
-        <Txt variant="label" color={th.warning}>
-          {t('work_teamNotSet', { month: fmtMonth(todayISO(), locale) })}
-        </Txt>
-      ) : null}
-
-      {!editing && u.role === 'instructor' ? (
-        <View style={{ alignItems: 'flex-start', opacity: faded }}>
-          <Button
-            title={t('team_calendar')}
-            kind="secondary"
-            icon={<Ionicons name="calendar-outline" size={20} color={th.text} />}
-            onPress={() => router.push({ pathname: '/instructor', params: { id: u.id } })}
-          />
-        </View>
-      ) : null}
-
-      {details ? (
-        <Pressable
-          {...editable}
-          style={({ pressed }) => ({ gap: 2, opacity: pressed ? 0.7 : faded })}>
-          {whatsappNumber && u.phone && !u.phoneOnWhatsApp ? (
-            <Txt muted>{t('wa_short', { phone: whatsappNumber })}</Txt>
-          ) : null}
-          {u.role === 'instructor' && u.payPercent ? (
-            <Txt muted>{t('team_percent', { n: u.payPercent })}</Txt>
-          ) : null}
-          {u.role === 'instructor' && u.teachLangs?.length ? (
-            <Txt muted>
-              {t('team_languagesShort', {
-                list: u.teachLangs.map((l) => t(`teach_${l}`)).join(', '),
-              })}
-            </Txt>
-          ) : null}
-          {u.active ? null : (
-            <Txt variant="caption" color={th.danger}>
-              {t('team_disabled')}
-            </Txt>
-          )}
-        </Pressable>
+        <Row style={{ flexWrap: 'nowrap' }}>
+          <Ionicons name="alert-circle" size={20} color={th.warning} />
+          <Txt variant="label" color={th.warning} style={{ flexShrink: 1 }}>
+            {t('work_teamNotSet', { month: fmtMonth(todayISO(), locale) })}
+          </Txt>
+        </Row>
       ) : null}
 
       {editing ? (
         <EditStaff user={u} isMe={isMe} onDone={() => setEditing(false)} onError={onError} />
       ) : (
-        <View style={{ alignItems: 'flex-start' }}>
-          <ContactPhone
-            phone={u.phone ?? ''}
-            whatsapp={whatsappNumber}
-            whatsappOnly={!!u.owner}
-            kind="link"
-          />
-        </View>
+        <>
+          {u.active ? null : (
+            <Txt variant="label" color={th.danger}>
+              {t('team_disabled')}
+            </Txt>
+          )}
+          {u.phone || whatsappNumber ? (
+            <Txt variant="label" muted style={{ opacity: faded }}>
+              {u.phone || whatsappNumber}
+            </Txt>
+          ) : null}
+          {whatsappNumber && u.phone && !u.phoneOnWhatsApp ? (
+            <Txt variant="caption" muted>
+              {t('wa_short', { phone: whatsappNumber })}
+            </Txt>
+          ) : null}
+          {u.role === 'instructor' ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+              <Row style={{ flex: 1, gap: 6, opacity: faded }}>{tags}</Row>
+              <Button
+                title={t('team_calendar')}
+                kind="secondary"
+                icon={<Ionicons name="calendar-outline" size={18} color={th.text} />}
+                onPress={() => router.push({ pathname: '/instructor', params: { id: u.id } })}
+                style={{ minHeight: 44, paddingHorizontal: space.lg, borderRadius: 22 }}
+              />
+            </View>
+          ) : null}
+        </>
       )}
     </Card>
   );

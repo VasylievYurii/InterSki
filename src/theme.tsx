@@ -21,6 +21,16 @@ export const palette = {
   amberInk: '#8a5a00',
 } as const;
 
+/** A client's level in the colour of the piste they can ski, as on the signs. White text on each. */
+export const piste = {
+  first: '#1f8f4e',
+  beginner: '#1766c2',
+  intermediate: '#c4281f',
+  advanced: '#05151b',
+  /** Level not known: untouched snow with a hint of the brand's lime. Navy text. */
+  unset: '#e6f2a6',
+} as const;
+
 export const fonts = {
   regular: 'Archivo_400Regular',
   semibold: 'Archivo_600SemiBold',

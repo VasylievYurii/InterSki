@@ -3,15 +3,14 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { ClientProfileInfo } from '@/components/client-profile';
 import { CountryFilter, countryOf, type CountryKey } from '@/components/country-filter';
-import { ContactPhone } from '@/components/contact-phone';
+import { Avatar, CardGrid, ContactButtons, Tag, useGridCard } from '@/components/person-card';
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { useClients } from '@/lib/hooks';
-import { phoneMatches, whatsappOf } from '@/lib/phone';
-import { fullName } from '@/lib/types';
-import { useTheme } from '@/theme';
+import { phoneCountry, phoneMatches, whatsappOf } from '@/lib/phone';
+import { fullName, type Client } from '@/lib/types';
+import { piste, space, useTheme } from '@/theme';
 
 export default function Clients() {
   const { t } = useI18n();
@@ -65,29 +64,74 @@ export default function Clients() {
           <Empty icon="people-outline" title={t('clients_empty')} text={t('clients_emptyHint')} />
         )
       ) : null}
-      {list.map((c) => (
+      <CardGrid>
+        {list.map((c) => (
+          <ClientCard key={c.id} client={c} />
+        ))}
+      </CardGrid>
+    </Screen>
+  );
+}
+
+function ClientCard({ client: c }: { client: Client }) {
+  const { t, lang: appLang } = useI18n();
+  const width = useGridCard();
+  const country = phoneCountry(c.phone, appLang);
+  const name = fullName(c);
+  // The contact buttons sit beside the tap area: a button inside a button is invalid on the web.
+  const open = {
+    onPress: () => router.push({ pathname: '/client', params: { id: c.id } }),
+    style: ({ pressed }: { pressed: boolean }) => ({ opacity: pressed ? 0.6 : 1 }),
+  };
+  return (
+    <Card style={[{ gap: space.md }, width]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         <Pressable
-          key={c.id}
+          {...open}
           accessibilityRole="button"
           accessibilityHint={t('client_tapToEdit')}
-          onPress={() => router.push({ pathname: '/client', params: { id: c.id } })}
-          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-          <Card>
-            <Txt variant="label">{fullName(c)}</Txt>
-            <View style={{ alignItems: 'flex-start' }}>
-              <ContactPhone phone={c.phone} whatsapp={whatsappOf(c)} kind="link" />
+          style={(s) => [open.style(s), { flex: 1 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <Avatar person={c} level={c.level} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt variant="heading">{name}</Txt>
+              <Txt variant="label" muted>
+                {c.phone}
+              </Txt>
             </View>
-            {c.email ? <Txt muted>{c.email}</Txt> : null}
-            <ClientProfileInfo
-              level={c.level}
-              ageGroup={c.ageGroup}
-              lang={c.lang}
-              phone={c.phone}
-              notes={c.notes}
-            />
-          </Card>
+          </View>
         </Pressable>
-      ))}
-    </Screen>
+        <ContactButtons name={name} phone={c.phone} whatsapp={whatsappOf(c)} />
+      </View>
+      {/* Same action as the name above: one stop is enough for a screen reader or the keyboard. */}
+      <Pressable {...open} tabIndex={-1}>
+        <View style={{ gap: space.sm }}>
+          <Row style={{ gap: 6 }}>
+            {c.level ? <Tag label={t(`level_${c.level}`)} dot={piste[c.level]} /> : null}
+            {c.ageGroup ? <Tag label={t(`age_${c.ageGroup}`)} /> : null}
+            {c.lang ? (
+              <Tag
+                label={t(`teach_${c.lang}`)}
+                icon="chatbubble-ellipses-outline"
+                accessibilityLabel={t('client_langShown', { name: t(`teach_${c.lang}`) })}
+              />
+            ) : null}
+            {country ? (
+              <Tag
+                label={country}
+                icon="location-outline"
+                accessibilityLabel={t('client_phoneCountry', { name: country })}
+              />
+            ) : null}
+          </Row>
+          {c.email ? (
+            <Txt variant="caption" muted numberOfLines={1}>
+              {c.email}
+            </Txt>
+          ) : null}
+          {c.notes ? <Txt variant="caption">{c.notes}</Txt> : null}
+        </View>
+      </Pressable>
+    </Card>
   );
 }
