@@ -88,18 +88,43 @@ function change(
 
 // ---------- Clients (staff only) ----------
 
-export async function createClient(input: Omit<Client, 'id'>) {
+/**
+ * `together`: clients the new one shares a phone or email with. They all end up in one group
+ * ("Booked together"), saved in one go with the new card. `all` is the clients list.
+ */
+export async function createClient(
+  input: Omit<Client, 'id'>,
+  together: Client[] = [],
+  all: Client[] = [],
+) {
   const data = { ...input };
   if (!data.email) delete data.email;
   if (!data.notes) delete data.notes;
   if (!data.level) delete data.level;
   if (!data.ageGroup) delete data.ageGroup;
   if (!data.lang) delete data.lang;
-  const ref = await addDoc(collection(db, 'clients'), {
-    ...data,
-    createdAt: serverTimestamp(),
-    createdBy: uid(),
-  });
+  const ref = doc(collection(db, 'clients'));
+  const batch = writeBatch(db);
+  if (together.length) {
+    const by = await actor();
+    const groups = together.flatMap((c) => c.groupId ?? []);
+    const groupId = groups[0] ?? doc(collection(db, 'clients')).id;
+    data.groupId = groupId;
+    // Like linkClients: whoever already has a group brings its people along.
+    const people = new Map(
+      [...together, ...all.filter((c) => c.groupId && groups.includes(c.groupId))].map((c) => [
+        c.id,
+        c,
+      ]),
+    );
+    for (const c of people.values()) {
+      if (c.groupId !== groupId) {
+        batch.update(doc(db, 'clients', c.id), { groupId, ...signed(by) });
+      }
+    }
+  }
+  batch.set(ref, { ...data, createdAt: serverTimestamp(), createdBy: uid() });
+  await batch.commit();
   return ref.id;
 }
 

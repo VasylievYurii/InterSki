@@ -13,6 +13,7 @@ import { goBack } from '@/components/header-back';
 import { ContactPhone } from '@/components/contact-phone';
 import { LessonAudit } from '@/components/lesson-audit';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
+import { DuplicateClient, useDuplicates } from '@/components/duplicate-client';
 import { PhoneField } from '@/components/phone-field';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { Button, Card, Chip, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
@@ -403,11 +404,17 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
   const newWhatsApp = newOnWhatsApp ? '' : optionalPhone(newClient.whatsapp);
   const newClientValid =
     newClient.firstName.trim() && newPhone && newWhatsApp !== null && isValidEmail(newClient.email);
+  const duplicates = useDuplicates(
+    clients.data,
+    client ? null : newPhone,
+    client ? '' : newClient.email,
+  );
   // An instructor's own reservation may have no client yet: editing can keep it that way.
   const canSave =
     startMin !== null &&
     !schedules.loading &&
-    (client || newClientValid || editing) &&
+    (client || (newClientValid && !clients.loading) || editing) &&
+    !duplicates.undecided &&
     Number(price) >= 0;
 
   const save = async () => {
@@ -435,7 +442,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           ...newProfile,
           lang: clientLang,
         };
-        c = { id: await createClient(data), ...data };
+        c = { id: await createClient(data, duplicates.matches, clients.data), ...data };
       }
       // The lesson keeps a copy of the client: take the current one from the clients list.
       if (c) c = clients.data.find((x) => x.id === c?.id) ?? c;
@@ -645,6 +652,8 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
               onChangeText={(v) => setNewClient({ ...newClient, email: v })}
             />
           </Row>
+          {/* While saving, the new card itself already shows up in the list. */}
+          {busy ? null : <DuplicateClient {...duplicates} onSame={chooseClient} />}
           <WhatsAppFields
             onWhatsApp={newOnWhatsApp}
             setOnWhatsApp={setNewOnWhatsApp}
@@ -822,6 +831,7 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
       ) : null}
 
       <ErrorText text={error} />
+      {duplicates.undecided && !busy ? <ErrorText text={t('dup_choose')} /> : null}
       <Button
         title={editing ? t('edit_save') : series ? t('book_saveSeries', { n: dates.length }) : t('book_save')}
         onPress={save}

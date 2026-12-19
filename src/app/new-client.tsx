@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 
 import {
@@ -5,12 +6,14 @@ import {
   ClientProfilePicker,
   type ClientProfile,
 } from '@/components/client-profile';
+import { DuplicateClient, useDuplicates } from '@/components/duplicate-client';
 import { goBack } from '@/components/header-back';
 import { PhoneField } from '@/components/phone-field';
 import { Button, Card, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { useI18n } from '@/i18n';
 import { createClient } from '@/lib/api';
+import { useClients } from '@/lib/hooks';
 import { normalizePhone, optionalPhone } from '@/lib/phone';
 import { isValidEmail, type TeachLang } from '@/lib/types';
 
@@ -30,23 +33,29 @@ export default function NewClient() {
   const emailOk = isValidEmail(form.email);
   const phone = normalizePhone(form.phone);
   const whatsapp = onWhatsApp ? '' : optionalPhone(form.whatsapp);
+  const clients = useClients();
+  const duplicates = useDuplicates(clients.data, phone, form.email);
 
   const add = async () => {
-    if (!phone || whatsapp === null) return;
+    if (!phone || whatsapp === null || duplicates.undecided) return;
     setBusy(true);
     setError(null);
     try {
-      await createClient({
-        firstName: form.firstName.trim(),
-        lastName: form.lastName.trim(),
-        phone,
-        phoneOnWhatsApp: onWhatsApp,
-        whatsapp,
-        email: form.email.trim().toLowerCase(),
-        notes: form.notes.trim(),
-        ...profile,
-        lang,
-      });
+      await createClient(
+        {
+          firstName: form.firstName.trim(),
+          lastName: form.lastName.trim(),
+          phone,
+          phoneOnWhatsApp: onWhatsApp,
+          whatsapp,
+          email: form.email.trim().toLowerCase(),
+          notes: form.notes.trim(),
+          ...profile,
+          lang,
+        },
+        duplicates.matches,
+        clients.data,
+      );
       goBack();
     } catch (e) {
       setError(String(e));
@@ -68,7 +77,11 @@ export default function NewClient() {
             value={form.lastName}
             onChangeText={(v) => setForm({ ...form, lastName: v })}
           />
-          <PhoneField value={form.phone} onChangeText={(v) => setForm({ ...form, phone: v })} showCountry />
+          <PhoneField
+            value={form.phone}
+            onChangeText={(v) => setForm({ ...form, phone: v })}
+            showCountry
+          />
           <Field
             label={t('clients_emailOptional')}
             value={form.email}
@@ -78,6 +91,13 @@ export default function NewClient() {
             onChangeText={(v) => setForm({ ...form, email: v })}
           />
         </Row>
+        {/* While saving, the new card itself already shows up in the list. */}
+        {busy ? null : (
+          <DuplicateClient
+            {...duplicates}
+            onSame={(c) => router.replace({ pathname: '/client', params: { id: c.id } })}
+          />
+        )}
         <WhatsAppFields
           onWhatsApp={onWhatsApp}
           setOnWhatsApp={setOnWhatsApp}
@@ -93,12 +113,20 @@ export default function NewClient() {
           onChangeText={(v) => setForm({ ...form, notes: v })}
           multiline
         />
-        <ErrorText text={emailOk ? error : t('clients_invalidEmail')} />
+        <ErrorText text={emailOk ? (error ?? clients.error) : t('clients_invalidEmail')} />
+        {duplicates.undecided && !busy ? <ErrorText text={t('dup_choose')} /> : null}
         <Button
           title={t('add')}
           onPress={add}
           loading={busy}
-          disabled={!form.firstName.trim() || !phone || whatsapp === null || !emailOk}
+          disabled={
+            !form.firstName.trim() ||
+            !phone ||
+            whatsapp === null ||
+            !emailOk ||
+            clients.loading ||
+            duplicates.undecided
+          }
         />
       </Card>
     </Screen>
