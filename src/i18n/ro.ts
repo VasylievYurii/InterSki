@@ -119,7 +119,6 @@ export const ro: Record<StringKey, string> = {
   messages_empty: 'Niciun mesaj despre lecțiile tale aici. Când școala rezervă, mută sau anulează o lecție ori răspunde la o cerere, apare aici.',
 
   // Clients
-  clients_add: '+ Client',
   clients_new: 'Client nou',
   clients_emailOptional: 'Email (opțional)',
   clients_count: 'Clienți: {n}',
@@ -129,7 +128,7 @@ export const ro: Record<StringKey, string> = {
   clients_empty: 'Încă nu există clienți',
   clients_noMatchHint: 'Verificați ortografia sau căutați după o parte din numărul de telefon.',
   clients_noMatch: 'Niciun rezultat',
-  clients_emptyHint: 'Apăsați „+ Client” ca să adăugați primul client. Clienții se adaugă și când programați o lecție pentru cineva nou.',
+  clients_emptyHint: 'Apăsați „+” ca să adăugați primul client. Clienții se adaugă și când programați o lecție pentru cineva nou.',
   clients_invalidEmail: 'Verificați adresa de email',
   client_title: 'Client',
   client_notes: 'Note pentru instructor (opțional)',

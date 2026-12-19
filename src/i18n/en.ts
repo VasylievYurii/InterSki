@@ -118,7 +118,6 @@ export const en = {
   messages_empty: 'No messages about your lessons here. When the school books, moves or cancels a lesson, or answers your request, it shows up here.',
 
   // Clients
-  clients_add: '+ Client',
   clients_new: 'New client',
   clients_emailOptional: 'Email (optional)',
   clients_count: 'Clients: {n}',
@@ -128,7 +127,7 @@ export const en = {
   clients_empty: 'No clients yet',
   clients_noMatchHint: 'Check the spelling, or search by part of the phone number.',
   clients_noMatch: 'No matches',
-  clients_emptyHint: 'Tap “+ Client” to add the first one. Clients are also added when you book a lesson for someone new.',
+  clients_emptyHint: 'Tap “+” to add the first one. Clients are also added when you book a lesson for someone new.',
   clients_invalidEmail: 'Check the email address',
   client_title: 'Client',
   client_notes: 'Notes for the instructor (optional)',

@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -10,9 +11,11 @@ import { useI18n } from '@/i18n';
 import { useClients } from '@/lib/hooks';
 import { phoneMatches, whatsappOf } from '@/lib/phone';
 import { fullName } from '@/lib/types';
+import { useTheme } from '@/theme';
 
 export default function Clients() {
   const { t } = useI18n();
+  const th = useTheme();
   const clients = useClients();
   const [search, setSearch] = useState('');
   const [country, setCountry] = useState<CountryKey | null>(null);
@@ -33,17 +36,26 @@ export default function Clients() {
   return (
     <Screen edges={['left', 'right']}>
       <Row>
-        <Button title={t('clients_add')} onPress={() => router.push('/new-client')} />
+        <Button
+          title=""
+          icon={<Ionicons name="add" size={28} color={th.onPrimary} />}
+          accessibilityLabel={t('clients_new')}
+          onPress={() => router.push('/new-client')}
+          testID="add-client"
+        />
+        {clients.data.length ? (
+          <Txt
+            variant="title"
+            accessibilityLabel={t('clients_count', { n: list.length })}
+            testID="clients-count">
+            {list.length}
+          </Txt>
+        ) : null}
       </Row>
 
       <Field label={t('search')} value={search} onChangeText={setSearch} />
       {clients.data.length ? (
-        <>
-          <CountryFilter clients={clients.data} value={only} onChange={setCountry} />
-          <Txt variant="heading" testID="clients-count">
-            {t('clients_count', { n: list.length })}
-          </Txt>
-        </>
+        <CountryFilter clients={clients.data} value={only} onChange={setCountry} />
       ) : null}
       <ErrorText text={clients.error} />
       {list.length === 0 && !clients.loading ? (
@@ -53,15 +65,11 @@ export default function Clients() {
           <Empty icon="people-outline" title={t('clients_empty')} text={t('clients_emptyHint')} />
         )
       ) : null}
-      {list.length ? (
-        <Txt variant="caption" muted>
-          {t('client_tapToEdit')}
-        </Txt>
-      ) : null}
       {list.map((c) => (
         <Pressable
           key={c.id}
           accessibilityRole="button"
+          accessibilityHint={t('client_tapToEdit')}
           onPress={() => router.push({ pathname: '/client', params: { id: c.id } })}
           style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
           <Card>
