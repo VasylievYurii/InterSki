@@ -2,12 +2,9 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { LessonPersonInfo } from '@/components/client-profile';
-import { ContactPhone } from '@/components/contact-phone';
-import { LessonAudit } from '@/components/lesson-audit';
+import { LessonCard } from '@/components/lesson-card';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
-import { StatusBadge } from '@/components/status-badge';
-import { Button, Card, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
+import { Button, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { dayAvailability } from '@/lib/availability';
 import {
@@ -17,8 +14,7 @@ import {
   useStaff,
   useWorkSchedules,
 } from '@/lib/hooks';
-import { fmtDayLong, fmtRange, fmtTime, monthRange, todayISO } from '@/lib/time';
-import { lessonWho } from '@/lib/types';
+import { fmtDayLong, fmtTime, monthRange, todayISO } from '@/lib/time';
 import { space, useTheme } from '@/theme';
 
 /**
@@ -120,37 +116,7 @@ export default function Schedule() {
             />
           ) : null}
           {active.map((l) => (
-            <Pressable
-              key={l.id}
-              accessibilityRole="button"
-              accessibilityHint={tr('edit_title')}
-              onPress={() => router.push({ pathname: '/book', params: { id: l.id } })}
-              style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-              <Card>
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <Txt variant="heading">{fmtRange(l.startMin, l.durationMin)}</Txt>
-                  <StatusBadge status={l.status} />
-                </Row>
-                <Txt variant="label">
-                  {lessonWho(l) || tr('noClient')}{' '}
-                  {l.participants > 1 ? `· ${tr('people', { n: l.participants })}` : ''}
-                </Txt>
-                <Txt muted>
-                  {l.instructorName || tr('schedule_noInstructor')} · {tr(l.discipline)} · {l.price}{' '}
-                  lei
-                  {l.seriesCount
-                    ? ` · ${tr('series_short', { i: l.seriesIndex ?? 1, n: l.seriesCount })}`
-                    : ''}
-                </Txt>
-                {l.clientPhone ? (
-                  <View style={{ alignItems: 'flex-start' }}>
-                    <ContactPhone phone={l.clientPhone} whatsapp={l.clientWhatsApp} kind="link" />
-                  </View>
-                ) : null}
-                <LessonPersonInfo lesson={l} upcoming={upcoming} />
-                <LessonAudit lesson={l} staff={staff} />
-              </Card>
-            </Pressable>
+            <LessonCard key={l.id} lesson={l} upcoming={upcoming} staff={staff} />
           ))}
         </View>
       </View>

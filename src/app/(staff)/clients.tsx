@@ -4,13 +4,19 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { CountryFilter, countryOf, type CountryKey } from '@/components/country-filter';
-import { Avatar, CardGrid, ContactButtons, Tag, useGridCard } from '@/components/person-card';
+import {
+  Avatar,
+  CardGrid,
+  ContactButtons,
+  PersonTags,
+  useGridCard,
+} from '@/components/person-card';
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { useClients } from '@/lib/hooks';
-import { phoneCountry, phoneMatches, whatsappOf } from '@/lib/phone';
+import { phoneMatches, whatsappOf } from '@/lib/phone';
 import { fullName, type Client } from '@/lib/types';
-import { piste, space, useTheme } from '@/theme';
+import { space, useTheme } from '@/theme';
 
 export default function Clients() {
   const { t } = useI18n();
@@ -74,9 +80,8 @@ export default function Clients() {
 }
 
 function ClientCard({ client: c }: { client: Client }) {
-  const { t, lang: appLang } = useI18n();
+  const { t } = useI18n();
   const width = useGridCard();
-  const country = phoneCountry(c.phone, appLang);
   const name = fullName(c);
   // The contact buttons sit beside the tap area: a button inside a button is invalid on the web.
   const open = {
@@ -106,24 +111,7 @@ function ClientCard({ client: c }: { client: Client }) {
       {/* Same action as the name above: one stop is enough for a screen reader or the keyboard. */}
       <Pressable {...open} tabIndex={-1}>
         <View style={{ gap: space.sm }}>
-          <Row style={{ gap: 6 }}>
-            {c.level ? <Tag label={t(`level_${c.level}`)} dot={piste[c.level]} /> : null}
-            {c.ageGroup ? <Tag label={t(`age_${c.ageGroup}`)} /> : null}
-            {c.lang ? (
-              <Tag
-                label={t(`teach_${c.lang}`)}
-                icon="chatbubble-ellipses-outline"
-                accessibilityLabel={t('client_langShown', { name: t(`teach_${c.lang}`) })}
-              />
-            ) : null}
-            {country ? (
-              <Tag
-                label={country}
-                icon="location-outline"
-                accessibilityLabel={t('client_phoneCountry', { name: country })}
-              />
-            ) : null}
-          </Row>
+          <PersonTags level={c.level} ageGroup={c.ageGroup} lang={c.lang} phone={c.phone} />
           {c.email ? (
             <Txt variant="caption" muted numberOfLines={1}>
               {c.email}

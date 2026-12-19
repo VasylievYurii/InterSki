@@ -10,10 +10,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Txt } from '@/components/ui';
+import { Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { telHref, whatsappHref } from '@/lib/phone';
-import type { SkiLevel } from '@/lib/types';
+import { phoneCountry, telHref, whatsappHref } from '@/lib/phone';
+import type { AgeGroup, SkiLevel, TeachLang } from '@/lib/types';
 import { fonts, palette, piste, space, useTheme } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -95,6 +95,43 @@ export function Tag({
         {label}
       </Txt>
     </View>
+  );
+}
+
+/** What to know before meeting the person: level, child or adult, lesson language, phone country. */
+export function PersonTags({
+  level,
+  ageGroup,
+  lang,
+  phone,
+}: {
+  level?: SkiLevel | null;
+  ageGroup?: AgeGroup | null;
+  lang?: TeachLang | null;
+  phone?: string;
+}) {
+  const { t, lang: appLang } = useI18n();
+  const country = phone ? phoneCountry(phone, appLang) : null;
+  if (!level && !ageGroup && !lang && !country) return null;
+  return (
+    <Row style={{ gap: 6 }}>
+      {level ? <Tag label={t(`level_${level}`)} dot={piste[level]} /> : null}
+      {ageGroup ? <Tag label={t(`age_${ageGroup}`)} /> : null}
+      {lang ? (
+        <Tag
+          label={t(`teach_${lang}`)}
+          icon="chatbubble-ellipses-outline"
+          accessibilityLabel={t('client_langShown', { name: t(`teach_${lang}`) })}
+        />
+      ) : null}
+      {country ? (
+        <Tag
+          label={country}
+          icon="location-outline"
+          accessibilityLabel={t('client_phoneCountry', { name: country })}
+        />
+      ) : null}
+    </Row>
   );
 }
 
