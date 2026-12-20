@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 
-import { ChipStrip, EventCard } from '@/components/lesson-history';
-import { ScheduleEventCard } from '@/components/schedule-request';
+import { EventFeed } from '@/components/event-feed';
+import { ChipStrip } from '@/components/lesson-history';
 import { Button, Chip, Empty, ErrorText, Loading, Row, Screen } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { useAuth } from '@/lib/auth';
@@ -82,13 +82,7 @@ export default function Messages() {
       ) : shown.length ? null : (
         <Empty icon="notifications-outline" text={t('messages_empty')} />
       )}
-      {shown.slice(0, limit).map((e) =>
-        e.kind === 'schedule' ? (
-          <ScheduleEventCard key={e.key} event={e} />
-        ) : (
-          <EventCard key={e.key} event={e} />
-        ),
-      )}
+      <EventFeed events={shown.slice(0, limit)} forInstructor />
       {shown.length > limit ? (
         <Button title={t('events_more')} kind="secondary" onPress={() => setLimit(limit + PAGE)} />
       ) : null}

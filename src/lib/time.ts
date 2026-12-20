@@ -16,6 +16,10 @@ export const addDays = (s: string, n: number) => {
   return toISODate(d);
 };
 
+/** Whole days from today: 0 = today, 1 = tomorrow, negative = past. */
+export const daysUntil = (s: string) =>
+  Math.round((fromISODate(s).getTime() - fromISODate(todayISO()).getTime()) / 86_400_000);
+
 export const fmtTime = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
 
 export const fmtRange = (startMin: number, durationMin: number) =>

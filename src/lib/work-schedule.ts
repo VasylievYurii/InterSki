@@ -127,6 +127,8 @@ export type ScheduleEvent = {
   action: 'asked' | 'approved' | 'declined' | 'withdrawn' | 'byStaff';
   byName: string;
   byStaff: boolean;
+  /** A request that staff hasn't answered yet. */
+  open: boolean;
   request: ScheduleRequest;
 };
 
@@ -146,6 +148,7 @@ export function scheduleEvents(requests: ScheduleRequest[], since: number): Sche
                 action: 'asked' as const,
                 byName: r.instructorName,
                 byStaff: false,
+                open: r.status === 'pending',
                 request: r,
               },
             ]),
@@ -159,6 +162,7 @@ export function scheduleEvents(requests: ScheduleRequest[], since: number): Sche
                 action: r.status,
                 byName: r.answeredByName ?? '',
                 byStaff: r.status !== 'withdrawn',
+                open: false,
                 request: r,
               },
             ]),

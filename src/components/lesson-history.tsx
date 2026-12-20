@@ -1,10 +1,9 @@
 import { router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
-import { describeChange, formatStamp } from '@/components/lesson-audit';
-import { ScheduleEventCard } from '@/components/schedule-request';
-import { Button, Card, Chip, Empty, ErrorText, Field, Loading, Row, Txt } from '@/components/ui';
+import { EventFeed } from '@/components/event-feed';
+import { Button, Chip, Empty, ErrorText, Field, Loading, Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { useLessonsTouchedSince, useScheduleRequestsSince, useStaff } from '@/lib/hooks';
 import {
@@ -14,12 +13,9 @@ import {
   scheduleEventMatches,
   SEARCH_SCOPES,
   type KindFilter,
-  type LessonEvent,
   type SearchScope,
 } from '@/lib/lesson-events';
-import { sizeText } from '@/lib/lesson-size';
-import { addDays, fmtDayLong, fmtRange, fromISODate, seasonRange, todayISO } from '@/lib/time';
-import { lessonName } from '@/lib/types';
+import { addDays, fromISODate, seasonRange, todayISO } from '@/lib/time';
 import { scheduleEvents } from '@/lib/work-schedule';
 import { space } from '@/theme';
 
@@ -131,19 +127,10 @@ export function LessonHistory() {
       ) : (
         <Empty icon="time-outline" text={events.length ? t('events_noMatch') : t('events_empty')} />
       )}
-      {shown
-        .slice(0, limit)
-        .map((e) =>
-          e.kind === 'schedule' ? (
-            <ScheduleEventCard key={e.key} event={e} />
-          ) : (
-            <EventCard
-              key={e.key}
-              event={e}
-              onPress={() => router.push({ pathname: '/book', params: { id: e.lesson.id } })}
-            />
-          ),
-        )}
+      <EventFeed
+        events={shown.slice(0, limit)}
+        onOpen={(id) => router.push({ pathname: '/book', params: { id } })}
+      />
       {shown.length > limit ? (
         <Button title={t('events_more')} kind="secondary" onPress={() => setLimit(limit + PAGE)} />
       ) : null}
@@ -162,44 +149,5 @@ export function ChipStrip({ children }: { children: ReactNode }) {
       contentContainerStyle={{ gap: space.sm }}>
       {children}
     </ScrollView>
-  );
-}
-
-/** Without `onPress` the card is only for reading (instructors can't open the lesson form). */
-export function EventCard({ event: e, onPress }: { event: LessonEvent; onPress?: () => void }) {
-  const { t, locale } = useI18n();
-  const { lesson: l, entry } = e;
-  return (
-    <Pressable
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityHint={onPress ? t('events_open') : undefined}
-      onPress={onPress}
-      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-      <Card>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Txt variant="label">{t(`events_${e.kind}`)}</Txt>
-          <Txt variant="caption" muted>
-            {formatStamp(entry.at, locale)}
-          </Txt>
-        </Row>
-        <Txt>
-          {e.byName || t('audit_unknown')} · {describeChange(entry, t, e.aboutCancel)}
-          {e.seriesCount ? ` · ${t('events_series', { n: e.seriesCount })}` : ''}
-        </Txt>
-        {entry.reason ? <Txt>{t(`cancel_${entry.reason}`)}</Txt> : null}
-        {entry.note ? <Txt muted>“{entry.note}”</Txt> : null}
-        {entry.from && entry.to ? (
-          <Txt>
-            {sizeText(entry.from, t)} → {sizeText(entry.to, t)}
-          </Txt>
-        ) : null}
-        <Txt variant="caption" muted>
-          {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
-          {'\n'}
-          {[lessonName(l) || t('noClient'), l.instructorName].filter(Boolean).join(' · ')}
-        </Txt>
-      </Card>
-    </Pressable>
   );
 }

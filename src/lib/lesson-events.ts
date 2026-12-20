@@ -38,6 +38,8 @@ export type LessonEvent = {
   /** Name of who did it; '' when unknown. */
   byName: string;
   byStaff: boolean;
+  /** A request that staff hasn't answered yet. */
+  open: boolean;
   lesson: Lesson;
   /** Booked as a series: how many of its lessons this one event stands for. */
   seriesCount?: number;
@@ -119,6 +121,14 @@ function withDetails(l: Lesson, entries: LessonChange[], i: number): LessonChang
   };
 }
 
+/** Whether entry `i` is a request still waiting for staff. */
+function isOpen(l: Lesson, entries: LessonChange[], i: number) {
+  const asks = (e: LessonChange) =>
+    e.action === 'changeRequested' || e.action === 'cancelRequested';
+  if (entries[i].action === 'created') return l.source === 'instructor' && l.status === 'pending';
+  return !!l.changeRequest && asks(entries[i]) && !entries.slice(i + 1).some(asks);
+}
+
 /** Everything that happened to `lessons` since `since` (ms), newest first. */
 export function lessonEvents(lessons: Lesson[], staff: UserProfile[], since: number) {
   const out: LessonEvent[] = [];
@@ -137,6 +147,7 @@ export function lessonEvents(lessons: Lesson[], staff: UserProfile[], since: num
         aboutCancel: aboutCancel(entries, i),
         byName: e.byName || (user ? fullName(user) : ''),
         byStaff: user ? user.role === 'admin' : !lessonInstructorIds(l).includes(e.by),
+        open: isOpen(l, entries, i),
         lesson: l,
       };
       // A series is booked in one go: one event, shown on its first day.

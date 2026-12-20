@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { ContactPhone } from '@/components/contact-phone';
 import { LessonHistory } from '@/components/lesson-history';
+import { CardGrid } from '@/components/person-card';
+import { RequestCard } from '@/components/request-card';
 import { BookedOutside, ScheduleChanges, ScheduleReasonText } from '@/components/schedule-request';
-import { Button, Card, Chip, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
+import { Button, Chip, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import {
   answerScheduleRequest,
@@ -25,11 +27,10 @@ import {
   useStaff,
 } from '@/lib/hooks';
 import { sizeText } from '@/lib/lesson-size';
-import { whatsappOf } from '@/lib/phone';
 import { fmtDayLong, fmtRange } from '@/lib/time';
 import { lessonName, type Lesson, type UserProfile } from '@/lib/types';
 import { worksAt, type ScheduleRequest } from '@/lib/work-schedule';
-import { useTheme } from '@/theme';
+import { space, useTheme } from '@/theme';
 
 /** Requests waiting for an answer, or the history of every request and lesson change. */
 export default function Requests() {
@@ -69,63 +70,44 @@ function WaitingRequests() {
 
   const run = (fn: () => Promise<unknown>) => fn().catch((e) => setError(String(e)));
   const loading = pending.loading || changes.loading || schedules.loading;
-  const empty = !pending.data.length && !changes.data.length && !schedules.data.length;
 
-  return (
-    <>
-      <ErrorText text={error ?? pending.error ?? changes.error ?? schedules.error} />
-      {empty && !loading ? (
-        <Empty icon="checkmark-done" title={t('requests_emptyTitle')} text={t('requests_empty')} />
-      ) : null}
-
-      {schedules.data.length ? (
-        <>
-          <Txt variant="heading">{t('work_requests')}</Txt>
-          <Txt variant="caption" muted>
-            {t('work_requestsHint')}
-          </Txt>
-        </>
-      ) : null}
-      {schedules.data.map((r) => (
+  // One list, the soonest lesson first: that is the one that can't wait.
+  const cards = [
+    ...pending.data.map((l) => ({
+      date: l.date,
+      startMin: l.startMin,
+      card: <ReservationCard key={l.id} lesson={l} instructor={person(l.instructorId)} run={run} />,
+    })),
+    ...changes.data.map((l) => ({
+      date: l.date,
+      startMin: l.startMin,
+      card: (
+        <ChangeRequestCard key={l.id} lesson={l} instructor={person(l.instructorId)} run={run} />
+      ),
+    })),
+    ...schedules.data.map((r) => ({
+      date: Object.keys(r.changes).sort()[0],
+      startMin: 0,
+      card: (
         <ScheduleRequestCard
           key={r.id}
           request={r}
           instructor={person(r.instructorId)}
           onAnswer={(status) => run(() => answerScheduleRequest(r, status))}
         />
-      ))}
+      ),
+    })),
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
 
-      {changes.data.length ? (
-        <>
-          <Txt variant="heading">{t('requests_changes')}</Txt>
-          <Txt variant="caption" muted>
-            {t('requests_changesHint')}
-          </Txt>
-        </>
+  return (
+    <>
+      <ErrorText text={error ?? pending.error ?? changes.error ?? schedules.error} />
+      {!cards.length && !loading ? (
+        <Empty icon="checkmark-done" title={t('requests_emptyTitle')} text={t('requests_empty')} />
       ) : null}
-      {changes.data.map((l) => (
-        <ChangeRequestCard key={l.id} lesson={l} instructor={person(l.instructorId)} run={run} />
-      ))}
-
-      {pending.data.length && (changes.data.length || schedules.data.length) ? (
-        <Txt variant="heading">{t('requests_reservations')}</Txt>
-      ) : null}
-      {pending.data.length ? (
-        <Txt variant="caption" muted>
-          {t('requests_hint')}
-        </Txt>
-      ) : null}
-      {pending.data.map((l) => (
-        <ReservationCard key={l.id} lesson={l} instructor={person(l.instructorId)} run={run} />
-      ))}
+      <CardGrid>{cards.map((c) => c.card)}</CardGrid>
     </>
   );
-}
-
-/** To ask for details before answering. */
-function CallInstructor({ user }: { user: UserProfile | undefined }) {
-  if (!user) return null;
-  return <ContactPhone phone={user.phone ?? ''} whatsapp={whatsappOf(user)} kind="link" />;
 }
 
 /** Time an instructor reserved. Staff sees the list price and can change it before confirming. */
@@ -142,12 +124,13 @@ function ReservationCard({
   const [typed, setTyped] = useState<string | null>(null);
   const price = typed ?? String(reservationPrice(l));
   return (
-    <Card>
-      <Txt variant="heading">{l.instructorName}</Txt>
-      <CallInstructor user={instructor} />
-      <Txt variant="label" style={{ textTransform: 'capitalize' }}>
-        {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
-      </Txt>
+    <RequestCard
+      kind="reservation"
+      date={l.date}
+      when={`${fmtDayLong(l.date, locale)}, ${fmtRange(l.startMin, l.durationMin)}`}
+      askedAt={l.createdAt}
+      name={l.instructorName}
+      instructor={instructor}>
       {l.clientName ? <Txt muted>{t('requests_note', { note: l.clientName })}</Txt> : null}
       <Field
         label={t('book_price')}
@@ -159,17 +142,19 @@ function ReservationCard({
       />
       <Row>
         <Button
+          style={styles.answer}
           title={t('requests_confirm')}
           disabled={price === ''}
           onPress={() => run(() => confirmLesson(l, Number(price)))}
         />
         <Button
+          style={styles.answer}
           title={t('requests_decline')}
           kind="danger"
           onPress={() => run(() => cancelLesson(l.id, 'declined'))}
         />
       </Row>
-    </Card>
+    </RequestCard>
   );
 }
 
@@ -193,24 +178,27 @@ function ChangeRequestCard({
   const longer = !cancel && ask.durationMin > l.durationMin;
   const conflicts = longer ? lessonConflicts(l, day.data, ask.durationMin) : [];
   return (
-    <Card>
-      <Txt variant="heading">{l.instructorName}</Txt>
-      <CallInstructor user={instructor} />
-      <Txt variant="label" style={{ textTransform: 'capitalize' }}>
-        {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
-      </Txt>
+    <RequestCard
+      kind={cancel ? 'cancelAsk' : 'change'}
+      date={l.date}
+      when={`${fmtDayLong(l.date, locale)}, ${fmtRange(l.startMin, l.durationMin)}`}
+      askedAt={ask.at}
+      name={l.instructorName}
+      instructor={instructor}>
       {lessonName(l) ? <Txt muted>{lessonName(l)}</Txt> : null}
       {cancel ? (
         <>
-          <Txt variant="label">
-            {t('requests_cancelAsk', { reason: t(`cancel_${ask.reason ?? 'other'}`) })}
+          <Txt variant="heading" color={th.danger}>
+            {t(`cancel_${ask.reason ?? 'other'}`)}
           </Txt>
-          {ask.note ? <Txt muted>{ask.note}</Txt> : null}
+          {ask.note ? <Txt muted>“{ask.note}”</Txt> : null}
         </>
       ) : (
         <>
-          <Txt>{t('requests_changeFrom', { value: sizeText(l, t) })}</Txt>
-          <Txt variant="label">{t('requests_changeTo', { value: sizeText(ask, t) })}</Txt>
+          <View style={[styles.change, { backgroundColor: th.bg }]}>
+            <Txt muted>{t('requests_changeFrom', { value: sizeText(l, t) })}</Txt>
+            <Txt variant="heading">{t('requests_changeTo', { value: sizeText(ask, t) })}</Txt>
+          </View>
           {price !== l.price ? (
             <Txt muted>{t('requests_changePrice', { from: l.price, to: price })}</Txt>
           ) : null}
@@ -235,18 +223,20 @@ function ChangeRequestCard({
       ) : null}
       <Row>
         <Button
+          style={styles.answer}
           title={cancel ? t('requests_approveCancel') : t('requests_approve')}
           kind={cancel ? 'danger' : 'primary'}
           disabled={longer && day.loading}
           onPress={() => run(() => approveLessonChange(l))}
         />
         <Button
+          style={styles.answer}
           title={t('requests_decline')}
           kind={cancel ? 'secondary' : 'danger'}
           onPress={() => run(() => declineLessonChange(l.id))}
         />
       </Row>
-    </Card>
+    </RequestCard>
   );
 }
 
@@ -270,17 +260,38 @@ function ScheduleRequestCard({
       !worksAt(r.changes[l.date], l.startMin, l.durationMin),
   );
   return (
-    <Card>
-      <Txt variant="heading">{r.instructorName}</Txt>
-      <CallInstructor user={instructor} />
+    <RequestCard
+      kind="schedule"
+      date={days[0]}
+      askedAt={r.createdAt}
+      name={r.instructorName}
+      instructor={instructor}>
       <ScheduleChanges request={r} />
       <ScheduleReasonText request={r} />
       <ErrorText text={lessons.error} />
       <BookedOutside lessons={booked} />
+      <Txt variant="caption" muted>
+        {t('work_requestsHint')}
+      </Txt>
       <Row>
-        <Button title={t('requests_approve')} onPress={() => onAnswer('approved')} />
-        <Button title={t('requests_decline')} kind="danger" onPress={() => onAnswer('declined')} />
+        <Button
+          style={styles.answer}
+          title={t('requests_approve')}
+          onPress={() => onAnswer('approved')}
+        />
+        <Button
+          style={styles.answer}
+          title={t('requests_decline')}
+          kind="danger"
+          onPress={() => onAnswer('declined')}
+        />
       </Row>
-    </Card>
+    </RequestCard>
   );
 }
+
+const styles = StyleSheet.create({
+  change: { padding: space.md, borderRadius: 8, gap: 4 },
+  // Side by side, filling the card; one under another when the words are long.
+  answer: { flexGrow: 1 },
+});

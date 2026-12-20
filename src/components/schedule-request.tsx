@@ -1,18 +1,11 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { formatStamp } from '@/components/lesson-audit';
-import { Card, Chip, Row, Txt } from '@/components/ui';
+import { Chip, Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { fmtRange } from '@/lib/time';
 import { lessonName, type Lesson } from '@/lib/types';
-import {
-  fmtDays,
-  groupChanges,
-  workText,
-  type ScheduleEvent,
-  type ScheduleRequest,
-} from '@/lib/work-schedule';
+import { fmtDays, groupChanges, workText, type ScheduleRequest } from '@/lib/work-schedule';
 import { useTheme } from '@/theme';
 
 /** Which days a request changes, to what, and what they were. */
@@ -70,30 +63,5 @@ export function BookedOutside({ lessons }: { lessons: Lesson[] }) {
         ))}
       </Row>
     </>
-  );
-}
-
-/** A schedule request, its answer or staff's own edit in Requests → History and in the instructor's Messages. */
-export function ScheduleEventCard({ event: e }: { event: ScheduleEvent }) {
-  const { t, locale } = useI18n();
-  return (
-    <Card>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Txt variant="label">{t('events_schedule')}</Txt>
-        <Txt variant="caption" muted>
-          {formatStamp({ toMillis: () => e.at }, locale)}
-        </Txt>
-      </Row>
-      <Txt>
-        {e.byName || t('audit_unknown')} · {t(`work_hist_${e.action}`)}
-      </Txt>
-      <ScheduleChanges request={e.request} />
-      <ScheduleReasonText request={e.request} />
-      {e.byStaff ? (
-        <Txt variant="caption" muted>
-          {e.request.instructorName}
-        </Txt>
-      ) : null}
-    </Card>
   );
 }
