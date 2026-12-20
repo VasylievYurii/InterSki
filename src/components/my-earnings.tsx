@@ -7,6 +7,7 @@ import { Card, ErrorText, Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { lessonPay, periodRange, periodTicks, runningTotals, shortDate } from '@/lib/earnings';
 import { useInstructorLessons } from '@/lib/hooks';
+import { percentOn } from '@/lib/percent';
 import { datesBetween, fmtDayLong, fmtHours, fmtMonth, fmtRange, todayISO } from '@/lib/time';
 import { lessonName, type UserProfile } from '@/lib/types';
 import { space, useTheme } from '@/theme';
@@ -35,12 +36,16 @@ export function MyEarnings({
   const anchor = forStaff ? pickedAnchor : today;
   const range = periodRange(period, anchor);
   const lessons = useInstructorLessons(profile.id, range.from, range.to);
-  const percent = profile.payPercent ?? 0;
+  const { payPercent, payHistory } = profile;
+  // The share of the shown day, or the one at the end of the shown period.
+  const percent = percentOn(profile, range.to);
+  const changes = (payHistory ?? []).filter((h) => h.before > range.from && h.before <= range.to);
 
   const s = useMemo(() => {
     const confirmed = lessons.data.filter((l) => l.status === 'confirmed');
     const worked = period === 'day' ? confirmed : confirmed.filter((l) => l.date <= today);
-    const pay = (l: (typeof worked)[number]) => lessonPay(l, percent);
+    const pay = (l: (typeof worked)[number]) =>
+      lessonPay(l, percentOn({ payPercent, payHistory }, l.date));
     const series =
       period === 'day'
         ? null
@@ -58,7 +63,7 @@ export function MyEarnings({
       minutes: worked.reduce((sum, l) => sum + l.durationMin, 0),
       series,
     };
-  }, [lessons.data, period, today, percent, range.from, range.to]);
+  }, [lessons.data, period, today, payPercent, payHistory, range.from, range.to]);
 
   const points = (s.series?.actual ?? []).map((p) => ({
     label: shortDate(p.date, locale),
@@ -96,7 +101,7 @@ export function MyEarnings({
           <View style={{ flexShrink: 1 }}>
             <Txt muted>{forStaff ? t('earn_rateStaff') : t('earn_rate')}</Txt>
             <Txt variant="caption" muted>
-              {profile.payPercent
+              {percent
                 ? forStaff
                   ? t('earn_rateHintStaff')
                   : t('earn_rateHint')
@@ -104,8 +109,13 @@ export function MyEarnings({
                   ? t('earn_rateMissingStaff')
                   : t('earn_rateMissing')}
             </Txt>
+            {changes.map((h) => (
+              <Txt key={h.before} variant="caption" muted>
+                {t('earn_rateBefore', { date: shortDate(h.before, locale), n: h.percent })}
+              </Txt>
+            ))}
           </View>
-          <Txt variant="title">{profile.payPercent ? `${percent}%` : '—'}</Txt>
+          <Txt variant="title">{percent ? `${percent}%` : '—'}</Txt>
         </Row>
       </Card>
 
@@ -172,7 +182,7 @@ export function MyEarnings({
                     {lessonName(l) || t('noClient')} · {l.price} lei
                   </Txt>
                 </View>
-                <Txt variant="heading">+{lessonPay(l, percent)} lei</Txt>
+                <Txt variant="heading">+{lessonPay(l, percentOn(profile, l.date))} lei</Txt>
               </Row>
             ))}
           </Card>

@@ -201,6 +201,7 @@ export const en = {
   team_errWeakPassword: 'This password is too simple. Use at least 6 characters.',
   team_errNetwork: 'No connection. Check the internet and try again.',
   team_payPercent: "Instructor's share, % of lesson price",
+  team_percentFrom: 'The new share counts from today on. Lessons before today stay at {n}%.',
   team_percent: '{n}% of lesson price',
   team_percentInvalid: 'Enter a percentage from 0 to 100.',
   team_languages: 'Teaches in',
@@ -294,6 +295,7 @@ export const en = {
   // Statistics
   earn_title: 'My earnings',
   earn_rate: 'Your rate',
+  earn_rateBefore: 'Before {date}: {n}%',
   earn_rateHint: 'of the price of each lesson you teach',
   earn_rateMissing: 'Not set yet. Ask reception.',
   earn_today: 'Earned today',

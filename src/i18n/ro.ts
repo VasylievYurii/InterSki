@@ -202,6 +202,7 @@ export const ro: Record<StringKey, string> = {
   team_errWeakPassword: 'Parola este prea simplă. Folosește cel puțin 6 caractere.',
   team_errNetwork: 'Nu există conexiune. Verifică internetul și încearcă din nou.',
   team_payPercent: 'Cota instructorului, % din prețul lecției',
+  team_percentFrom: 'Noua cotă se aplică începând de azi. Lecțiile de până azi rămân la {n}%.',
   team_percent: '{n}% din prețul lecției',
   team_percentInvalid: 'Introdu un procent între 0 și 100.',
   team_languages: 'Predă în',
@@ -295,6 +296,7 @@ export const ro: Record<StringKey, string> = {
   // Statistics
   earn_title: 'Câștigurile mele',
   earn_rate: 'Procentul tău',
+  earn_rateBefore: 'Înainte de {date}: {n}%',
   earn_rateHint: 'din prețul fiecărei lecții pe care o predai',
   earn_rateMissing: 'Încă nesetat. Întreabă la recepție.',
   earn_today: 'Câștigat azi',

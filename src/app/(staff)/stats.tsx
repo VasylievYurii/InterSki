@@ -9,6 +9,7 @@ import { Card, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { lessonPay, periodTicks, shortDate } from '@/lib/earnings';
 import { useLessonsBetween, useStaff } from '@/lib/hooks';
+import { percentOn } from '@/lib/percent';
 import {
   datesBetween,
   fmtDayLong,
@@ -33,8 +34,8 @@ type InstructorTotal = {
   id: string;
   name: string;
   person: { firstName: string; lastName: string };
-  /** Their share of each lesson's price. */
-  percent: number;
+  /** For their share of each lesson's price. Missing if the account is gone. */
+  profile?: UserProfile;
   lessons: Lesson[];
   minutes: number;
   revenue: number;
@@ -46,7 +47,7 @@ type InstructorTotal = {
  * Day: what to hand each instructor at the end of that day, lesson by lesson.
  * Month / Season (1 Dec–30 Apr): what each instructor earned, company profit with a
  * running-total chart, and revenue per client. Counts lessons up to today (past = worked).
- * Instructor pay = their own percentage of each lesson's price (users.payPercent).
+ * Instructor pay = their own percentage of each lesson's price on its date (lib/percent.ts).
  * Month and Season are hidden until unlocked, see `usePeriod`.
  */
 export default function Stats() {
@@ -306,7 +307,7 @@ function InstructorRow({
                     {fmtRange(l.startMin, l.durationMin)} · {lessonName(l) || t('noClient')}
                     <Txt variant="caption" muted>{` · ${l.price} lei`}</Txt>
                   </Txt>
-                  <Txt variant="label">{lessonPay(l, s.percent)} lei</Txt>
+                  <Txt variant="label">{lessonPay(l, percentOn(s.profile, l.date))} lei</Txt>
                 </View>
               ))
             : null}
@@ -321,10 +322,10 @@ function InstructorRow({
 
 /** Profit the company keeps from one lesson: its price minus the instructor's share. */
 function lessonProfit(l: Lesson, staff: UserProfile[]) {
-  const pay = lessonInstructorIds(l).reduce(
-    (sum, id) => sum + lessonPay(l, staff.find((u) => u.id === id)?.payPercent ?? 0),
-    0,
-  );
+  const pay = lessonInstructorIds(l).reduce((sum, id) => {
+    const profile = staff.find((u) => u.id === id);
+    return sum + lessonPay(l, percentOn(profile, l.date));
+  }, 0);
   return l.price - pay;
 }
 
@@ -382,12 +383,11 @@ function totalsByInstructor(lessons: Lesson[], staff: UserProfile[]): Instructor
   for (const l of lessons) {
     for (const id of lessonInstructorIds(l)) {
       const profile = staff.find((u) => u.id === id);
-      const percent = profile?.payPercent ?? 0;
       const s = out.get(id) ?? {
         id,
         name: profile ? fullName(profile) : l.instructorName,
         person: profile ?? { firstName: l.instructorName, lastName: '' },
-        percent,
+        profile,
         lessons: [],
         minutes: 0,
         revenue: 0,
@@ -397,7 +397,7 @@ function totalsByInstructor(lessons: Lesson[], staff: UserProfile[]): Instructor
       s.minutes += l.durationMin;
       // A shared lesson's price counts once per instructor, split like the pay.
       s.revenue += Math.round(l.price / lessonInstructorIds(l).length);
-      s.pay += lessonPay(l, percent);
+      s.pay += lessonPay(l, percentOn(profile, l.date));
       out.set(id, s);
     }
   }

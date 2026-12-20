@@ -55,6 +55,8 @@ export type UserProfile = {
   email: string;
   /** Instructor's share of the price of each lesson they teach, percent (0–100). */
   payPercent?: number;
+  /** Earlier shares, oldest first: lessons before a date keep theirs (lib/percent.ts). */
+  payHistory?: PastPercent[];
   /** Instructor: languages they teach in, best first. Missing = not filled in yet. */
   teachLangs?: TeachLang[];
   active: boolean;
@@ -70,7 +72,7 @@ export type UserProfile = {
   owner?: boolean;
   /**
    * Staff deleted this person: no sign-in, no contact details, hidden everywhere. The name
-   * and `payPercent` stay, because pay for past lessons is worked out from them (Statistics).
+   * and the pay share stay, because pay for past lessons is worked out from them (Statistics).
    */
   deleted?: boolean;
   pushTokens?: string[];
@@ -82,6 +84,9 @@ export type UserProfile = {
   /** Firestore Timestamp; null for a moment while the server fills it in. */
   lastSeenAt?: { toMillis: () => number } | null;
 };
+
+/** The share that applied to lessons before this date (YYYY-MM-DD). */
+export type PastPercent = { before: string; percent: number };
 
 export type FcmPhone = { expo: string; fcm: string };
 

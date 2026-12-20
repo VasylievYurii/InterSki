@@ -587,7 +587,7 @@ export function updateStaff(
 
 /**
  * Staff deletes an instructor or another admin, never the owner (firestore.rules). The profile is
- * emptied rather than removed: past pay is worked out from its `payPercent`. The sign-in goes with
+ * emptied rather than removed: past pay is worked out from its pay share. The sign-in goes with
  * it (functions/src/deleted-staff.ts). Requests they were waiting on are closed, there is nobody
  * left to answer.
  */

@@ -13,7 +13,7 @@ import { useI18n } from '@/i18n';
 import { deleteStaff, sheetNameToSave, updateStaff } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useInstructorLessons, useStaff, useWorkSchedules } from '@/lib/hooks';
-import { parsePercent } from '@/lib/percent';
+import { changePercent, parsePercent, percentOn } from '@/lib/percent';
 import { optionalPhone, whatsappOf } from '@/lib/phone';
 import { describePresence, presenceOf, useNow, type Presence } from '@/lib/presence';
 import { addDays, fmtMonth, inSeason, todayISO } from '@/lib/time';
@@ -298,6 +298,7 @@ function EditStaff({
   onError: (e: string | null) => void;
 }) {
   const { t } = useI18n();
+  const th = useTheme();
   const [form, setForm] = useState({
     firstName: u.firstName,
     lastName: u.lastName,
@@ -320,6 +321,11 @@ function EditStaff({
   const whatsapp = onWhatsApp ? '' : optionalPhone(form.whatsapp);
   const percent = role === 'instructor' ? parsePercent(form.payPercent) : undefined;
 
+  const today = todayISO();
+  const pay = percent == null ? null : changePercent(u, percent, today);
+  // What lessons before today are paid at, when that differs from what is typed.
+  const kept = pay?.payHistory ? percentOn(pay, addDays(today, -1)) : percent;
+
   const save = async () => {
     if (phone === null || whatsapp === null || percent === null) return;
     setBusy(true);
@@ -333,7 +339,7 @@ function EditStaff({
         whatsapp,
         role,
         sheetName: sheetNameToSave(sheetName, form.firstName),
-        ...(percent !== undefined ? { payPercent: percent } : {}),
+        ...pay,
         ...(role === 'instructor' ? { teachLangs } : {}),
       });
       onDone();
@@ -372,6 +378,7 @@ function EditStaff({
             value={form.payPercent}
             keyboardType="numeric"
             onChangeText={set('payPercent')}
+            testID="pay-percent"
           />
           <Field
             label={t('team_sheetName')}
@@ -381,10 +388,15 @@ function EditStaff({
           />
         </Row>
       ) : null}
+      <ErrorText text={percent === null ? t('team_percentInvalid') : null} />
+      {kept != null && kept !== percent ? (
+        <Txt variant="caption" color={th.warning}>
+          {t('team_percentFrom', { n: kept })}
+        </Txt>
+      ) : null}
       {role === 'instructor' ? (
         <LanguagesField value={teachLangs} onChange={setTeachLangs} />
       ) : null}
-      <ErrorText text={percent === null ? t('team_percentInvalid') : null} />
       <Txt variant="caption" muted>
         {t('team_emailIsLogin', { email: u.email })}
       </Txt>
