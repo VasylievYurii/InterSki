@@ -1,9 +1,10 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { EventFeed } from '@/components/event-feed';
-import { Button, Chip, Empty, ErrorText, Field, Loading, Row, Txt } from '@/components/ui';
+import { Button, Card, Chip, Empty, ErrorText, Field, Loading, Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { useLessonsTouchedSince, useScheduleRequestsSince, useStaff } from '@/lib/hooks';
 import {
@@ -17,7 +18,7 @@ import {
 } from '@/lib/lesson-events';
 import { addDays, fromISODate, seasonRange, todayISO } from '@/lib/time';
 import { scheduleEvents } from '@/lib/work-schedule';
-import { space } from '@/theme';
+import { space, useTheme } from '@/theme';
 
 const PERIODS = ['week', 'month', 'season'] as const;
 type HistoryPeriod = (typeof PERIODS)[number];
@@ -31,6 +32,8 @@ const PAGE = 50;
  */
 export function LessonHistory() {
   const { t } = useI18n();
+  const th = useTheme();
+  const [open, setOpen] = useState(false);
   const today = todayISO();
   const [period, setPeriod] = useState<HistoryPeriod>('week');
   const [kind, setKind] = useState<KindFilter | null>(null);
@@ -72,59 +75,107 @@ export function LessonHistory() {
       setLimit(PAGE);
     };
 
+  const loading = lessons.loading || requests.loading || staff.loading;
+  const query = search.trim();
+  const active = period !== 'week' || !!kind || !!query;
+  // What the list shows, readable while the filters are folded away.
+  const summary = [
+    t(`events_period_${period}`),
+    kind ? t(`events_${kind}`) : null,
+    query ? `${scope === 'all' ? '' : `${t(`events_scope_${scope}`)}: `}“${query}”` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const reset = () => {
+    setPeriod('week');
+    setKind(null);
+    setScope('all');
+    setSearch('');
+    setLimit(PAGE);
+  };
+
   return (
     <>
-      <Row>
-        {PERIODS.map((p) => (
-          <Chip
-            key={p}
-            label={t(`events_period_${p}`)}
-            selected={p === period}
-            onPress={() => pick(setPeriod)(p)}
-          />
-        ))}
-      </Row>
-      <Field
-        label={t('events_search')}
-        value={search}
-        autoCorrect={false}
-        onChangeText={pick(setSearch)}
-      />
-      <ChipStrip>
-        {SEARCH_SCOPES.map((s) => (
-          <Chip
-            key={s}
-            label={t(`events_scope_${s}`)}
-            selected={s === scope}
-            onPress={() => pick(setScope)(s)}
-          />
-        ))}
-      </ChipStrip>
-      <View style={{ gap: space.xs }}>
-        <Txt variant="caption" muted>
-          {t('events_kind')}
-        </Txt>
-        <ChipStrip>
-          <Chip label={t('events_all')} selected={!kind} onPress={() => pick(setKind)(null)} />
-          {[...EVENT_KINDS, 'schedule' as const].map((k) => (
-            <Chip
-              key={k}
-              label={t(`events_${k}`)}
-              selected={k === kind}
-              onPress={() => pick(setKind)(k)}
-            />
-          ))}
-        </ChipStrip>
+      <View style={styles.bar}>
+        <Pressable
+          testID="history-filter"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(!open)}
+          style={({ pressed }) => [
+            styles.toggle,
+            {
+              backgroundColor: active ? th.accent : th.surface,
+              borderColor: active ? th.accent : th.line,
+              opacity: pressed ? 0.75 : 1,
+            },
+          ]}>
+          <Ionicons name="options-outline" size={20} color={th.text} />
+          <Txt variant="label">{t('events_filter')}</Txt>
+          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={th.text} />
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Txt variant="label">{summary}</Txt>
+          {loading ? null : (
+            <Txt variant="caption" muted>
+              {t('events_count', { n: shown.length })}
+            </Txt>
+          )}
+        </View>
       </View>
+      {open ? (
+        <Card style={{ gap: space.md }}>
+          <Row>
+            {PERIODS.map((p) => (
+              <Chip
+                key={p}
+                label={t(`events_period_${p}`)}
+                selected={p === period}
+                onPress={() => pick(setPeriod)(p)}
+              />
+            ))}
+          </Row>
+          <View style={{ gap: space.xs }}>
+            <Txt variant="caption" muted>
+              {t('events_kind')}
+            </Txt>
+            <ChipStrip>
+              <Chip label={t('events_all')} selected={!kind} onPress={() => pick(setKind)(null)} />
+              {[...EVENT_KINDS, 'schedule' as const].map((k) => (
+                <Chip
+                  key={k}
+                  label={t(`events_${k}`)}
+                  selected={k === kind}
+                  onPress={() => pick(setKind)(k)}
+                />
+              ))}
+            </ChipStrip>
+          </View>
+          <Field
+            label={t('events_search')}
+            value={search}
+            autoCorrect={false}
+            onChangeText={pick(setSearch)}
+            testID="history-search"
+          />
+          <ChipStrip>
+            {SEARCH_SCOPES.map((s) => (
+              <Chip
+                key={s}
+                label={t(`events_scope_${s}`)}
+                selected={s === scope}
+                onPress={() => pick(setScope)(s)}
+              />
+            ))}
+          </ChipStrip>
+          {active ? <Button title={t('events_reset')} kind="secondary" onPress={reset} /> : null}
+        </Card>
+      ) : null}
 
       <ErrorText text={lessons.error ?? requests.error ?? staff.error} />
-      {lessons.loading || requests.loading || staff.loading ? (
+      {loading ? (
         <Loading />
-      ) : shown.length ? (
-        <Txt variant="caption" muted>
-          {t('events_count', { n: shown.length })}
-        </Txt>
-      ) : (
+      ) : shown.length ? null : (
         <Empty icon="time-outline" text={events.length ? t('events_noMatch') : t('events_empty')} />
       )}
       <EventFeed
@@ -151,3 +202,16 @@ export function ChipStrip({ children }: { children: ReactNode }) {
     </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  bar: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  toggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 48,
+    paddingHorizontal: space.lg,
+    borderRadius: 999,
+    borderWidth: 1.5,
+  },
+});

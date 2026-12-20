@@ -88,12 +88,15 @@ export function EventFeed({
   events,
   onOpen,
   forInstructor = false,
+  newSince = Infinity,
 }: {
   events: FeedEvent[];
   /** Tap on a lesson's entry. Without it the rows are only for reading. */
   onOpen?: (lessonId: string) => void;
   /** The instructor's own messages: their name is left out, moved lessons stand out. */
   forInstructor?: boolean;
+  /** Entries later than this (ms) are marked as new. */
+  newSince?: number;
 }) {
   const { t, locale } = useI18n();
   const th = useTheme();
@@ -117,7 +120,12 @@ export function EventFeed({
       <Card style={{ gap: 0, paddingVertical: 0 }}>
         {d.events.map((e, i) => (
           <View key={e.key} style={i ? { borderTopWidth: 1, borderTopColor: th.line } : null}>
-            <EventRow event={e} onOpen={onOpen} forInstructor={forInstructor} />
+            <EventRow
+              event={e}
+              onOpen={onOpen}
+              forInstructor={forInstructor}
+              isNew={e.at > newSince}
+            />
           </View>
         ))}
       </Card>
@@ -129,10 +137,12 @@ function EventRow({
   event: e,
   onOpen,
   forInstructor,
+  isNew,
 }: {
   event: FeedEvent;
   onOpen?: (lessonId: string) => void;
   forInstructor: boolean;
+  isNew: boolean;
 }) {
   const { t, locale } = useI18n();
   const th = useTheme();
@@ -169,6 +179,13 @@ function EventRow({
             {new Date(e.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
           </Txt>
         </View>
+        {isNew ? (
+          <View style={[styles.waiting, { borderColor: th.accent, backgroundColor: th.accent }]}>
+            <Txt variant="caption" color={th.onAccent} style={{ fontFamily: fonts.bold }}>
+              {t('messages_new')}
+            </Txt>
+          </View>
+        ) : null}
         {e.open ? (
           <View style={[styles.waiting, { borderColor: th.warning }]}>
             <Txt variant="caption" color={th.warning} style={{ fontFamily: fonts.bold }}>

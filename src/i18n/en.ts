@@ -122,6 +122,8 @@ export const en = {
   events_workByStaff: 'Work days changed',
   events_fields: 'Changed: {fields}',
   events_by: 'By {name}',
+  events_filter: 'Filter',
+  events_reset: 'Clear filters',
   events_count: 'Entries: {n}',
   events_series: 'series, {n} lessons',
   events_more: 'Show more',
@@ -129,6 +131,8 @@ export const en = {
   events_empty: 'Nothing happened in this period.',
   events_noMatch: 'Nothing matches. Try another name, type or a longer period.',
   messages_title: 'Messages',
+  messages_new: 'New',
+  messages_unread: 'Messages, new: {n}',
   messages_empty: 'No messages about your lessons here. When the school books, moves or cancels a lesson, or answers your request, it shows up here.',
 
   // Clients

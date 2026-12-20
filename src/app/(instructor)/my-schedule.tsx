@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { InstructorLessonInfo } from '@/components/instructor-lesson';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
@@ -19,9 +19,9 @@ import { useAuth } from '@/lib/auth';
 import { isInstructorFree, lessonConflicts, slotStarts } from '@/lib/availability';
 import { useInstructorLessons, useMonthSchedule, useScheduleSettings } from '@/lib/hooks';
 import { sizeText } from '@/lib/lesson-size';
+import { useMyMessages, useUnreadCount } from '@/lib/messages';
 import { onNotificationOpened, registerForPush } from '@/lib/notifications';
 import {
-  LAST_DAY,
   addDays,
   fmtDayLong,
   fmtMonth,
@@ -39,17 +39,20 @@ import {
   type Lesson,
 } from '@/lib/types';
 import { monthOf, workOn, worksAt, workText, type DayWork } from '@/lib/work-schedule';
-import { space, useTheme } from '@/theme';
+import { fonts, palette, space, useTheme } from '@/theme';
 
 /** An icon in the header: as tall as the other targets, narrow enough for three on a small phone. */
 function HeaderIcon({
   icon,
   label,
+  badge = 0,
   onPress,
   testID,
 }: {
   icon: ComponentProps<typeof Ionicons>['name'];
   label: string;
+  /** Number on the icon; 0 = none. */
+  badge?: number;
   onPress: () => void;
   testID: string;
 }) {
@@ -67,7 +70,17 @@ function HeaderIcon({
         justifyContent: 'center',
         opacity: pressed ? 0.6 : 1,
       })}>
-      <Ionicons name={icon} size={28} color={t.text} />
+      <View>
+        <Ionicons name={icon} size={28} color={t.text} />
+        {badge ? (
+          <View style={styles.badge}>
+            {/* Fixed size: it has to fit the circle. */}
+            <Text allowFontScaling={false} style={styles.badgeText}>
+              {badge > 9 ? '9+' : badge}
+            </Text>
+          </View>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
@@ -94,7 +107,12 @@ export default function MySchedule() {
     month.from < today ? month.from : today,
     month.to > soon ? month.to : soon,
   );
-  const upcoming = useInstructorLessons(profile?.id, today, LAST_DAY).data;
+  const messages = useMyMessages(profile?.id);
+  const unread = useUnreadCount(profile?.id, messages);
+  const upcoming = useMemo(
+    () => messages.lessons.filter((l) => l.date >= today),
+    [messages.lessons, today],
+  );
   const monthLessons = useMemo(
     () => lessons.data.filter((l) => l.date >= month.from && l.date <= month.to),
     [lessons.data, month.from, month.to],
@@ -130,8 +148,9 @@ export default function MySchedule() {
         <Row style={{ gap: 0, flexWrap: 'nowrap' }}>
           <WeatherButton color={t.text} />
           <HeaderIcon
-            icon="notifications-outline"
-            label={tr('messages_title')}
+            icon={unread ? 'notifications' : 'notifications-outline'}
+            label={unread ? tr('messages_unread', { n: unread }) : tr('messages_title')}
+            badge={unread}
             onPress={() => router.push('/messages')}
             testID="open-messages"
           />
@@ -538,6 +557,19 @@ function ChangePanel({ lesson, dayLessons }: { lesson: Lesson; dayLessons: Lesso
 }
 
 const styles = StyleSheet.create({
+  badge: {
+    position: 'absolute',
+    top: -6,
+    right: -8,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: palette.errorInk,
+  },
+  badgeText: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, color: palette.white },
   next: { padding: space.xl, gap: space.sm },
   free: { borderWidth: 1.5, borderStyle: 'dashed', padding: space.md, gap: space.md },
 });

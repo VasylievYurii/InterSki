@@ -1,16 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { EventFeed } from '@/components/event-feed';
 import { ChipStrip } from '@/components/lesson-history';
 import { Button, Chip, Empty, ErrorText, Loading, Row, Screen } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { useAuth } from '@/lib/auth';
-import { useInstructorLessons, useScheduleRequestsOf } from '@/lib/hooks';
-import { lessonEvents, sentToInstructor, type KindFilter } from '@/lib/lesson-events';
-import { addDays, fromISODate, todayISO } from '@/lib/time';
-import { scheduleEvents } from '@/lib/work-schedule';
+import type { KindFilter } from '@/lib/lesson-events';
+import { markMessagesSeen, MESSAGE_DAYS, useMessagesSeen, useMyMessages } from '@/lib/messages';
+import { addDays, todayISO } from '@/lib/time';
 
-const PERIODS = { week: -6, month: -29 } as const;
+const PERIODS = { week: -6, month: 1 - MESSAGE_DAYS } as const;
 const KINDS = [
   'booked',
   'edited',
@@ -20,31 +19,27 @@ const KINDS = [
 ] as const satisfies KindFilter[];
 const PAGE = 30;
 
-/**
- * `/messages`: what staff told an instructor about their lessons (the bell in their header).
- * Built from the history of the lessons they can read, so a lesson given to someone else
- * takes its messages with it.
- */
+/** `/messages`: what staff told an instructor about their lessons (the bell in their header). */
 export default function Messages() {
-  const { t } = useI18n();
   const { profile } = useAuth();
-  const today = todayISO();
+  const seen = useMessagesSeen(profile?.id);
+  if (!profile || seen === undefined) return <Loading />;
+  return <MessageList userId={profile.id} seen={seen} />;
+}
+
+function MessageList({ userId, seen }: { userId: string; seen: number | null }) {
+  const { t } = useI18n();
   const [period, setPeriod] = useState<keyof typeof PERIODS>('month');
   const [kind, setKind] = useState<KindFilter | null>(null);
   const [limit, setLimit] = useState(PAGE);
+  // What was unread on opening stays marked as new until the screen is closed.
+  const [newSince] = useState(seen ?? Infinity);
 
-  const from = addDays(today, PERIODS[period]);
-  const lessons = useInstructorLessons(profile?.id, from, addDays(today, 365));
-  const requests = useScheduleRequestsOf(profile?.id);
-  // No staff list: instructors can't read other profiles; names are stored in the history.
-  const events = useMemo(
-    () =>
-      [
-        ...lessonEvents(lessons.data, [], fromISODate(from).getTime()).filter(sentToInstructor),
-        ...scheduleEvents(requests.data, fromISODate(from).getTime()).filter((e) => e.byStaff),
-      ].sort((a, b) => b.at - a.at),
-    [lessons.data, requests.data, from],
-  );
+  const { events, loading, error } = useMyMessages(userId, addDays(todayISO(), PERIODS[period]));
+  const newest = events[0]?.at;
+  useEffect(() => {
+    if (newest) markMessagesSeen(userId, newest);
+  }, [userId, newest]);
   const shown = kind ? events.filter((e) => e.kind === kind) : events;
 
   return (
@@ -76,13 +71,13 @@ export default function Messages() {
         ))}
       </ChipStrip>
 
-      <ErrorText text={lessons.error ?? requests.error} />
-      {lessons.loading || requests.loading ? (
+      <ErrorText text={error} />
+      {loading ? (
         <Loading />
       ) : shown.length ? null : (
         <Empty icon="notifications-outline" text={t('messages_empty')} />
       )}
-      <EventFeed events={shown.slice(0, limit)} forInstructor />
+      <EventFeed events={shown.slice(0, limit)} forInstructor newSince={newSince} />
       {shown.length > limit ? (
         <Button title={t('events_more')} kind="secondary" onPress={() => setLimit(limit + PAGE)} />
       ) : null}

@@ -123,6 +123,8 @@ export const ro: Record<StringKey, string> = {
   events_workByStaff: 'Zile de lucru modificate',
   events_fields: 'Modificat: {fields}',
   events_by: 'De {name}',
+  events_filter: 'Filtru',
+  events_reset: 'Șterge filtrele',
   events_count: 'Înregistrări: {n}',
   events_series: 'serie, {n} lecții',
   events_more: 'Arată mai mult',
@@ -130,6 +132,8 @@ export const ro: Record<StringKey, string> = {
   events_empty: 'Nimic în această perioadă.',
   events_noMatch: 'Niciun rezultat. Încearcă alt nume, alt tip sau o perioadă mai lungă.',
   messages_title: 'Mesaje',
+  messages_new: 'Nou',
+  messages_unread: 'Mesaje, noi: {n}',
   messages_empty: 'Niciun mesaj despre lecțiile tale aici. Când școala rezervă, mută sau anulează o lecție ori răspunde la o cerere, apare aici.',
 
   // Clients
