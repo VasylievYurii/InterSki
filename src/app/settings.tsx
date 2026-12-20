@@ -68,7 +68,7 @@ export default function Settings() {
         </Line>
         <View style={{ height: 1, backgroundColor: th.line }} />
         <Line icon="information-circle-outline" title={t('settings_version')}>
-          <View style={{ alignItems: 'flex-end' }}>
+          <View style={{ alignItems: 'flex-end', marginLeft: 'auto' }}>
             <Txt muted>{currentVersion()}</Txt>
             {updated ? (
               <Txt variant="caption" muted>
