@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useMemo, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { monthWeeks, NavButton, useWeekdays } from '@/components/month-calendar';
 import { Txt } from '@/components/ui';
@@ -17,8 +17,8 @@ const shortHours = (work: DayWork) => {
 };
 
 /**
- * Month grid where an instructor picks work days: filled = the whole day, outlined with
- * hours = part of it, crossed out = not working. Tapping a day only reports it.
+ * Month grid where an instructor picks work days: filled = the whole day, half filled
+ * with hours = part of it, empty = not working. Tapping a day only reports it.
  */
 export function WorkCalendar({
   month,
@@ -89,6 +89,7 @@ export function WorkCalendar({
             return (
               <Pressable
                 key={d}
+                testID={`work-${d}`}
                 disabled={!can}
                 onPress={() => onDay(d)}
                 accessibilityRole="button"
@@ -104,23 +105,68 @@ export function WorkCalendar({
                     opacity: pressed ? 0.6 : d < today ? 0.45 : 1,
                   },
                 ]}>
-                <Txt
-                  variant="label"
-                  color={fg}
-                  style={w === 'off' ? { textDecorationLine: 'line-through' } : undefined}>
+                {part ? <PartFill radius={t.radius - 7} /> : null}
+                <Txt variant="label" color={fg}>
                   {fromISODate(d).getDate()}
                 </Txt>
                 <Txt variant="caption" color={fg} numberOfLines={1} style={styles.hours}>
                   {waiting(d) ? '…' : w ? shortHours(w) : ' '}
                 </Txt>
                 {lessons.has(d) ? (
-                  <View style={[styles.dot, { backgroundColor: all ? t.onAccent : t.accent }]} />
+                  <View
+                    style={[
+                      styles.dot,
+                      { backgroundColor: all || t.name === 'indoor' ? t.onAccent : t.accent },
+                    ]}
+                  />
                 ) : null}
               </Pressable>
             );
           })}
         </View>
       ))}
+      <View style={styles.legend}>
+        <LegendItem label={tr('work_legendDay')} style={{ backgroundColor: t.accent }} />
+        <LegendItem label={tr('work_legendHours')} style={{ borderColor: t.accent }}>
+          <PartFill radius={2} />
+        </LegendItem>
+        <LegendItem label={tr('work_legendOff')} style={{ borderColor: t.textMuted }} />
+      </View>
+    </View>
+  );
+}
+
+/** The lower half of a day with only some hours. */
+function PartFill({ radius }: { radius: number }) {
+  const t = useTheme();
+  return (
+    <View
+      style={[
+        styles.part,
+        {
+          backgroundColor: t.accent,
+          opacity: t.name === 'outdoor' ? 0.35 : 0.6,
+          borderBottomLeftRadius: radius,
+          borderBottomRightRadius: radius,
+        },
+      ]}
+    />
+  );
+}
+
+function LegendItem({
+  label,
+  style,
+  children,
+}: {
+  label: string;
+  style: ViewStyle;
+  children?: ReactNode;
+}) {
+  return (
+    <View style={styles.legendItem}>
+      <View style={[styles.swatch, style]}>{children}</View>
+      <Txt variant="caption">{label}</Txt>
     </View>
   );
 }
@@ -131,6 +177,16 @@ const styles = StyleSheet.create({
   week: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center', textTransform: 'capitalize' },
   cell: { flex: 1, minHeight: 58, margin: 2, alignItems: 'center', justifyContent: 'center' },
+  part: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%' },
+  legend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: space.lg,
+    rowGap: space.xs,
+    padding: space.sm,
+  },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  swatch: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5, borderColor: 'transparent' },
   hours: { fontSize: 11, lineHeight: 14 },
   dot: { position: 'absolute', top: 5, right: 5, width: 6, height: 6, borderRadius: 3 },
 });

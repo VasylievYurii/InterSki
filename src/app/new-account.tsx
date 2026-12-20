@@ -1,9 +1,10 @@
 import { useState } from 'react';
 
+import { FormFooter, FormSection, Pair } from '@/components/form';
 import { goBack } from '@/components/header-back';
 import { LanguagesField } from '@/components/languages-field';
 import { PhoneField } from '@/components/phone-field';
-import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
+import { ErrorText, Field, Screen, Segment } from '@/components/ui';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
 import { useI18n, type StringKey } from '@/i18n';
 import { createStaffAccount, sheetNameToSave } from '@/lib/api';
@@ -74,75 +75,100 @@ export default function NewAccount() {
     }
   };
 
+  const name = `${form.firstName.trim()} ${form.lastName.trim()}`.trim();
   return (
-    <Screen edges={['left', 'right', 'bottom']}>
-      <Card>
-        <Row>
-          {(['instructor', 'admin'] as Role[]).map((r) => (
-            <Chip key={r} label={t(`role_${r}`)} selected={r === role} onPress={() => setRole(r)} />
-          ))}
-        </Row>
-        <Row style={{ alignItems: 'flex-start' }}>
-          <Field label={t('firstName')} value={form.firstName} onChangeText={set('firstName')} />
-          <Field label={t('lastName')} value={form.lastName} onChangeText={set('lastName')} />
-          <PhoneField value={form.phone} onChangeText={set('phone')} />
-        </Row>
+    <Screen
+      edges={['left', 'right', 'bottom']}
+      contentStyle={{ maxWidth: 720 }}
+      footer={
+        <>
+          <ErrorText text={error} />
+          <FormFooter
+            title={name || t('team_newAccount')}
+            text={t(`role_${role}`)}
+            action={t('create')}
+            onPress={add}
+            loading={busy}
+            disabled={
+              !form.firstName.trim() ||
+              !form.email.trim() ||
+              form.password.length < 6 ||
+              phone === null ||
+              whatsapp === null ||
+              percent === null
+            }
+            testID="account-create"
+          />
+        </>
+      }>
+      <Segment
+        fill
+        options={(['instructor', 'admin'] as Role[]).map((r) => ({
+          value: r,
+          label: t(`role_${r}`),
+          testID: `role-${r}`,
+        }))}
+        value={role}
+        onChange={setRole}
+      />
+      <FormSection icon="person-outline" title={t('form_contact')}>
+        <Pair>
+          <Field
+            testID="account-first-name"
+            label={t('firstName')}
+            value={form.firstName}
+            onChangeText={set('firstName')}
+          />
+          <Field
+            testID="account-last-name"
+            label={t('lastName')}
+            value={form.lastName}
+            onChangeText={set('lastName')}
+          />
+        </Pair>
+        <PhoneField value={form.phone} onChangeText={set('phone')} />
         <WhatsAppFields
           onWhatsApp={onWhatsApp}
           setOnWhatsApp={setOnWhatsApp}
           whatsapp={form.whatsapp}
           setWhatsapp={set('whatsapp')}
         />
-        <Row style={{ alignItems: 'flex-start' }}>
-          <Field
-            label={t('team_loginEmail')}
-            value={form.email}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            onChangeText={set('email')}
-          />
-          <Field
-            label={t('team_tempPassword')}
-            value={form.password}
-            onChangeText={set('password')}
-          />
-          {role === 'instructor' ? (
-            <Field
-              label={t('team_payPercent')}
-              value={form.payPercent}
-              keyboardType="numeric"
-              onChangeText={set('payPercent')}
-            />
-          ) : null}
-          {role === 'instructor' ? (
-            <Field
-              label={t('team_sheetName')}
-              value={sheetName ?? form.firstName}
-              placeholder={form.firstName.trim()}
-              onChangeText={setSheetName}
-              testID="sheet-name"
-            />
-          ) : null}
-        </Row>
-        {role === 'instructor' ? (
-          <LanguagesField value={teachLangs} onChange={setTeachLangs} />
-        ) : null}
-        <ErrorText text={percent === null ? t('team_percentInvalid') : null} />
-        <ErrorText text={error} />
-        <Button
-          title={t('create')}
-          onPress={add}
-          loading={busy}
-          disabled={
-            !form.firstName.trim() ||
-            !form.email.trim() ||
-            form.password.length < 6 ||
-            phone === null ||
-            whatsapp === null ||
-            percent === null
-          }
+      </FormSection>
+      <FormSection icon="key-outline" title={t('form_login')}>
+        <Field
+          testID="account-email"
+          label={t('team_loginEmail')}
+          value={form.email}
+          autoCapitalize="none"
+          keyboardType="email-address"
+          onChangeText={set('email')}
         />
-      </Card>
+        <Field
+          testID="account-password"
+          label={t('team_tempPassword')}
+          value={form.password}
+          onChangeText={set('password')}
+        />
+      </FormSection>
+      {role === 'instructor' ? (
+        <FormSection icon="school-outline" title={t('form_work')}>
+          <Field
+            label={t('team_payPercent')}
+            value={form.payPercent}
+            keyboardType="numeric"
+            onChangeText={set('payPercent')}
+          />
+          {percent === null ? <ErrorText text={t('team_percentInvalid')} /> : null}
+          <Field
+            label={t('team_sheetName')}
+            value={sheetName ?? form.firstName}
+            placeholder={form.firstName.trim()}
+            onChangeText={setSheetName}
+            testID="sheet-name"
+          />
+          <LanguagesField value={teachLangs} onChange={setTeachLangs} />
+        </FormSection>
+      ) : null}
     </Screen>
   );
 }

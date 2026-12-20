@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -49,7 +50,8 @@ export function PhoneField({
         }}
       />
       {/* width 0 + flexGrow: the message wraps under the input instead of widening it. */}
-      <View style={{ flexDirection: 'row' }}>
+      <View style={{ flexDirection: 'row', gap: space.xs }}>
+        {country ? <Ionicons name="checkmark-circle" size={16} color={th.success} /> : null}
         <Txt
           variant="caption"
           color={invalid ? th.danger : undefined}

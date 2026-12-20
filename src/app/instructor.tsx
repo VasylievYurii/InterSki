@@ -1,12 +1,24 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { ContactPhone } from '@/components/contact-phone';
 import { LessonCard } from '@/components/lesson-card';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { MyEarnings } from '@/components/my-earnings';
-import { Button, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
+import { Avatar } from '@/components/person-card';
+import { PersonHero } from '@/components/person-hero';
+import {
+  Button,
+  Card,
+  Empty,
+  ErrorText,
+  Loading,
+  Row,
+  Screen,
+  Segment,
+  Txt,
+} from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { slotStarts } from '@/lib/availability';
 import { useInstructorLessons, useMonthSchedule, useScheduleSettings, useStaff } from '@/lib/hooks';
@@ -20,9 +32,9 @@ import {
   monthRange,
   todayISO,
 } from '@/lib/time';
-import { fullName, type Lesson } from '@/lib/types';
+import { DEFAULT_TEACH_LANGS, fullName, type Lesson } from '@/lib/types';
 import { monthOf, workOn, worksAt, workText } from '@/lib/work-schedule';
-import { space, useTheme } from '@/theme';
+import { palette, space, useTheme } from '@/theme';
 
 /**
  * `/instructor?id=…`: staff looks at one instructor. Calendar: their month; tap a lesson
@@ -59,7 +71,9 @@ export default function InstructorCalendar() {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <ErrorText text={staff.error} />
-        {staff.loading ? null : (
+        {staff.partial ? (
+          <Loading />
+        ) : (
           <Empty
             icon="person-remove-outline"
             title={t('instr_notFound')}
@@ -70,6 +84,8 @@ export default function InstructorCalendar() {
     );
   }
 
+  const whatsapp = whatsappOf(instructor);
+  const langs = instructor.teachLangs?.length ? instructor.teachLangs : DEFAULT_TEACH_LANGS;
   // Free hours between the lessons; a lesson covering several slots shows once.
   const shown = new Set<string>();
   type TimelineRow = { key: string; lesson?: Lesson; free?: number; off?: number };
@@ -85,36 +101,77 @@ export default function InstructorCalendar() {
   });
 
   return (
-    <Screen edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: fullName(instructor) }} />
-      <View style={{ alignItems: 'flex-start', gap: 2 }}>
-        {instructor.phone ? (
-          <ContactPhone phone={instructor.phone} whatsapp={whatsappOf(instructor)} kind="link" />
-        ) : null}
+    <Screen edges={['left', 'right', 'bottom']} contentStyle={{ maxWidth: 720 }}>
+      <PersonHero
+        avatar={<Avatar person={instructor} tone="admin" scale={1.25} />}
+        name={fullName(instructor)}
+        lines={[
+          instructor.phone,
+          whatsapp && whatsapp !== instructor.phone ? t('wa_short', { phone: whatsapp }) : null,
+          instructor.role === 'instructor' ? langs.map((l) => t(`teach_${l}`)).join(', ') : null,
+        ]}
+        phone={instructor.phone ?? ''}
+        whatsapp={whatsapp}>
         {instructor.active ? null : (
-          <Txt variant="caption" color={th.danger}>
+          <Txt variant="label" color={palette.amber}>
             {t('team_disabled')}
           </Txt>
         )}
-      </View>
-      <Row>
-        <Chip
-          label={t('instr_tabCalendar')}
-          selected={tab === 'calendar'}
-          onPress={() => setTab('calendar')}
-        />
-        <Chip
-          label={t('instr_tabEarnings')}
-          selected={tab === 'earnings'}
-          onPress={() => setTab('earnings')}
-        />
-      </Row>
+      </PersonHero>
+      <Segment
+        fill
+        options={[
+          { value: 'calendar', label: t('instr_tabCalendar'), testID: 'tab-calendar' },
+          { value: 'earnings', label: t('instr_tabEarnings'), testID: 'tab-earnings' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
       {tab === 'earnings' ? <MyEarnings profile={instructor} forStaff /> : null}
       {tab === 'calendar' ? (
         <>
-          <Txt muted>{t('instr_month', { n: active.length, hours: fmtHours(monthMin) })}</Txt>
+          {schedule === undefined || scheduleError ? null : (
+            <Card
+              style={[
+                { flexDirection: 'row', alignItems: 'center', gap: space.md },
+                schedule ? null : { borderColor: th.warning, borderWidth: 2 },
+              ]}>
+              <Ionicons
+                name={schedule ? 'calendar-outline' : 'alert-circle'}
+                size={24}
+                color={schedule ? th.text : th.warning}
+              />
+              <View style={{ flex: 1 }}>
+                <Txt variant="label">
+                  {schedule ? t('work_monthDays', { n: workDays }) : t('work_notSet')}
+                </Txt>
+                {schedule ? (
+                  <Txt variant="caption" muted>
+                    {t('work_legend')}
+                  </Txt>
+                ) : null}
+              </View>
+              {instructor.active && month.to >= todayISO() ? (
+                <Button
+                  title={t(schedule ? 'change' : 'work_chooseShort')}
+                  kind={schedule ? 'secondary' : 'primary'}
+                  style={{ paddingHorizontal: space.lg }}
+                  testID="edit-work-days"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/work-days',
+                      params: { instructor: instructor.id, date },
+                    })
+                  }
+                />
+              ) : null}
+            </Card>
+          )}
 
+          <Txt variant="label" muted>
+            {t('instr_month', { n: active.length, hours: fmtHours(monthMin) })}
+          </Txt>
           <MonthCalendar
             value={date}
             onChange={setDate}
@@ -122,32 +179,6 @@ export default function InstructorCalendar() {
             capacityMin={settings.dayEndMin - settings.dayStartMin}
             work={(d) => workOn(schedule, d)}
           />
-          {schedule ? (
-            <View>
-              <Txt variant="label">{t('work_monthDays', { n: workDays })}</Txt>
-              <Txt variant="caption" muted>
-                {t('work_legend')}
-              </Txt>
-            </View>
-          ) : schedule === null && !scheduleError ? (
-            <Txt variant="label" color={th.warning}>
-              {t('work_notSet')}
-            </Txt>
-          ) : null}
-          {instructor.active && schedule !== undefined && month.to >= todayISO() ? (
-            <View style={{ alignItems: 'flex-start' }}>
-              <Button
-                title={t(schedule ? 'work_edit' : 'work_fillIn')}
-                kind="secondary"
-                onPress={() =>
-                  router.push({
-                    pathname: '/work-days',
-                    params: { instructor: instructor.id, date },
-                  })
-                }
-              />
-            </View>
-          ) : null}
           <Txt variant="heading" style={{ textTransform: 'capitalize' }}>
             {fmtDayLong(date, locale)}
           </Txt>
@@ -166,6 +197,7 @@ export default function InstructorCalendar() {
                 key={r.key}
                 disabled={isPast || !instructor.active}
                 accessibilityRole="button"
+                accessibilityHint={t('instr_tapToBook')}
                 onPress={() =>
                   router.push({
                     pathname: '/book',
@@ -181,13 +213,9 @@ export default function InstructorCalendar() {
                   opacity: pressed ? 0.7 : 1,
                 })}>
                 <Row style={{ justifyContent: 'space-between' }}>
-                  <Txt variant="label" muted>
-                    {t('instr_free', { time: fmtTime(r.free ?? 0) })}
-                  </Txt>
+                  <Txt variant="label">{t('instr_free', { time: fmtTime(r.free ?? 0) })}</Txt>
                   {isPast || !instructor.active ? null : (
-                    <Txt variant="caption" muted>
-                      {t('instr_tapToBook')}
-                    </Txt>
+                    <Ionicons name="add-circle" size={26} color={th.text} />
                   )}
                 </Row>
               </Pressable>

@@ -94,7 +94,7 @@ function ClientCard({ client: c }: { client: Client }) {
         <Pressable
           {...open}
           accessibilityRole="button"
-          accessibilityHint={t('client_tapToEdit')}
+          accessibilityHint={t('client_tapToOpen')}
           style={(s) => [open.style(s), { flex: 1 }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
             <Avatar person={c} level={c.level} />

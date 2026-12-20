@@ -1,34 +1,31 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ClientLanguagePicker, ClientProfilePicker } from '@/components/client-profile';
-import { ContactPhone } from '@/components/contact-phone';
-import { DeleteSection } from '@/components/delete-section';
-import { goBack } from '@/components/header-back';
 import { LinkedClients } from '@/components/linked-clients';
-import { PhoneField } from '@/components/phone-field';
-import { WhatsAppFields } from '@/components/whatsapp-fields';
-import { StatusBadge } from '@/components/status-badge';
-import { Button, Card, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
+import { Avatar, PersonTags } from '@/components/person-card';
+import { PersonHero } from '@/components/person-hero';
+import { Card, Empty, ErrorText, Loading, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { deleteClient, updateClient, updateLesson } from '@/lib/api';
 import { useClient, useClientLessons } from '@/lib/hooks';
-import { normalizePhone, optionalPhone, whatsappOf } from '@/lib/phone';
-import { fmtDayLong, fmtRange, todayISO } from '@/lib/time';
-import { clientCopy, fullName, isValidEmail, type Client, type Lesson } from '@/lib/types';
+import { phoneCountry, whatsappOf } from '@/lib/phone';
+import { fmtRange, fromISODate, todayISO } from '@/lib/time';
+import { fullName, type Client, type Lesson } from '@/lib/types';
+import { fonts, space, useTheme } from '@/theme';
 
-/** `/client?id=…`: staff edits a client and sees all of their lessons. */
+/** Lessons shown before "Show n more"; every lesson ahead is always shown. */
+const SHORT_LIST = 5;
+
+/** `/client?id=…`: a client at a glance: contacts, notes, lessons, who they came with. */
 export default function ClientRoute() {
   const { t } = useI18n();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { client, error } = useClient(id);
-  // Just deleted here: the screen is closing, so don't say the client wasn't found.
-  const [deleted, setDeleted] = useState(false);
-  if ((client === undefined && id) || (!client && deleted)) {
+  if (client === undefined && id) {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
-        <ActivityIndicator />
+        <Loading />
       </Screen>
     );
   }
@@ -44,202 +41,180 @@ export default function ClientRoute() {
       </Screen>
     );
   }
-  // Keyed so the form starts from the saved values once, then keeps the user's edits.
-  return <ClientForm key={client.id} client={client} onDelete={setDeleted} />;
+  return <ClientPage key={client.id} client={client} />;
 }
 
-function ClientForm({
-  client,
-  onDelete,
-}: {
-  client: Client;
-  /** true when the deletion starts, false if it failed. */
-  onDelete: (deleted: boolean) => void;
-}) {
-  const { t, locale } = useI18n();
-  const lessons = useClientLessons(client.id);
-  const [form, setForm] = useState({
-    firstName: client.firstName,
-    lastName: client.lastName,
-    phone: client.phone,
-    whatsapp: client.whatsapp ?? '',
-    email: client.email ?? '',
-    notes: client.notes ?? '',
-  });
-  const [profile, setProfile] = useState({
-    level: client.level ?? null,
-    ageGroup: client.ageGroup ?? null,
-  });
-  const [lang, setLang] = useState(client.lang ?? null);
-  const [onWhatsApp, setOnWhatsApp] = useState(client.phoneOnWhatsApp ?? false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const phone = normalizePhone(form.phone);
-  const whatsapp = onWhatsApp ? '' : optionalPhone(form.whatsapp);
-  const next = {
-    firstName: form.firstName.trim(),
-    lastName: form.lastName.trim(),
-    phone: phone ?? '',
-    phoneOnWhatsApp: onWhatsApp,
-    whatsapp: whatsapp ?? '',
-    email: form.email.trim().toLowerCase(),
-    notes: form.notes.trim(),
-    ...profile,
-    lang,
-  };
-  const changed =
-    next.firstName !== client.firstName ||
-    next.lastName !== client.lastName ||
-    next.phone !== client.phone ||
-    next.phoneOnWhatsApp !== client.phoneOnWhatsApp ||
-    next.whatsapp !== (client.whatsapp ?? '') ||
-    next.email !== (client.email ?? '') ||
-    next.notes !== (client.notes ?? '') ||
-    next.level !== (client.level ?? null) ||
-    next.ageGroup !== (client.ageGroup ?? null) ||
-    next.lang !== (client.lang ?? null);
-  const canSave =
-    changed && !!next.firstName && !!phone && whatsapp !== null && isValidEmail(next.email);
-
-  const save = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await updateClient(client.id, next);
-      // Lessons keep a copy of the client (instructors can't read clients):
-      // refresh it on upcoming ones so the instructor sees the current details.
-      const copy = clientCopy({ id: client.id, ...next });
-      const today = todayISO();
-      const stale = lessons.data.filter(
-        (l: Lesson) =>
-          l.date >= today &&
-          l.status !== 'cancelled' &&
-          (l.clientName !== copy.clientName ||
-            l.clientPhone !== copy.clientPhone ||
-            (l.clientWhatsApp ?? '') !== copy.clientWhatsApp ||
-            (l.clientLevel ?? null) !== copy.clientLevel ||
-            (l.clientAge ?? null) !== copy.clientAge ||
-            (l.clientLang ?? null) !== copy.clientLang ||
-            (l.clientNotes ?? '') !== copy.clientNotes),
-      );
-      for (const l of stale) {
-        await updateLesson(l.id, copy, 'edited', ['client']);
-      }
-      goBack();
-    } catch (e) {
-      setError(String(e));
-      setBusy(false);
-    }
-  };
-
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const remove = async () => {
-    setDeleting(true);
-    setDeleteError(null);
-    onDelete(true);
-    try {
-      await deleteClient(client.id);
-      goBack();
-    } catch (e) {
-      onDelete(false);
-      setDeleteError(String(e));
-      setDeleting(false);
-    }
-  };
-
-  const set = (k: keyof typeof form) => (v: string) => setForm({ ...form, [k]: v });
-  const changedBy = client.updatedByName;
-  const changedAt = client.updatedAt?.toMillis?.();
-
+function ClientPage({ client }: { client: Client }) {
+  const { t, lang } = useI18n();
+  const th = useTheme();
+  const country = phoneCountry(client.phone, lang);
+  const whatsapp = whatsappOf(client);
   return (
-    <Screen edges={['left', 'right', 'bottom']}>
-      <ContactPhone phone={client.phone} whatsapp={whatsappOf(client)} />
-      <Card>
-        <Row style={{ alignItems: 'flex-start' }}>
-          <Field label={t('firstName')} value={form.firstName} onChangeText={set('firstName')} />
-          <Field label={t('lastName')} value={form.lastName} onChangeText={set('lastName')} />
-          <PhoneField value={form.phone} onChangeText={set('phone')} showCountry />
-          <Field
-            label={t('clients_emailOptional')}
-            value={form.email}
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            onChangeText={set('email')}
-          />
-        </Row>
-        <WhatsAppFields
-          onWhatsApp={onWhatsApp}
-          setOnWhatsApp={setOnWhatsApp}
-          whatsapp={form.whatsapp}
-          setWhatsapp={set('whatsapp')}
-        />
-        {whatsapp === null ? <ErrorText text={t('phone_invalid')} /> : null}
-        {isValidEmail(form.email) ? null : <ErrorText text={t('clients_invalidEmail')} />}
-        <ClientProfilePicker value={profile} onChange={setProfile} />
-        <ClientLanguagePicker value={lang} onChange={setLang} />
-        <Field label={t('client_notes')} value={form.notes} onChangeText={set('notes')} multiline />
-        <Txt variant="caption" muted>
-          {t('client_syncNote')}
-        </Txt>
-        {changedBy ? (
-          <Txt variant="caption" muted>
-            {t('audit_changed', { name: changedBy })}
-            {changedAt
-              ? ` · ${new Date(changedAt).toLocaleString(locale, {
-                  day: 'numeric',
-                  month: 'short',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}`
-              : ''}
-          </Txt>
-        ) : null}
-        <ErrorText text={error} />
-        <Button title={t('edit_save')} onPress={save} loading={busy} disabled={!canSave} />
-      </Card>
+    <Screen edges={['left', 'right', 'bottom']} contentStyle={{ maxWidth: 720 }}>
+      <PersonHero
+        avatar={<Avatar person={client} level={client.level} scale={1.25} onDark />}
+        name={fullName(client)}
+        lines={[
+          [client.phone, country].filter(Boolean).join(' · '),
+          whatsapp && whatsapp !== client.phone ? t('wa_short', { phone: whatsapp }) : null,
+          client.email,
+        ]}
+        phone={client.phone}
+        whatsapp={whatsapp}>
+        <PersonTags level={client.level} ageGroup={client.ageGroup} lang={client.lang} onDark />
+      </PersonHero>
 
-      <LinkedClients client={client} />
-
-      <DeleteSection
-        lessons={lessons}
-        title={t('client_delete')}
-        question={t('client_deleteAsk', { name: fullName(client) })}
-        yes={t('client_deleteYes')}
-        blocked={(n, days) => t('client_deleteBlocked', { n, days })}
-        onDelete={remove}
-        busy={deleting}
-        error={deleteError}
-        testID="delete-client"
-      />
-
-      <Txt variant="heading">{t('client_lessons', { n: lessons.data.length })}</Txt>
-      <ErrorText text={lessons.error} />
-      {lessons.data.length === 0 && !lessons.loading ? (
-        <Empty icon="calendar-outline" text={t('client_noLessons')} />
-      ) : null}
-      {lessons.data.map((l) => (
-        <Pressable
-          key={l.id}
-          accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/book', params: { id: l.id } })}
-          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-          <Card>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Txt variant="label" style={{ textTransform: 'capitalize' }}>
-                {fmtDayLong(l.date, locale)}, {fmtRange(l.startMin, l.durationMin)}
-              </Txt>
-              <StatusBadge status={l.status} />
-            </Row>
-            <Txt muted>
-              {l.guest ? `${l.guest.name} · ` : ''}
-              {l.instructorName || t('schedule_noInstructor')} · {t(l.discipline)} · {l.price} lei
+      {client.notes ? (
+        <Card style={styles.line}>
+          <Ionicons name="document-text-outline" size={22} color={th.text} />
+          <View style={{ flex: 1 }}>
+            <Txt variant="caption" muted>
+              {t('client_notesTitle')}
             </Txt>
-          </Card>
-        </Pressable>
-      ))}
+            <Txt>{client.notes}</Txt>
+          </View>
+        </Card>
+      ) : null}
+
+      <Pressable
+        accessibilityRole="button"
+        testID="client-edit"
+        onPress={() => router.push({ pathname: '/client-edit', params: { id: client.id } })}
+        style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+        <Card style={styles.line}>
+          <Ionicons name="create-outline" size={22} color={th.text} />
+          <Txt variant="label" style={{ flex: 1 }}>
+            {t('client_edit')}
+          </Txt>
+          <Ionicons name="chevron-forward" size={18} color={th.textMuted} />
+        </Card>
+      </Pressable>
+
+      <Lessons clientId={client.id} />
+      <LinkedClients client={client} />
     </Screen>
   );
 }
+
+/** Lessons ahead, the nearest first, then the past and cancelled ones, the latest first. */
+function Lessons({ clientId }: { clientId: string }) {
+  const { t } = useI18n();
+  const th = useTheme();
+  const lessons = useClientLessons(clientId);
+  const [all, setAll] = useState(false);
+  const today = todayISO();
+  const isAhead = (l: Lesson) => l.date >= today && l.status !== 'cancelled';
+  const ahead = lessons.data.filter(isAhead).reverse();
+  const rest = lessons.data.filter((l) => !isAhead(l));
+  const sorted = [...ahead, ...rest];
+  const shown = all ? sorted : sorted.slice(0, Math.max(ahead.length, SHORT_LIST));
+  return (
+    <Card style={{ gap: 0, paddingBottom: space.xs }}>
+      <View style={styles.heading}>
+        <Txt variant="heading">{t('stats_lessons')}</Txt>
+        {sorted.length ? (
+          <Txt variant="caption" muted>
+            {t('client_lessonCount', { ahead: ahead.length, past: rest.length })}
+          </Txt>
+        ) : null}
+      </View>
+      <ErrorText text={lessons.error} />
+      {lessons.loading ? <Loading /> : null}
+      {!sorted.length && !lessons.loading ? (
+        <Txt muted style={{ paddingBottom: space.md }}>
+          {t('client_noLessons')}
+        </Txt>
+      ) : null}
+      {shown.map((l) => (
+        <LessonRow key={l.id} lesson={l} ahead={isAhead(l)} />
+      ))}
+      {shown.length < sorted.length ? (
+        <Pressable
+          accessibilityRole="button"
+          testID="client-more-lessons"
+          onPress={() => setAll(true)}
+          style={({ pressed }) => [
+            styles.more,
+            { minHeight: th.touch, borderTopColor: th.line, opacity: pressed ? 0.6 : 1 },
+          ]}>
+          <Txt variant="label">
+            {t('book_moreInstructors', { n: sorted.length - shown.length })}
+          </Txt>
+        </Pressable>
+      ) : null}
+    </Card>
+  );
+}
+
+function LessonRow({ lesson: l, ahead }: { lesson: Lesson; ahead: boolean }) {
+  const { t, locale } = useI18n();
+  const th = useTheme();
+  const date = fromISODate(l.date);
+  const part = (o: Intl.DateTimeFormatOptions) => date.toLocaleDateString(locale, o);
+  const otherYear = l.date.slice(0, 4) !== todayISO().slice(0, 4);
+  // A confirmed lesson in the past needs no label: the dimmed date says it all.
+  const status = ahead || l.status !== 'confirmed' ? l.status : null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push({ pathname: '/book', params: { id: l.id } })}
+      style={({ pressed }) => [
+        styles.lesson,
+        { borderTopColor: th.line, opacity: pressed ? 0.6 : 1 },
+      ]}>
+      <View
+        style={[
+          styles.date,
+          { backgroundColor: ahead ? th.accent : th.surfaceAlt, borderRadius: th.radius - 2 },
+        ]}>
+        <Txt variant="heading">{date.getDate()}</Txt>
+        <Txt variant="caption">{part({ month: 'short' })}</Txt>
+        {otherYear ? <Txt variant="caption">{date.getFullYear()}</Txt> : null}
+      </View>
+      <View style={{ flex: 1 }}>
+        <Txt variant="label" muted={!ahead}>
+          <Txt variant="label" muted={!ahead} style={{ textTransform: 'capitalize' }}>
+            {part({ weekday: 'short' })}
+          </Txt>
+          , {fmtRange(l.startMin, l.durationMin)}
+        </Txt>
+        <Txt variant="caption" muted>
+          {l.guest ? `${l.guest.name} · ` : ''}
+          {l.instructorName || t('schedule_noInstructor')} · {t(l.discipline)} · {l.price} lei
+        </Txt>
+        {status ? (
+          <Txt
+            variant="caption"
+            color={
+              status === 'confirmed' ? th.success : status === 'pending' ? th.warning : th.danger
+            }
+            style={{ fontFamily: fonts.semibold }}>
+            {t(`status_${status}`)}
+          </Txt>
+        ) : null}
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={th.textMuted} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  heading: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    columnGap: space.md,
+    paddingBottom: space.md,
+  },
+  lesson: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    borderTopWidth: 1,
+    paddingVertical: space.md,
+  },
+  date: { width: 50, alignItems: 'center', paddingVertical: space.xs },
+  more: { alignItems: 'center', justifyContent: 'center', borderTopWidth: 1 },
+});

@@ -32,7 +32,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { fonts, space, useTheme } from '@/theme';
+import { fonts, palette, space, useTheme } from '@/theme';
 
 // ---------- Text ----------
 
@@ -234,15 +234,53 @@ export function Segment<T extends string>({
   );
 }
 
-// ---------- Checkbox ----------
+// ---------- Tiles (one of several, in equal columns) ----------
 
-export function Checkbox({
+/** Equal tiles, `columns` in a row. Tapping the selected one clears it. */
+export function Tiles<T extends string>({
+  options,
+  value,
+  onChange,
+  columns,
+  children,
+}: {
+  options: readonly { value: T; label: string; testID?: string }[];
+  value: T | null;
+  onChange: (value: T | null) => void;
+  columns: number;
+  /** One more tile at the end, like "More…". */
+  children?: ReactNode;
+}) {
+  const width = `${100 / columns}%` as const;
+  return (
+    <View style={styles.tiles}>
+      {options.map((o) => (
+        <View key={o.value} style={[styles.tile, { width }]}>
+          <Chip
+            label={o.label}
+            selected={o.value === value}
+            onPress={() => onChange(o.value === value ? null : o.value)}
+            style={styles.tileChip}
+            testID={o.testID}
+          />
+        </View>
+      ))}
+      {children ? <View style={[styles.tile, { width }]}>{children}</View> : null}
+    </View>
+  );
+}
+
+// ---------- Toggle (on or off) ----------
+
+export function Toggle({
   label,
+  icon,
   checked,
   onChange,
   testID,
 }: {
   label: string;
+  icon?: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
   testID?: string;
@@ -251,22 +289,26 @@ export function Checkbox({
   return (
     <Pressable
       testID={testID}
-      accessibilityRole="checkbox"
+      accessibilityRole="switch"
       accessibilityState={{ checked }}
       onPress={() => onChange(!checked)}
       hitSlop={8}
       style={({ pressed }) => [
-        styles.checkbox,
+        styles.toggle,
         { minHeight: Math.max(40, t.touch - 8), opacity: pressed ? 0.7 : 1 },
       ]}>
-      <Ionicons
-        name={checked ? 'checkbox' : 'square-outline'}
-        size={26}
-        color={checked ? t.primary : t.textMuted}
-      />
-      <Txt variant="label" style={{ flexShrink: 1 }}>
+      {icon}
+      <Txt variant="label" style={{ flex: 1 }}>
         {label}
       </Txt>
+      <View
+        style={[
+          styles.track,
+          { backgroundColor: checked ? palette.okInk : '#8a9a9b' },
+          checked ? { alignItems: 'flex-end' } : null,
+        ]}>
+        <View style={styles.knob} />
+      </View>
     </Pressable>
   );
 }
@@ -307,6 +349,7 @@ export function Field({ label, style, ...input }: TextInputProps & { label: stri
             color: t.text,
             fontSize: Math.round(16 * t.fontScale),
           },
+          input.multiline ? { paddingVertical: space.md } : null,
           style as StyleProp<TextStyle>,
         ]}
       />
@@ -507,7 +550,12 @@ export function Logo({ height = 40 }: { height?: number }) {
 }
 
 const styles = StyleSheet.create({
-  checkbox: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  track: { width: 48, height: 28, borderRadius: 14, padding: 3 },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: palette.white },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', margin: -space.xs },
+  tile: { padding: space.xs },
+  tileChip: { paddingHorizontal: space.xs, alignItems: 'center', borderRadius: 12 },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -517,6 +565,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   chip: {
+    maxWidth: '100%',
     justifyContent: 'center',
     paddingHorizontal: space.lg,
     borderRadius: 999,

@@ -27,33 +27,51 @@ import {
   type ScheduleRequest,
 } from './work-schedule';
 
-type Live<T> = { data: T[]; loading: boolean; error: string | null };
+type Live<T> = {
+  data: T[];
+  loading: boolean;
+  error: string | null;
+  /** With `confirm`: the server hasn't answered yet, so something may be missing from `data`. */
+  partial: boolean;
+};
 
 /** Live Firestore query. Pass null to skip (e.g. while a parameter is unknown). */
 const NONE: never[] = [];
 
-function useLiveQuery<T>(q: Query<DocumentData> | null, key: string): Live<T> {
+/**
+ * `confirm`: also tell when the server has answered. The first result can come from the
+ * documents already in memory (for `users`, just the signed-in person), so a screen must not
+ * say "not found" on it.
+ */
+function useLiveQuery<T>(q: Query<DocumentData> | null, key: string, confirm = false): Live<T> {
   // Results are tagged with the query key, so switching queries shows "loading"
   // until the new snapshot arrives instead of the previous query's data.
-  const [state, setState] = useState<{ key: string; data: T[]; error: string | null } | null>(null);
+  const [state, setState] = useState<{
+    key: string;
+    data: T[];
+    error: string | null;
+    partial: boolean;
+  } | null>(null);
   useEffect(() => {
     if (!q) return;
     return onSnapshot(
       q,
+      { includeMetadataChanges: confirm },
       (snap) =>
         setState({
           key,
+          partial: confirm && snap.metadata.fromCache,
           data: snap.docs.map((d) => ({ id: d.id, ...d.data() }) as T),
           error: null,
         }),
-      (err) => setState({ key, data: [], error: err.message }),
+      (err) => setState({ key, data: [], error: err.message, partial: false }),
     );
     // `key` describes the query; Query objects are new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  if (!q) return { data: NONE, loading: false, error: null };
-  if (state?.key !== key) return { data: NONE, loading: true, error: null };
-  return { data: state.data, loading: false, error: state.error };
+  if (!q) return { data: NONE, loading: false, error: null, partial: false };
+  if (state?.key !== key) return { data: NONE, loading: true, error: null, partial: true };
+  return { data: state.data, loading: false, error: state.error, partial: state.partial };
 }
 
 const byStart = (a: Lesson, b: Lesson) => a.date.localeCompare(b.date) || a.startMin - b.startMin;
@@ -215,7 +233,7 @@ export function useInstructorLessons(instructorId: string | undefined, from: str
 
 /** `everyone` also has deleted people: for names and pay of past lessons, never to pick from. */
 export function useStaff() {
-  const live = useLiveQuery<UserProfile>(collection(db, 'users'), 'users');
+  const live = useLiveQuery<UserProfile>(collection(db, 'users'), 'users', true);
   const everyone = useMemo(
     () => [...live.data].sort((a, b) => a.firstName.localeCompare(b.firstName)),
     [live.data],

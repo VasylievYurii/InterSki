@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import { FormFooter } from '@/components/form';
 import { BookedOutside, ScheduleChanges, ScheduleReasonText } from '@/components/schedule-request';
 import { Button, Card, Chip, ErrorText, Field, Loading, Row, Screen, Txt } from '@/components/ui';
 import { WorkCalendar } from '@/components/work-calendar';
@@ -21,7 +22,7 @@ import {
   useScheduleSettings,
   useStaff,
 } from '@/lib/hooks';
-import { datesBetween, fmtDayLong, fmtTime, fromISODate, monthRange, todayISO } from '@/lib/time';
+import { datesBetween, fmtMonth, fmtTime, fromISODate, monthRange, todayISO } from '@/lib/time';
 import { fullName, type UserProfile } from '@/lib/types';
 import {
   fmtDays,
@@ -61,7 +62,7 @@ function StaffWorkDays() {
   return (
     <Screen edges={['left', 'right', 'bottom']}>
       <ErrorText text={staff.error} />
-      {staff.loading ? <Loading /> : <Txt muted>{t('instr_notFound')}</Txt>}
+      {staff.partial ? <Loading /> : <Txt muted>{t('instr_notFound')}</Txt>}
     </Screen>
   );
 }
@@ -210,25 +211,64 @@ function WorkDaysForm({ instructor }: { instructor?: UserProfile }) {
   const dayWork = day && monthOf(day) === month && enabled(day) ? (work(day) ?? 'off') : null;
   const needNote = reason === 'other';
 
+  const footer = !editing
+    ? null
+    : byStaff
+      ? {
+          text: fmtMonth(from, locale),
+          action: t('save'),
+          onPress: saveAsStaff,
+          disabled: !open.length || (!first && !changedDays.length),
+        }
+      : first
+        ? {
+            text: fmtMonth(from, locale),
+            action: t('save'),
+            onPress: save,
+            disabled: !workDayCount,
+          }
+        : {
+            // What is still missing before it can be sent.
+            text: changedDays.length && !reason ? t('work_askWhy') : fmtMonth(from, locale),
+            action: t('work_send'),
+            onPress: send,
+            disabled: !changedDays.length || !reason || (needNote && !note.trim()),
+          };
+
   return (
-    <Screen edges={['left', 'right', 'bottom']} contentStyle={{ maxWidth: 560 }}>
+    <Screen
+      edges={['left', 'right', 'bottom']}
+      contentStyle={{ maxWidth: 560 }}
+      footer={
+        footer ? (
+          <>
+            <ErrorText text={error} />
+            <FormFooter
+              {...footer}
+              title={t('work_saveCount', { n: workDayCount })}
+              loading={busy}
+              testID="work-save"
+            />
+          </>
+        ) : undefined
+      }>
       {instructor ? <Stack.Screen options={{ title: fullName(instructor) }} /> : null}
       {past ? (
         <Txt muted>{t('work_past')}</Txt>
       ) : schedule === undefined ? null : editing ? (
-        <Txt muted>
-          {t(byStaff ? 'work_staffHint' : first ? 'work_pickHint' : 'work_askHint')}
-        </Txt>
+        <Txt muted>{t(byStaff ? 'work_staffHint' : first ? 'work_pickHint' : 'work_askHint')}</Txt>
       ) : (
         <Txt muted>{t('work_saved')}</Txt>
       )}
       {editing && (first || byStaff) ? (
-        <Row>
-          <Chip label={t('work_everyDay')} onPress={() => pick(() => true)} />
-          <Chip label={t('work_weekdays')} onPress={() => pick((d) => !isWeekend(d))} />
-          <Chip label={t('work_weekends')} onPress={() => pick(isWeekend)} />
-          <Chip label={t('work_clear')} onPress={() => pick(() => false)} />
-        </Row>
+        <FourInRow
+          items={[
+            { label: t('work_everyDay'), onPress: () => pick(() => true) },
+            { label: t('work_weekdays'), onPress: () => pick((d) => !isWeekend(d)) },
+            { label: t('work_weekends'), onPress: () => pick(isWeekend) },
+            { label: t('work_clear'), onPress: () => pick(() => false) },
+          ]}
+        />
       ) : null}
 
       <WorkCalendar
@@ -252,28 +292,33 @@ function WorkDaysForm({ instructor }: { instructor?: UserProfile }) {
       ) : null}
 
       {day && dayWork ? (
-        <Card>
-          <Txt variant="label">{t('work_hoursOn', { day: fmtDayLong(day, locale) })}</Txt>
-          <Txt muted>{workText(dayWork, t)}</Txt>
-          <Row>
+        <Card style={{ gap: space.md }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <View style={{ flexShrink: 1 }}>
+              <Txt variant="heading" style={{ textTransform: 'capitalize' }}>
+                {fmtDays(day, day, locale)}
+              </Txt>
+              <Txt muted>{workText(dayWork, t)}</Txt>
+            </View>
             <Chip
               label={t('work_allDay')}
               selected={dayWork === 'all'}
               onPress={() => setWork(day, dayWork === 'all' ? 'off' : 'all')}
+              testID="work-all-day"
             />
-            {slots.map((s) => (
-              <Chip
-                key={s}
-                label={`${fmtTime(s)}–${fmtTime(s + settings.slotMin)}`}
-                selected={worksAt(dayWork, s, settings.slotMin)}
-                onPress={() => toggleHour(day, s)}
-              />
-            ))}
           </Row>
+          <FourInRow
+            items={slots.map((s) => ({
+              label: fmtTime(s),
+              selected: worksAt(dayWork, s, settings.slotMin),
+              onPress: () => toggleHour(day, s),
+              testID: `work-hour-${s}`,
+            }))}
+          />
         </Card>
       ) : null}
 
-      {schedule !== undefined && !past ? (
+      {schedule !== undefined && !past && !footer ? (
         <Txt variant="heading">{t('work_saveCount', { n: workDayCount })}</Txt>
       ) : null}
       {byStaff && editing ? <BookedOutside lessons={uncovered} /> : null}
@@ -301,23 +346,10 @@ function WorkDaysForm({ instructor }: { instructor?: UserProfile }) {
           ) : null}
           <Field label={t('work_staffNote')} value={note} maxLength={300} onChangeText={setNote} />
           <Txt muted>{t('work_staffSaveNote')}</Txt>
-          <ErrorText text={error} />
-          <Button
-            title={t('work_staffSave')}
-            onPress={saveAsStaff}
-            loading={busy}
-            disabled={!open.length || (!first && !changedDays.length)}
-          />
         </>
       ) : null}
 
-      {!byStaff && editing && first ? (
-        <>
-          <Txt muted>{t('work_saveNote')}</Txt>
-          <ErrorText text={error} />
-          <Button title={t('work_save')} onPress={save} loading={busy} disabled={!workDayCount} />
-        </>
-      ) : null}
+      {!byStaff && editing && first ? <Txt muted>{t('work_saveNote')}</Txt> : null}
 
       {!byStaff && schedule && !past && !asking ? (
         <Button title={t('work_ask')} kind="secondary" onPress={() => setAsking(true)} />
@@ -350,13 +382,6 @@ function WorkDaysForm({ instructor }: { instructor?: UserProfile }) {
               />
             </>
           ) : null}
-          <ErrorText text={error} />
-          <Button
-            title={t('work_askSend')}
-            onPress={send}
-            loading={busy}
-            disabled={!changedDays.length || !reason || (needNote && !note.trim())}
-          />
           <Button title={t('cancel')} kind="ghost" onPress={reset} />
         </>
       ) : null}
@@ -370,6 +395,23 @@ function WorkDaysForm({ instructor }: { instructor?: UserProfile }) {
         />
       ) : null}
     </Screen>
+  );
+}
+
+/** Buttons of one size, four in a row. */
+function FourInRow({
+  items,
+}: {
+  items: { label: string; selected?: boolean; onPress: () => void; testID?: string }[];
+}) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -space.xs }}>
+      {items.map((i) => (
+        <View key={i.label} style={{ width: '25%', padding: space.xs }}>
+          <Chip {...i} style={{ paddingHorizontal: 0, alignItems: 'center', borderRadius: 12 }} />
+        </View>
+      ))}
+    </View>
   );
 }
 

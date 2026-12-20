@@ -37,6 +37,7 @@ export function Avatar({
   tone = 'client',
   online,
   onAccent = false,
+  onDark = false,
   scale = 1,
 }: {
   person: { firstName: string; lastName: string };
@@ -46,6 +47,8 @@ export function Avatar({
   online?: boolean;
   /** On a lime card. */
   onAccent?: boolean;
+  /** On the dark card of a person's page. */
+  onDark?: boolean;
   /** 1 = as on the cards; less in dense lists. */
   scale?: number;
 }) {
@@ -62,7 +65,7 @@ export function Avatar({
             : [piste.unset, palette.navy];
   const size = Math.round(AVATAR * t.fontScale * scale);
   // A white edge, as on the real signs: black and blue would sink into the dark theme.
-  const edge = t.name === 'outdoor' && !onAccent ? 2 : 0;
+  const edge = onDark || (t.name === 'outdoor' && !onAccent) ? 2 : 0;
   return (
     // The name is read right after it.
     <View
@@ -100,6 +103,7 @@ export function Tag({
   dot,
   accessibilityLabel,
   onAccent = false,
+  onDark = false,
 }: {
   label: string;
   icon?: IconName;
@@ -108,29 +112,37 @@ export function Tag({
   accessibilityLabel?: string;
   /** On a lime card: an outline instead of a fill. */
   onAccent?: boolean;
+  /** On the dark card of a person's page: white on an outline. */
+  onDark?: boolean;
 }) {
   const t = useTheme();
   const outdoor = t.name === 'outdoor';
-  const color = onAccent ? t.onAccent : t.text;
+  const color = onAccent ? t.onAccent : onDark ? palette.white : t.text;
   return (
     <View
       accessible
       accessibilityLabel={accessibilityLabel ?? label}
       style={[
         styles.tag,
-        onAccent ? { borderWidth: 1.5, borderColor: color } : { backgroundColor: t.bg },
+        onAccent || onDark
+          ? { borderWidth: 1.5, borderColor: onDark ? 'rgba(255,255,255,0.4)' : color }
+          : { backgroundColor: t.bg },
       ]}>
       {dot ? (
         <View
           style={[
             styles.dot,
             { backgroundColor: dot },
-            outdoor && !onAccent ? styles.dotEdge : null,
+            onDark || (outdoor && !onAccent) ? styles.dotEdge : null,
           ]}
         />
       ) : null}
       {icon ? (
-        <Ionicons name={icon} size={outdoor ? 18 : 14} color={onAccent ? color : t.textMuted} />
+        <Ionicons
+          name={icon}
+          size={outdoor ? 18 : 14}
+          color={onAccent || onDark ? color : t.textMuted}
+        />
       ) : null}
       <Txt
         variant={outdoor ? 'label' : 'caption'}
@@ -149,23 +161,26 @@ export function PersonTags({
   lang,
   phone,
   onAccent,
+  onDark,
 }: {
   level?: SkiLevel | null;
   ageGroup?: AgeGroup | null;
   lang?: TeachLang | null;
   phone?: string;
   onAccent?: boolean;
+  onDark?: boolean;
 }) {
   const { t, lang: appLang } = useI18n();
   const country = phone ? phoneCountry(phone, appLang) : null;
   if (!level && !ageGroup && !lang && !country) return null;
+  const on = { onAccent, onDark };
   return (
     <Row style={{ gap: 6 }}>
-      {level ? <Tag onAccent={onAccent} label={t(`level_${level}`)} dot={piste[level]} /> : null}
-      {ageGroup ? <Tag onAccent={onAccent} label={t(`age_${ageGroup}`)} /> : null}
+      {level ? <Tag {...on} label={t(`level_${level}`)} dot={piste[level]} /> : null}
+      {ageGroup ? <Tag {...on} label={t(`age_${ageGroup}`)} /> : null}
       {lang ? (
         <Tag
-          onAccent={onAccent}
+          {...on}
           label={t(`teach_${lang}`)}
           icon="chatbubble-ellipses-outline"
           accessibilityLabel={t('client_langShown', { name: t(`teach_${lang}`) })}
@@ -173,7 +188,7 @@ export function PersonTags({
       ) : null}
       {country ? (
         <Tag
-          onAccent={onAccent}
+          {...on}
           label={country}
           icon="location-outline"
           accessibilityLabel={t('client_phoneCountry', { name: country })}

@@ -1,10 +1,12 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+
 import { PhoneField } from '@/components/phone-field';
-import { Checkbox, Row } from '@/components/ui';
+import { Toggle } from '@/components/ui';
 import { useI18n } from '@/i18n';
 
 /**
  * Under a phone field: "This number is on WhatsApp", or a separate WhatsApp number
- * when it isn't. Always shown, unchecked until staff ticks it, same in add and edit forms.
+ * when it isn't. Always shown, off until staff turns it on, same in add and edit forms.
  */
 export function WhatsAppFields({
   onWhatsApp,
@@ -20,11 +22,15 @@ export function WhatsAppFields({
   const { t } = useI18n();
   return (
     <>
-      <Checkbox label={t('wa_onWhatsApp')} checked={onWhatsApp} onChange={setOnWhatsApp} />
+      <Toggle
+        label={t('wa_onWhatsApp')}
+        icon={<Ionicons name="logo-whatsapp" size={22} color="#0b7a3b" />}
+        checked={onWhatsApp}
+        onChange={setOnWhatsApp}
+        testID="on-whatsapp"
+      />
       {!onWhatsApp ? (
-        <Row style={{ alignItems: 'flex-start' }}>
-          <PhoneField label={t('wa_number')} value={whatsapp} onChangeText={setWhatsapp} />
-        </Row>
+        <PhoneField label={t('wa_number')} value={whatsapp} onChangeText={setWhatsapp} />
       ) : null}
     </>
   );

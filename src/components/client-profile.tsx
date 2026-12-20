@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Chip, Row, Txt } from '@/components/ui';
+import { Chip, Tiles, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { phoneCountry } from '@/lib/phone';
 import {
@@ -34,29 +34,25 @@ export function ClientProfilePicker({
       <Txt variant="caption" muted>
         {whose + t('client_ageGroup')}
       </Txt>
-      <Row>
-        {AGE_GROUPS.map((a) => (
-          <Chip
-            key={a}
-            label={t(`age_${a}`)}
-            selected={value.ageGroup === a}
-            onPress={() => onChange({ ...value, ageGroup: value.ageGroup === a ? null : a })}
-          />
-        ))}
-      </Row>
+      <Tiles
+        columns={2}
+        options={AGE_GROUPS.map((a) => ({ value: a, label: t(`age_${a}`), testID: `age-${a}` }))}
+        value={value.ageGroup}
+        onChange={(ageGroup) => onChange({ ...value, ageGroup })}
+      />
       <Txt variant="caption" muted>
         {whose + t('client_level')}
       </Txt>
-      <Row>
-        {SKI_LEVELS.map((l) => (
-          <Chip
-            key={l}
-            label={t(`level_${l}`)}
-            selected={value.level === l}
-            onPress={() => onChange({ ...value, level: value.level === l ? null : l })}
-          />
-        ))}
-      </Row>
+      <Tiles
+        columns={2}
+        options={SKI_LEVELS.map((l) => ({
+          value: l,
+          label: t(`level_${l}`),
+          testID: `level-${l}`,
+        }))}
+        value={value.level}
+        onChange={(level) => onChange({ ...value, level })}
+      />
     </View>
   );
 }
@@ -86,20 +82,23 @@ export function ClientLanguagePicker({
       <Txt variant="caption" muted>
         {(name ? `${name}: ` : '') + t('client_lang')}
       </Txt>
-      <Row>
-        {shown.map((l) => (
-          <Chip
-            key={l}
-            label={t(`teach_${l}`)}
-            selected={l === value}
-            onPress={() => onChange(l === value ? null : l)}
-            testID={`client-lang-${l}`}
-          />
-        ))}
+      <Tiles
+        columns={3}
+        options={shown.map((l) => ({
+          value: l,
+          label: t(`teach_${l}`),
+          testID: `client-lang-${l}`,
+        }))}
+        value={value}
+        onChange={onChange}>
         {shown.length < TEACH_LANGS.length ? (
-          <Chip label={t('client_langMore')} onPress={() => setAll(true)} />
+          <Chip
+            label={t('client_langMore')}
+            onPress={() => setAll(true)}
+            style={{ paddingHorizontal: space.xs, alignItems: 'center', borderRadius: 12 }}
+          />
         ) : null}
-      </Row>
+      </Tiles>
     </View>
   );
 }

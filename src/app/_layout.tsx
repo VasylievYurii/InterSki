@@ -60,6 +60,7 @@ function RootNavigator() {
           <Stack.Screen name="(staff)" />
           <Stack.Screen name="book" options={{ ...modal, title: tr('book_title') }} />
           <Stack.Screen name="client" options={{ ...modal, title: tr('client_title') }} />
+          <Stack.Screen name="client-edit" options={{ ...modal, title: tr('client_edit') }} />
           <Stack.Screen name="new-client" options={{ ...modal, title: tr('clients_new') }} />
           <Stack.Screen name="new-account" options={{ ...modal, title: tr('team_newAccount') }} />
           <Stack.Screen name="instructor" options={{ ...modal, title: tr('instr_title') }} />

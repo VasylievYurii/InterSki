@@ -3,13 +3,14 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { Avatar } from '@/components/person-card';
 import { Button, Card, Chip, ErrorText, Field, Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { linkClients, unlinkClient } from '@/lib/api';
 import { useClients, useLinkedClients } from '@/lib/hooks';
 import { phoneMatches } from '@/lib/phone';
 import { fullName, type Client } from '@/lib/types';
-import { useTheme } from '@/theme';
+import { space, useTheme } from '@/theme';
 
 /** Who else was booked with this client: a tap opens their card, staff adds and removes people. */
 export function LinkedClients({ client }: { client: Client }) {
@@ -34,12 +35,30 @@ export function LinkedClients({ client }: { client: Client }) {
   };
 
   return (
-    <>
-      <Txt variant="heading">{t('client_linked')}</Txt>
+    <Card>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Txt variant="heading">{t('client_linked')}</Txt>
+        {adding ? null : (
+          <Pressable
+            accessibilityRole="button"
+            testID="link-client"
+            disabled={busy || linked.loading}
+            hitSlop={8}
+            onPress={() => setAdding(true)}
+            style={({ pressed }) => ({
+              minHeight: 44,
+              justifyContent: 'center',
+              opacity: pressed || busy ? 0.5 : 1,
+            })}>
+            <Txt variant="label">{t('client_link')}</Txt>
+          </Pressable>
+        )}
+      </Row>
       <ErrorText text={linked.error ?? error} />
       {linked.data.map((c) => (
-        <Card key={c.id}>
-          <Row style={{ flexWrap: 'nowrap' }}>
+        <View key={c.id} style={{ borderTopWidth: 1, borderTopColor: th.line }}>
+          <Row style={{ flexWrap: 'nowrap', paddingTop: space.sm }}>
+            <Avatar person={c} level={c.level} scale={0.85} />
             <Pressable
               accessibilityRole="link"
               testID={`linked-${c.id}`}
@@ -58,7 +77,7 @@ export function LinkedClients({ client }: { client: Client }) {
               testID={`unlink-${c.id}`}
             />
           </Row>
-        </Card>
+        </View>
       ))}
       {adding ? (
         <Picker
@@ -67,16 +86,8 @@ export function LinkedClients({ client }: { client: Client }) {
           onCancel={() => setAdding(false)}
           busy={busy}
         />
-      ) : (
-        <Button
-          title={t('client_link')}
-          kind="secondary"
-          onPress={() => setAdding(true)}
-          disabled={busy || linked.loading}
-          testID="link-client"
-        />
-      )}
-    </>
+      ) : null}
+    </Card>
   );
 }
 
@@ -108,7 +119,7 @@ function Picker({
           )
           .slice(0, 6);
   return (
-    <Card>
+    <View style={{ gap: space.sm }}>
       <Field
         label={t('client_linkSearch')}
         value={search}
@@ -126,6 +137,6 @@ function Picker({
         <Txt muted>{t('clients_noMatch')}</Txt>
       ) : null}
       <Button title={t('cancel')} kind="secondary" onPress={onCancel} disabled={busy} />
-    </Card>
+    </View>
   );
 }
