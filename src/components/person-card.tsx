@@ -37,6 +37,7 @@ export function Avatar({
   tone = 'client',
   online,
   onAccent = false,
+  scale = 1,
 }: {
   person: { firstName: string; lastName: string };
   level?: SkiLevel | null;
@@ -45,6 +46,8 @@ export function Avatar({
   online?: boolean;
   /** On a lime card. */
   onAccent?: boolean;
+  /** 1 = as on the cards; less in dense lists. */
+  scale?: number;
 }) {
   const t = useTheme();
   const [bg, fg] =
@@ -57,7 +60,7 @@ export function Avatar({
           : onAccent
             ? [palette.navy, palette.lime]
             : [piste.unset, palette.navy];
-  const size = AVATAR * t.fontScale;
+  const size = Math.round(AVATAR * t.fontScale * scale);
   // A white edge, as on the real signs: black and blue would sink into the dark theme.
   const edge = t.name === 'outdoor' && !onAccent ? 2 : 0;
   return (

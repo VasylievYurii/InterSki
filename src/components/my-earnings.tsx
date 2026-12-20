@@ -1,19 +1,11 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { PeriodChips, usePeriod } from '@/components/period-chips';
+import { PeriodNav, usePeriod } from '@/components/period-chips';
 import { ProfitChart } from '@/components/profit-chart';
-import { Button, Card, Chip, ErrorText, Row, Txt } from '@/components/ui';
+import { Card, ErrorText, Row, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import {
-  lessonPay,
-  periodRange,
-  periodTicks,
-  runningTotals,
-  shiftPeriod,
-  shortDate,
-} from '@/lib/earnings';
+import { lessonPay, periodRange, periodTicks, runningTotals, shortDate } from '@/lib/earnings';
 import { useInstructorLessons } from '@/lib/hooks';
 import { datesBetween, fmtDayLong, fmtHours, fmtMonth, fmtRange, todayISO } from '@/lib/time';
 import { lessonName, type UserProfile } from '@/lib/types';
@@ -118,50 +110,7 @@ export function MyEarnings({
       </Card>
 
       {forStaff ? (
-        <>
-          <Row>
-            <PeriodChips {...picker} />
-            {anchor !== today ? (
-              <Chip label={t('calendar_today')} onPress={() => setAnchor(today)} />
-            ) : null}
-          </Row>
-
-          <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-            <Button
-              title=""
-              kind="secondary"
-              style={{ width: th.touch, paddingHorizontal: 0 }}
-              icon={<Ionicons name="chevron-back" size={24} color={th.text} />}
-              accessibilityLabel={
-                period === 'day'
-                  ? t('stats_prevDay')
-                  : period === 'season'
-                    ? t('stats_prevSeason')
-                    : t('calendar_prev')
-              }
-              onPress={() => setAnchor(shiftPeriod(period, anchor, today, -1))}
-            />
-            <Txt
-              variant="heading"
-              style={{ textTransform: 'capitalize', flexShrink: 1, textAlign: 'center' }}>
-              {title}
-            </Txt>
-            <Button
-              title=""
-              kind="secondary"
-              style={{ width: th.touch, paddingHorizontal: 0 }}
-              icon={<Ionicons name="chevron-forward" size={24} color={th.text} />}
-              accessibilityLabel={
-                period === 'day'
-                  ? t('stats_nextDay')
-                  : period === 'season'
-                    ? t('stats_nextSeason')
-                    : t('calendar_next')
-              }
-              onPress={() => setAnchor(shiftPeriod(period, anchor, today, 1))}
-            />
-          </Row>
-        </>
+        <PeriodNav picker={picker} anchor={anchor} setAnchor={setAnchor} title={title} />
       ) : (
         <Txt variant="heading" style={{ textTransform: 'capitalize' }}>
           {title}

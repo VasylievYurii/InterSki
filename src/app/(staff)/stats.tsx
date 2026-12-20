@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { PeriodChips, usePeriod } from '@/components/period-chips';
+import { PeriodNav, usePeriod } from '@/components/period-chips';
+import { Avatar } from '@/components/person-card';
 import { ProfitChart } from '@/components/profit-chart';
-import { Button, Card, Chip, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
+import { Card, Empty, ErrorText, Row, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { lessonPay, periodTicks, shiftPeriod, shortDate } from '@/lib/earnings';
+import { lessonPay, periodTicks, shortDate } from '@/lib/earnings';
 import { useLessonsBetween, useStaff } from '@/lib/hooks';
 import {
   datesBetween,
@@ -18,13 +19,20 @@ import {
   seasonRange,
   todayISO,
 } from '@/lib/time';
-import { fullName, lessonInstructorIds, lessonName, type Lesson, type UserProfile } from '@/lib/types';
-import { useTheme } from '@/theme';
+import {
+  fullName,
+  lessonInstructorIds,
+  lessonName,
+  type Lesson,
+  type UserProfile,
+} from '@/lib/types';
+import { space, useTheme } from '@/theme';
 
 /** One instructor's lessons and earnings in the shown period. */
 type InstructorTotal = {
   id: string;
   name: string;
+  person: { firstName: string; lastName: string };
   /** Their share of each lesson's price. */
   percent: number;
   lessons: Lesson[];
@@ -120,163 +128,93 @@ export default function Stats() {
   const chartSlots = datesBetween(range.from, range.to).length;
   const profit = stats.revenue - stats.pay;
 
-  const shift = (n: number) => setAnchor(shiftPeriod(period, anchor, today, n));
+  const title =
+    period === 'day'
+      ? fmtDayLong(anchor, locale)
+      : period === 'season'
+        ? t('stats_seasonTitle', { from: season.year, to: String(season.year + 1).slice(2) })
+        : fmtMonth(anchor, locale);
+  const facts = [
+    { label: t('stats_revenue'), value: `${stats.revenue} lei` },
+    ...(period === 'day' ? [] : [{ label: t('stats_instructorPay'), value: `${stats.pay} lei` }]),
+    { label: t('stats_worked'), value: fmtHours(stats.minutes) },
+    { label: t('stats_lessons'), value: String(stats.count) },
+  ];
+  const topPay = Math.max(1, ...stats.instructors.map((s) => s.pay));
 
   return (
-    <Screen edges={['left', 'right']}>
-      <Row>
-        <PeriodChips {...picker} />
-        {anchor !== today ? (
-          <Chip label={t('calendar_today')} onPress={() => setAnchor(today)} />
-        ) : null}
-      </Row>
-
-      <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-        <Button
-          title=""
-          kind="secondary"
-          style={styles.navButton}
-          icon={<Ionicons name="chevron-back" size={24} color={th.text} />}
-          accessibilityLabel={
-            period === 'day'
-              ? t('stats_prevDay')
-              : period === 'season'
-                ? t('stats_prevSeason')
-                : t('calendar_prev')
-          }
-          onPress={() => shift(-1)}
-        />
-        <Txt
-          variant={period === 'day' ? 'heading' : 'title'}
-          style={{ textTransform: 'capitalize', flexShrink: 1, textAlign: 'center' }}>
-          {period === 'day'
-            ? fmtDayLong(anchor, locale)
-            : period === 'season'
-              ? t('stats_seasonTitle', { from: season.year, to: String(season.year + 1).slice(2) })
-              : fmtMonth(anchor, locale)}
-        </Txt>
-        <Button
-          title=""
-          kind="secondary"
-          style={styles.navButton}
-          icon={<Ionicons name="chevron-forward" size={24} color={th.text} />}
-          accessibilityLabel={
-            period === 'day'
-              ? t('stats_nextDay')
-              : period === 'season'
-                ? t('stats_nextSeason')
-                : t('calendar_next')
-          }
-          onPress={() => shift(1)}
-        />
-      </Row>
+    <Screen edges={['left', 'right']} contentStyle={{ maxWidth: 820 }}>
+      <PeriodNav picker={picker} anchor={anchor} setAnchor={setAnchor} title={title} />
       <ErrorText text={lessons.error} />
 
-      {period === 'day' ? (
-        <Card style={{ backgroundColor: th.accent, borderColor: th.accent }}>
+      {/* The number this screen is opened for, and under it where it comes from. */}
+      <View style={{ borderRadius: th.radius, overflow: 'hidden' }}>
+        <View style={{ backgroundColor: th.accent, padding: space.lg, gap: space.xs }}>
           <Txt variant="label" color={th.onAccent}>
-            {t('stats_payDayTotal')}
+            {period === 'day' ? t('stats_payDayTotal') : t('stats_profit')}
           </Txt>
-          <Txt variant="title" color={th.onAccent}>
-            {stats.pay} lei
+          <Txt variant="hero" color={th.onAccent} style={{ fontSize: 42, lineHeight: 46 }}>
+            {period === 'day' ? stats.pay : profit} lei
           </Txt>
-        </Card>
-      ) : null}
-
-      <Row>
-        <Card style={{ flexGrow: 1 }}>
-          <Txt muted>{t('stats_revenue')}</Txt>
-          <Txt variant="title">{stats.revenue} lei</Txt>
-        </Card>
-        <Card style={{ flexGrow: 1 }}>
-          <Txt muted>{t('stats_worked')}</Txt>
-          <Txt variant="title">{fmtHours(stats.minutes)}</Txt>
-        </Card>
-        <Card style={{ flexGrow: 1 }}>
-          <Txt muted>{t('stats_lessons')}</Txt>
-          <Txt variant="title">{stats.count}</Txt>
-        </Card>
-      </Row>
+        </View>
+        <View style={[styles.facts, { backgroundColor: th.primary }]}>
+          {facts.map((f) => (
+            <View key={f.label} style={facts.length > 3 ? styles.halfFact : styles.fact}>
+              <Txt variant="caption" color={th.onPrimary} style={{ opacity: 0.75 }}>
+                {f.label}
+              </Txt>
+              <Txt variant="heading" color={th.onPrimary}>
+                {f.value}
+              </Txt>
+            </View>
+          ))}
+        </View>
+      </View>
 
       {period !== 'day' ? (
-        <>
-          <Row>
-            <Card style={{ flexGrow: 1 }}>
-              <Txt muted>{t('stats_instructorPay')}</Txt>
-              <Txt variant="title">{stats.pay} lei</Txt>
-            </Card>
-            <Card style={{ flexGrow: 1 }}>
-              <Txt muted>{t('stats_profit')}</Txt>
-              <Txt variant="title">{profit} lei</Txt>
-            </Card>
-          </Row>
-          <Card>
-            <Txt variant="heading">
-              {period === 'season' ? t('stats_chartSeason') : t('stats_chartMonth')}
-            </Txt>
-            <Txt variant="caption" muted>
-              {t('stats_chartHint')}
-            </Txt>
-            {chartPoints.length || forecastPoints.length > 1 ? (
-              <ProfitChart
-                points={chartPoints}
-                forecast={forecastPoints}
-                forecastFrom={stats.forecast?.from ?? 0}
-                labels={{ actual: t('stats_chartActual'), forecast: t('stats_chartForecast') }}
-                slots={chartSlots}
-                ticks={chartTicks}
-                unit="lei"
-                accessibilityLabel={t('stats_chartA11y', {
-                  value: chartPoints[chartPoints.length - 1]?.value ?? 0,
-                  date: chartPoints[chartPoints.length - 1]?.label ?? '—',
-                  forecast: forecastPoints[forecastPoints.length - 1]?.value ?? 0,
-                })}
-              />
-            ) : (
-              <Txt muted>{t('stats_chartEmpty')}</Txt>
-            )}
-          </Card>
-        </>
+        <Card>
+          <Txt variant="heading">
+            {period === 'season' ? t('stats_chartSeason') : t('stats_chartMonth')}
+          </Txt>
+          <Txt variant="caption" muted>
+            {t('stats_chartHint')}
+          </Txt>
+          {chartPoints.length || forecastPoints.length > 1 ? (
+            <ProfitChart
+              points={chartPoints}
+              forecast={forecastPoints}
+              forecastFrom={stats.forecast?.from ?? 0}
+              labels={{ actual: t('stats_chartActual'), forecast: t('stats_chartForecast') }}
+              slots={chartSlots}
+              ticks={chartTicks}
+              unit="lei"
+              accessibilityLabel={t('stats_chartA11y', {
+                value: chartPoints[chartPoints.length - 1]?.value ?? 0,
+                date: chartPoints[chartPoints.length - 1]?.label ?? '—',
+                forecast: forecastPoints[forecastPoints.length - 1]?.value ?? 0,
+              })}
+            />
+          ) : (
+            <Txt muted>{t('stats_chartEmpty')}</Txt>
+          )}
+        </Card>
       ) : null}
 
-      <Txt variant="heading">{t('stats_instructors')}</Txt>
       {stats.instructors.length === 0 ? (
         <Empty
           icon="stopwatch-outline"
           text={period === 'day' ? t('stats_noWorkedDay') : t('stats_noWorked')}
         />
-      ) : null}
-      {stats.instructors.map((s) => (
-        <Card key={s.id}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Txt variant="label">{s.name}</Txt>
-            <Txt variant="label">
-              {period === 'day'
-                ? t('stats_toPayToday', { n: s.pay })
-                : period === 'season'
-                  ? t('stats_earnedSeason', { n: s.pay })
-                  : t('stats_earnedMonth', { n: s.pay })}
-            </Txt>
-          </Row>
-          <Txt muted>
-            {t('stats_instructorLine', {
-              hours: fmtHours(s.minutes),
-              count: s.lessons.length,
-              revenue: s.revenue,
-            })}
+      ) : (
+        <Card style={{ gap: 0, paddingBottom: space.xs }}>
+          <Txt variant="heading" style={{ paddingBottom: space.md }}>
+            {t('stats_instructors')}
           </Txt>
-          {period === 'day' ? (
-            <View style={{ gap: 2 }}>
-              {s.lessons.map((l) => (
-                <Txt key={l.id} variant="caption" muted>
-                  {fmtRange(l.startMin, l.durationMin)} · {lessonName(l) || t('noClient')} ·{' '}
-                  {l.price} lei → {lessonPay(l, s.percent)} lei
-                </Txt>
-              ))}
-            </View>
-          ) : null}
+          {stats.instructors.map((s) => (
+            <InstructorRow key={s.id} s={s} share={s.pay / topPay} withLessons={period === 'day'} />
+          ))}
         </Card>
-      ))}
+      )}
 
       {period !== 'day' ? (
         <>
@@ -308,7 +246,79 @@ export default function Stats() {
   );
 }
 
-/** Each lesson pays the instructor their percentage of its price, rounded per lesson. */
+/** Amount and a bar against the best paid; tapped, where the amount comes from. */
+function InstructorRow({
+  s,
+  share,
+  withLessons,
+}: {
+  s: InstructorTotal;
+  share: number;
+  /** List the lessons too: a day has a few, a season hundreds. */
+  withLessons: boolean;
+}) {
+  const { t } = useI18n();
+  const th = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ borderTopWidth: 1, borderTopColor: th.line }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        testID={`stats-${s.id}`}
+        style={({ pressed }) => [styles.person, { opacity: pressed ? 0.7 : 1 }]}>
+        <Avatar person={s.person} tone="instructor" scale={0.875} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <View style={styles.line}>
+            <Txt variant="label" style={{ flexShrink: 1 }}>
+              {s.name}
+            </Txt>
+            <Txt variant="heading">{s.pay} lei</Txt>
+          </View>
+          <View style={styles.line}>
+            <Txt variant="caption" muted>
+              {t('stats_hoursLessons', { hours: fmtHours(s.minutes), n: s.lessons.length })}
+            </Txt>
+            <View style={[styles.track, { backgroundColor: th.surfaceAlt }]}>
+              <View
+                style={[
+                  styles.bar,
+                  { width: `${Math.round(share * 100)}%`, backgroundColor: th.primary },
+                ]}
+              />
+            </View>
+          </View>
+        </View>
+        <Ionicons
+          name={open ? 'chevron-up' : 'chevron-down'}
+          size={18}
+          color={th.textMuted}
+          aria-hidden
+        />
+      </Pressable>
+      {open ? (
+        <View style={[styles.details, { backgroundColor: th.bg, borderRadius: th.radius - 4 }]}>
+          {withLessons
+            ? s.lessons.map((l) => (
+                <View key={l.id} style={styles.line}>
+                  <Txt variant="caption" style={{ flexShrink: 1 }}>
+                    {fmtRange(l.startMin, l.durationMin)} · {lessonName(l) || t('noClient')}
+                    <Txt variant="caption" muted>{` · ${l.price} lei`}</Txt>
+                  </Txt>
+                  <Txt variant="label">{lessonPay(l, s.percent)} lei</Txt>
+                </View>
+              ))
+            : null}
+          <Txt variant="caption" muted>
+            {t('stats_broughtIn', { revenue: s.revenue })}
+          </Txt>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 /** Profit the company keeps from one lesson: its price minus the instructor's share. */
 function lessonProfit(l: Lesson, staff: UserProfile[]) {
   const pay = lessonInstructorIds(l).reduce(
@@ -376,6 +386,7 @@ function totalsByInstructor(lessons: Lesson[], staff: UserProfile[]): Instructor
       const s = out.get(id) ?? {
         id,
         name: profile ? fullName(profile) : l.instructorName,
+        person: profile ?? { firstName: l.instructorName, lastName: '' },
         percent,
         lessons: [],
         minutes: 0,
@@ -394,6 +405,17 @@ function totalsByInstructor(lessons: Lesson[], staff: UserProfile[]): Instructor
 }
 
 const styles = StyleSheet.create({
-  // Square arrows, so the date keeps the middle of the row.
-  navButton: { width: 64, paddingHorizontal: 0 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', padding: space.lg, rowGap: space.md },
+  fact: { flex: 1, gap: 2 },
+  halfFact: { width: '50%', gap: 2 },
+  person: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
+  line: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+  },
+  track: { height: 6, borderRadius: 3, flex: 1, maxWidth: 180, overflow: 'hidden' },
+  bar: { height: 6, borderRadius: 3 },
+  details: { padding: space.md, gap: 6, marginBottom: space.md },
 });

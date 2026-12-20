@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -15,12 +16,15 @@ import {
   useWorkSchedules,
 } from '@/lib/hooks';
 import { fmtDayLong, fmtTime, monthRange, todayISO } from '@/lib/time';
-import { space, useTheme } from '@/theme';
+import { palette, space, useTheme } from '@/theme';
+
+/** Free-time tiles in a row. */
+const PER_ROW = 4;
 
 /**
  * Reception's main screen. The month calendar shows how busy each day is;
  * a client calls → pick the day → tap a free time (the number is how many
- * instructors are free) → booking form opens.
+ * instructors are free; the more of them, the brighter the tile) → booking form opens.
  */
 export default function Schedule() {
   const t = useTheme();
@@ -42,7 +46,12 @@ export default function Schedule() {
     () => dayAvailability(settings, instructors, dayLessons, date, works),
     [settings, instructors, dayLessons, date, works],
   );
+  const rows = Array.from({ length: Math.ceil(slots.length / PER_ROW) }, (_, i) =>
+    slots.slice(i * PER_ROW, (i + 1) * PER_ROW),
+  );
+  const team = instructors.filter((i) => i.active).length;
   const active = dayLessons.filter((l) => l.status !== 'cancelled');
+  const waiting = active.filter((l) => l.status === 'pending').length;
   // Desk/web: calendar and the chosen day side by side, so the whole month stays in view.
   const wide = useWindowDimensions().width >= 900;
 
@@ -59,54 +68,93 @@ export default function Schedule() {
           />
         </View>
         <View style={wide ? styles.dayCol : styles.stack}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Txt variant="title" style={{ textTransform: 'capitalize' }}>
-              {fmtDayLong(date, locale)}
-            </Txt>
+          <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+            <View style={{ flexShrink: 1, gap: 2 }}>
+              <Txt variant="title" style={[styles.day, !wide && styles.dayNarrow]}>
+                {fmtDayLong(date, locale)}
+              </Txt>
+              {active.length ? (
+                <Txt variant="label" muted>
+                  {tr('calendar_lessons', { n: active.length })}
+                  {waiting ? (
+                    <Txt variant="label" color={t.warning}>
+                      {` · ${tr('schedule_waiting', { n: waiting })}`}
+                    </Txt>
+                  ) : null}
+                </Txt>
+              ) : null}
+            </View>
             <Button
               title={tr('schedule_addLesson')}
+              style={{ paddingHorizontal: space.lg }}
               onPress={() => router.push({ pathname: '/book', params: { date } })}
             />
           </Row>
 
-          <Txt variant="heading">{tr('schedule_freeTime')}</Txt>
-          <Txt variant="caption" muted>
-            {tr('schedule_freeHint')}
-          </Txt>
-          <View style={styles.grid}>
-            {slots.map(({ startMin, free }) => {
-              const none = free.length === 0;
-              return (
-                <Pressable
-                  key={startMin}
-                  disabled={none}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/book',
-                      params: { date, start: String(startMin) },
-                    })
-                  }
-                  style={({ pressed }) => [
-                    styles.slot,
-                    {
-                      borderRadius: t.radius,
-                      backgroundColor: none ? t.surfaceAlt : t.accent,
-                      borderColor: none ? t.line : t.primary,
-                      opacity: pressed ? 0.7 : 1,
-                    },
-                  ]}>
-                  <Txt variant="heading" color={none ? t.textMuted : t.onAccent}>
-                    {fmtTime(startMin)}
-                  </Txt>
-                  <Txt variant="caption" color={none ? t.textMuted : t.onAccent}>
-                    {none ? tr('schedule_busy') : tr('schedule_freeCount', { n: free.length })}
-                  </Txt>
-                </Pressable>
-              );
-            })}
+          <View style={{ gap: space.sm }}>
+            <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+              <Txt variant="heading" style={{ flexShrink: 0 }}>
+                {tr('schedule_freeTime')}
+              </Txt>
+              <Txt variant="caption" muted style={{ flexShrink: 1, textAlign: 'right' }}>
+                {tr('schedule_freeHint')}
+              </Txt>
+            </Row>
+            {rows.map((row) => (
+              <View key={row[0].startMin} style={styles.gridRow}>
+                {row.map(({ startMin, free }) => {
+                  const none = free.length === 0;
+                  const fg = none ? t.textMuted : t.onAccent;
+                  const count = none
+                    ? tr('schedule_busy')
+                    : tr('schedule_freeCount', { n: free.length });
+                  return (
+                    <Pressable
+                      key={startMin}
+                      disabled={none}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${fmtTime(startMin)}, ${count}`}
+                      testID={`slot-${startMin}`}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/book',
+                          params: { date, start: String(startMin) },
+                        })
+                      }
+                      style={({ pressed }) => [
+                        styles.slot,
+                        {
+                          borderRadius: t.radius,
+                          backgroundColor: none ? t.surfaceAlt : freeShade(free.length, team),
+                          opacity: pressed ? 0.7 : 1,
+                        },
+                      ]}>
+                      <Txt variant="label" color={fg}>
+                        {fmtTime(startMin)}
+                      </Txt>
+                      {none ? (
+                        <Txt variant="caption" color={fg}>
+                          {count}
+                        </Txt>
+                      ) : (
+                        <View style={styles.freeCount}>
+                          <Ionicons name="person" size={12} color={fg} />
+                          <Txt variant="caption" color={fg}>
+                            {free.length}
+                          </Txt>
+                        </View>
+                      )}
+                    </Pressable>
+                  );
+                })}
+                {/* A short last row keeps the width of the tiles above it. */}
+                {Array.from({ length: PER_ROW - row.length }, (_, i) => (
+                  <View key={i} style={{ flex: 1 }} />
+                ))}
+              </View>
+            ))}
           </View>
 
-          <Txt variant="heading">{tr('schedule_lessons', { n: active.length })}</Txt>
           <ErrorText text={month.error ?? worksError} />
           {active.length === 0 && !month.loading ? (
             <Empty
@@ -124,17 +172,21 @@ export default function Schedule() {
   );
 }
 
+/** Brand lime, paler the fewer of the team are free. */
+const freeShade = (free: number, team: number) => {
+  const share = free / Math.max(1, team);
+  return share >= 0.6 ? palette.lime : share >= 0.3 ? '#e4fb58' : '#eefab0';
+};
+
 const styles = StyleSheet.create({
   stack: { gap: space.lg },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xl },
   calendarCol: { flex: 1.25, position: 'sticky' as 'relative', top: 0 },
   dayCol: { flex: 1, gap: space.lg },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  slot: {
-    width: 104,
-    paddingVertical: space.md,
-    alignItems: 'center',
-    borderWidth: 1.5,
-    gap: 2,
-  },
+  day: { textTransform: 'capitalize' },
+  // Keeps the date on one line next to the button on a phone.
+  dayNarrow: { fontSize: 22, lineHeight: 26 },
+  gridRow: { flexDirection: 'row', gap: space.sm },
+  slot: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  freeCount: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

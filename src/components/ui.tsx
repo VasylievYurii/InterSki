@@ -188,6 +188,52 @@ export function Chip({
   );
 }
 
+// ---------- Segment (one of a few, side by side) ----------
+
+export function Segment<T extends string>({
+  options,
+  value,
+  onChange,
+  fill = false,
+}: {
+  options: readonly { value: T; label: string; testID?: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  /** Equal parts across the whole width, instead of as wide as the labels. */
+  fill?: boolean;
+}) {
+  const t = useTheme();
+  return (
+    <View style={[styles.segment, { backgroundColor: t.surfaceAlt, borderRadius: t.radius }]}>
+      {options.map((o) => {
+        const selected = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            testID={o.testID}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            onPress={() => onChange(o.value)}
+            style={({ pressed }) => [
+              styles.segmentItem,
+              fill && { flex: 1 },
+              {
+                minHeight: t.touch - 8,
+                borderRadius: t.radius - 4,
+                backgroundColor: selected ? t.accent : 'transparent',
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}>
+            <Txt variant="label" color={selected ? t.onAccent : t.text}>
+              {o.label}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 // ---------- Checkbox ----------
 
 export function Checkbox({
@@ -332,17 +378,22 @@ export function Screen({
   scroll = true,
   edges = ['top', 'left', 'right'],
   contentStyle,
+  footer,
 }: {
   children: ReactNode;
   scroll?: boolean;
   edges?: Edge[];
+  /** Stays in view under the scrolling content: the form's main button. */
+  footer?: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
   const { ref, keyboardHeight, reveal, onScroll } = useKeyboardAwareScroll();
   const inner = [styles.content, contentStyle];
   return (
-    <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: t.bg }}>
+    <SafeAreaView
+      edges={footer ? edges.filter((e) => e !== 'bottom') : edges}
+      style={{ flex: 1, backgroundColor: t.bg }}>
       {scroll ? (
         <KeyboardReveal.Provider value={reveal}>
           <ScrollView
@@ -360,6 +411,13 @@ export function Screen({
       ) : (
         <View style={[{ flex: 1 }, inner]}>{children}</View>
       )}
+      {footer ? (
+        <SafeAreaView
+          edges={['bottom']}
+          style={{ backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.line }}>
+          <View style={[inner, styles.footer]}>{footer}</View>
+        </SafeAreaView>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -464,12 +522,19 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1.5,
   },
+  segment: { flexDirection: 'row', padding: 4, gap: 4 },
+  segmentItem: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+  },
   input: {
     borderWidth: 1.5,
     paddingHorizontal: space.lg,
     fontFamily: fonts.regular,
   },
   content: { padding: space.lg, gap: space.lg, width: '100%', maxWidth: 1100, alignSelf: 'center' },
+  footer: { paddingVertical: space.md, gap: space.sm },
   card: { padding: space.lg, gap: space.sm, borderWidth: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
   empty: { padding: space.xxl, alignItems: 'center', justifyContent: 'center', gap: space.md },

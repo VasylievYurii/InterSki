@@ -1,6 +1,7 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Fragment, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import {
   ClientLanguagePicker,
@@ -14,9 +15,21 @@ import { ContactPhone } from '@/components/contact-phone';
 import { LessonAudit } from '@/components/lesson-audit';
 import { loadByDay, MonthCalendar } from '@/components/month-calendar';
 import { DuplicateClient, useDuplicates } from '@/components/duplicate-client';
+import { Avatar } from '@/components/person-card';
 import { PhoneField } from '@/components/phone-field';
 import { WhatsAppFields } from '@/components/whatsapp-fields';
-import { Button, Card, Chip, Empty, ErrorText, Field, Row, Screen, Txt } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Chip,
+  Empty,
+  ErrorText,
+  Field,
+  Row,
+  Screen,
+  Segment,
+  Txt,
+} from '@/components/ui';
 import { suggestedPrice } from '@/constants/pricing';
 import { useI18n } from '@/i18n';
 import {
@@ -65,22 +78,24 @@ import {
   lessonInstructorIds,
   lessonName,
   isValidEmail,
-  langCode,
   type Client,
   type Discipline,
   type Lesson,
   type LessonField,
   type LessonGuest,
   type LessonInput,
+  type SkiLevel,
   type TeachLang,
   type UserProfile,
 } from '@/lib/types';
-import { space, useTheme } from '@/theme';
+import { fonts, space, useTheme } from '@/theme';
 
 const DURATIONS = [60, 120, 180];
 /** A series is booked within two weeks of its first day. */
 const SERIES_WINDOW = 14;
 const MAX_SERIES = 7;
+/** Free instructors shown before "Show more". */
+const SHORT_LIST = 6;
 
 const consecutive = (from: string, n: number) =>
   Array.from({ length: n }, (_, i) => addDays(from, i));
@@ -243,6 +258,9 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
 
   // A greyed-out instructor who was tapped: remind them, or choose them anyway.
   const [remindId, setRemindId] = useState<string | null>(null);
+
+  // The whole list of free instructors, not just the first few.
+  const [allShown, setAllShown] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -520,35 +538,99 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
     }
   };
 
-  const instructorChip = (i: UserProfile) => {
-    const langs = i.teachLangs?.length ? ` · ${i.teachLangs.map(langCode).join(', ')}` : '';
-    const lead =
-      instructorIds.length > 1 && i.id === instructorIds[0] ? ` · ${t('book_lead')}` : '';
+  const instructorRow = (i: UserProfile) => {
+    const lead = instructorIds.length > 1 && i.id === instructorIds[0];
     return (
-      <Chip
-        key={i.id}
-        dim={isNotSet(i)}
-        label={`${fullName(i)}${langs}${lead}`}
-        selected={instructorIds.includes(i.id)}
-        onPress={() => {
-          if (isNotSet(i) && !instructorIds.includes(i.id)) {
-            setRemindId(i.id === remindId ? null : i.id);
-            return;
-          }
-          setRemindId(null);
-          toggleInstructor(i.id);
-        }}
-        testID={`instructor-${i.id}`}
-      />
+      <Fragment key={i.id}>
+        <PersonRow
+          person={i}
+          tone="instructor"
+          dim={isNotSet(i)}
+          title={lead ? `${fullName(i)} · ${t('book_lead')}` : fullName(i)}
+          text={(i.teachLangs ?? []).map((l) => t(`teach_${l}`)).join(', ')}
+          selected={instructorIds.includes(i.id)}
+          onPress={() => {
+            if (isNotSet(i) && !instructorIds.includes(i.id)) {
+              setRemindId(i.id === remindId ? null : i.id);
+              return;
+            }
+            setRemindId(null);
+            toggleInstructor(i.id);
+          }}
+          testID={`instructor-${i.id}`}
+        />
+        {/* Right under the name that was tapped: below the list it would be out of sight. */}
+        {remind?.id === i.id ? (
+          <Card>
+            <Txt variant="label">{t('work_bookRemind', { name: fullName(i) })}</Txt>
+            <View style={{ alignItems: 'flex-start' }}>
+              <ContactPhone phone={i.phone ?? ''} whatsapp={whatsappOf(i)} kind="link" />
+            </View>
+            <Button
+              title={t('work_bookAnyway')}
+              kind="secondary"
+              onPress={() => {
+                setRemindId(null);
+                toggleInstructor(i.id);
+              }}
+            />
+          </Card>
+        ) : null}
+      </Fragment>
     );
   };
+  // A long list starts folded; whoever is chosen always shows.
+  const inView = (list: UserProfile[], room: number) =>
+    allShown || offered.length <= SHORT_LIST + 1
+      ? list
+      : list.filter((i, n) => n < room || instructorIds.includes(i.id));
+  const speakingShown = inView(speaking, SHORT_LIST);
+  const othersShown = inView(others, Math.max(0, SHORT_LIST - speaking.length));
+  const hidden = offered.length - speakingShown.length - othersShown.length;
+
+  const timeText =
+    startMin === null
+      ? null
+      : `${series ? t('calendar_lessons', { n: dates.length }) : dayLabel(date)}, ${fmtRange(startMin, durationMin)}`;
+  const clientReady = !!client || (!!newClientValid && !duplicates.undecided);
+  // What the greyed-out button is waiting for, or what it will book.
+  const summary =
+    timeText === null
+      ? t('book_pickTimeFirst')
+      : !clientReady && !editing
+        ? t('book_needClient')
+        : [timeText, names(pickedList) || t('schedule_noInstructor')].join(' · ');
+  const listPrice = suggestedPrice(participants, durationMin);
 
   return (
-    <Screen edges={['left', 'right', 'bottom']}>
+    <Screen
+      edges={['left', 'right', 'bottom']}
+      contentStyle={{ maxWidth: 720 }}
+      footer={
+        <>
+          <ErrorText text={error} />
+          {duplicates.undecided && !busy ? <ErrorText text={t('dup_choose')} /> : null}
+          <Row style={{ flexWrap: 'nowrap', justifyContent: 'space-between', gap: space.md }}>
+            <View style={{ flexShrink: 1 }}>
+              <Txt variant="heading">{(Number(price) || 0) * dates.length} lei</Txt>
+              <Txt variant="caption" muted numberOfLines={2}>
+                {summary}
+              </Txt>
+            </View>
+            <Button
+              title={editing ? t('edit_save') : series ? t('book_saveSeries', { n: dates.length }) : t('book_save')}
+              onPress={save}
+              loading={busy}
+              disabled={!canSave}
+              testID="book-save"
+            />
+          </Row>
+        </>
+      }>
       {editing ? <Stack.Screen options={{ title: t('edit_title') }} /> : null}
       {lesson?.status === 'cancelled' ? <ErrorText text={t('edit_isCancelled')} /> : null}
-      <Txt variant="heading">{t('book_step1')}</Txt>
-      <View style={{ width: '100%', maxWidth: 640 }}>
+      <View style={{ gap: space.md }}>
+        <Step n={1} done={startMin !== null} title={t('book_step1')} text={timeText} />
         <MonthCalendar
           value={date}
           onChange={pickDay}
@@ -561,283 +643,320 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
           }
         />
       </View>
-      <Txt variant="label" style={{ textTransform: 'capitalize' }}>
-        {fmtDayLong(date, locale)}
-      </Txt>
-      <Row>
-        {slotStarts(settings).map((s) => (
-          <Chip key={s} label={fmtTime(s)} selected={s === startMin} onPress={() => { setStartMin(s); resetInstructor(); }} />
-        ))}
-      </Row>
-      <Row>
-        {durations.map((d) => (
-          <Chip key={d} label={t('hours', { n: d / 60 })} selected={d === durationMin} onPress={() => pickDuration(d)} />
-        ))}
-      </Row>
-      {editing ? null : (
-        <>
-          <Txt variant="label">{t('book_days')}</Txt>
-          <Row>
-            {Array.from({ length: MAX_SERIES }, (_, i) => i + 1).map((n) => (
+      <Card style={{ gap: space.md }}>
+        <Txt variant="label" style={{ textTransform: 'capitalize' }}>
+          {fmtDayLong(date, locale)}
+        </Txt>
+        <Row>
+          {slotStarts(settings).map((s) => (
+            <Chip key={s} label={fmtTime(s)} selected={s === startMin} onPress={() => { setStartMin(s); resetInstructor(); }} />
+          ))}
+        </Row>
+        <Row>
+          {durations.map((d) => (
+            <Chip key={d} label={t('hours', { n: d / 60 })} selected={d === durationMin} onPress={() => pickDuration(d)} />
+          ))}
+        </Row>
+        {editing ? null : (
+          <>
+            <Txt variant="label">{t('book_days')}</Txt>
+            <Row style={{ flexWrap: 'nowrap', gap: 6 }}>
+              {Array.from({ length: MAX_SERIES }, (_, i) => i + 1).map((n) => (
+                <Chip
+                  key={n}
+                  label={String(n)}
+                  selected={n === dates.length}
+                  onPress={() => { setDates(consecutive(date, n)); setDayTimes({}); resetInstructor(); }}
+                  style={styles.person}
+                  testID={`series-days-${n}`}
+                />
+              ))}
+            </Row>
+            {series ? (
+              <>
+                <Txt variant="caption" muted>
+                  {t('book_daysHint')}
+                </Txt>
+                <Row>
+                  {consecutive(date, SERIES_WINDOW).map((d) => (
+                    <Chip
+                      key={d}
+                      label={dayTimes[d] !== undefined ? `${dayLabel(d)} · ${fmtTime(dayTimes[d])}` : dayLabel(d)}
+                      selected={dates.includes(d)}
+                      onPress={() => toggleDay(d)}
+                    />
+                  ))}
+                </Row>
+                <DayTimes
+                  dates={dates}
+                  dayTimes={dayTimes}
+                  slots={slotStarts(settings).filter((s) => s + durationMin <= settings.dayEndMin)}
+                  baseStart={startMin}
+                  editing={dayTimeFor}
+                  setEditing={setDayTimeFor}
+                  onSet={(d, s) => setDayTime(d, s)}
+                />
+              </>
+            ) : null}
+          </>
+        )}
+      </Card>
+
+      <Card style={{ gap: space.md }}>
+        <Step
+          n={2}
+          done={clientReady}
+          title={client ? fullName(client) : t('book_step2')}
+          text={
+            client
+              ? [client.phone, phoneCountry(client.phone, appLang), client.email].filter(Boolean).join(' · ')
+              : null
+          }
+          onChange={client ? () => chooseClient(null) : undefined}
+        />
+        {client ? (
+          <ClientProfileInfo level={client.level} ageGroup={client.ageGroup} notes={client.notes} />
+        ) : (
+          <>
+            {lesson?.clientName ? (
+              <Txt variant="caption" muted>
+                {t('edit_keepClient', { name: lesson.clientName })}
+              </Txt>
+            ) : null}
+            <Field label={t('book_searchClient')} value={search} onChangeText={setSearch} testID="client-search" />
+            {matches.map((c) => (
+              <PersonRow
+                key={c.id}
+                person={c}
+                level={c.level}
+                title={fullName(c)}
+                text={c.phone}
+                onPress={() => chooseClient(c)}
+                testID={`client-${c.id}`}
+              />
+            ))}
+            <Txt variant="caption" muted>
+              {t('book_orNewClient')}
+            </Txt>
+            <Row style={{ alignItems: 'flex-start' }}>
+              <Field label={t('firstName')} value={newClient.firstName} onChangeText={(v) => setNewClient({ ...newClient, firstName: v })} />
+              <Field label={t('lastName')} value={newClient.lastName} onChangeText={(v) => setNewClient({ ...newClient, lastName: v })} />
+              <PhoneField value={newClient.phone} onChangeText={(v) => setNewClient({ ...newClient, phone: v })} showCountry />
+              <Field
+                label={t('clients_emailOptional')}
+                value={newClient.email}
+                autoCapitalize="none"
+                autoComplete="email"
+                keyboardType="email-address"
+                onChangeText={(v) => setNewClient({ ...newClient, email: v })}
+              />
+            </Row>
+            {/* While saving, the new card itself already shows up in the list. */}
+            {busy ? null : <DuplicateClient {...duplicates} onSame={chooseClient} />}
+            <WhatsAppFields
+              onWhatsApp={newOnWhatsApp}
+              setOnWhatsApp={setNewOnWhatsApp}
+              whatsapp={newClient.whatsapp}
+              setWhatsapp={(v) => setNewClient({ ...newClient, whatsapp: v })}
+            />
+            {newWhatsApp === null ? <ErrorText text={t('phone_invalid')} /> : null}
+            {isValidEmail(newClient.email) ? null : <ErrorText text={t('clients_invalidEmail')} />}
+            <ClientProfilePicker value={newProfile} onChange={setNewProfile} />
+          </>
+        )}
+
+        <Field
+          label={t('book_guest')}
+          value={guestName}
+          onChangeText={setGuestName}
+          testID="guest-name"
+        />
+        <Txt variant="caption" muted>
+          {t('book_guestHint')}
+        </Txt>
+        {hasGuest ? (
+          <ClientProfilePicker
+            value={guestProfile}
+            onChange={setGuestProfile}
+            name={guestName.trim()}
+          />
+        ) : null}
+
+        <ClientLanguagePicker
+          value={lang}
+          onChange={hasGuest ? setGuestLang : setPickedLang}
+          common={taughtLangs}
+          name={hasGuest ? guestName.trim() : undefined}
+        />
+
+      </Card>
+
+      <Card style={{ gap: space.md }}>
+        <Step n={3} done={startMin !== null && clientReady} title={t('book_step3')} />
+        <Segment
+          options={[
+            { value: 'ski', label: t('ski') },
+            { value: 'snowboard', label: t('snowboard') },
+          ]}
+          value={discipline}
+          onChange={setDiscipline}
+          fill
+        />
+        <View style={{ gap: space.sm }}>
+          <Txt variant="caption" muted>
+            {t(participants === 1 ? 'book_peoplePrivate' : 'book_people')}
+          </Txt>
+          <Row style={{ flexWrap: 'nowrap' }}>
+            {[1, 2, 3, 4, 5, 6].map((n) => (
               <Chip
                 key={n}
                 label={String(n)}
-                selected={n === dates.length}
-                onPress={() => { setDates(consecutive(date, n)); setDayTimes({}); resetInstructor(); }}
-                testID={`series-days-${n}`}
+                selected={n === participants}
+                onPress={() => { setParticipants(n); setPriceText(null); }}
+                style={styles.person}
+                testID={`people-${n}`}
               />
             ))}
           </Row>
-          {series ? (
-            <>
-              <Txt variant="caption" muted>
-                {t('book_daysHint')}
-              </Txt>
-              <Row>
-                {consecutive(date, SERIES_WINDOW).map((d) => (
-                  <Chip
-                    key={d}
-                    label={dayTimes[d] !== undefined ? `${dayLabel(d)} · ${fmtTime(dayTimes[d])}` : dayLabel(d)}
-                    selected={dates.includes(d)}
-                    onPress={() => toggleDay(d)}
-                  />
-                ))}
-              </Row>
-              <DayTimes
-                dates={dates}
-                dayTimes={dayTimes}
-                slots={slotStarts(settings).filter((s) => s + durationMin <= settings.dayEndMin)}
-                baseStart={startMin}
-                editing={dayTimeFor}
-                setEditing={setDayTimeFor}
-                onSet={(d, s) => setDayTime(d, s)}
-              />
-            </>
-          ) : null}
-        </>
-      )}
-
-      <Txt variant="heading">{t('book_step2')}</Txt>
-      {client ? (
-        <Card>
-          <Txt variant="label">{fullName(client)}</Txt>
-          <Txt muted>{[client.phone, phoneCountry(client.phone, appLang), client.email].filter(Boolean).join(' · ')}</Txt>
-          <ClientProfileInfo level={client.level} ageGroup={client.ageGroup} notes={client.notes} />
-          <Button title={t('change')} kind="ghost" onPress={() => chooseClient(null)} />
-        </Card>
-      ) : (
-        <>
-          {lesson?.clientName ? (
-            <Txt variant="caption" muted>
-              {t('edit_keepClient', { name: lesson.clientName })}
-            </Txt>
-          ) : null}
-          <Field label={t('book_searchClient')} value={search} onChangeText={setSearch} />
-          {matches.map((c) => (
-            <Chip key={c.id} label={`${fullName(c)} · ${c.phone}`} onPress={() => chooseClient(c)} />
-          ))}
-          <Txt variant="caption" muted>
-            {t('book_orNewClient')}
-          </Txt>
-          <Row style={{ alignItems: 'flex-start' }}>
-            <Field label={t('firstName')} value={newClient.firstName} onChangeText={(v) => setNewClient({ ...newClient, firstName: v })} />
-            <Field label={t('lastName')} value={newClient.lastName} onChangeText={(v) => setNewClient({ ...newClient, lastName: v })} />
-            <PhoneField value={newClient.phone} onChangeText={(v) => setNewClient({ ...newClient, phone: v })} showCountry />
+        </View>
+        <Row style={{ flexWrap: 'nowrap', gap: space.md, alignItems: 'flex-end' }}>
+          <View style={{ width: 150 }}>
             <Field
-              label={t('clients_emailOptional')}
-              value={newClient.email}
-              autoCapitalize="none"
-              autoComplete="email"
-              keyboardType="email-address"
-              onChangeText={(v) => setNewClient({ ...newClient, email: v })}
+              label={t(series ? 'book_priceLesson' : 'book_priceShort')}
+              value={price}
+              keyboardType="numeric"
+              onChangeText={setPriceText}
+              style={{ fontFamily: fonts.bold, fontSize: 19 }}
+              testID="price"
             />
-          </Row>
-          {/* While saving, the new card itself already shows up in the list. */}
-          {busy ? null : <DuplicateClient {...duplicates} onSame={chooseClient} />}
-          <WhatsAppFields
-            onWhatsApp={newOnWhatsApp}
-            setOnWhatsApp={setNewOnWhatsApp}
-            whatsapp={newClient.whatsapp}
-            setWhatsapp={(v) => setNewClient({ ...newClient, whatsapp: v })}
-          />
-          {newWhatsApp === null ? <ErrorText text={t('phone_invalid')} /> : null}
-          {isValidEmail(newClient.email) ? null : <ErrorText text={t('clients_invalidEmail')} />}
-          <ClientProfilePicker value={newProfile} onChange={setNewProfile} />
-        </>
-      )}
-
-      <Field
-        label={t('book_guest')}
-        value={guestName}
-        onChangeText={setGuestName}
-        testID="guest-name"
-      />
-      <Txt variant="caption" muted>
-        {t('book_guestHint')}
-      </Txt>
-      {hasGuest ? (
-        <ClientProfilePicker
-          value={guestProfile}
-          onChange={setGuestProfile}
-          name={guestName.trim()}
-        />
-      ) : null}
-
-      <ClientLanguagePicker
-        value={lang}
-        onChange={hasGuest ? setGuestLang : setPickedLang}
-        common={taughtLangs}
-        name={hasGuest ? guestName.trim() : undefined}
-      />
-
-      <Txt variant="heading">{t('book_step3')}</Txt>
-      <Row>
-        <Chip label={t('ski')} selected={discipline === 'ski'} onPress={() => setDiscipline('ski')} />
-        <Chip label={t('snowboard')} selected={discipline === 'snowboard'} onPress={() => setDiscipline('snowboard')} />
-      </Row>
-      <Row>
-        {[1, 2, 3, 4, 5, 6].map((n) => (
-          <Chip
-            key={n}
-            label={n === 1 ? t('book_private') : t('people', { n })}
-            selected={n === participants}
-            onPress={() => { setParticipants(n); setPriceText(null); }}
-          />
-        ))}
-      </Row>
-      <Field
-        label={series ? t('book_pricePerLesson') : t('book_price')}
-        value={price}
-        keyboardType="numeric"
-        onChangeText={setPriceText}
-      />
-      {lesson &&
-      durationMin !== lesson.durationMin &&
-      Number(price) !== suggestedPrice(participants, durationMin) ? (
-        <Txt variant="caption" muted>
-          {t('book_listPrice', { sum: suggestedPrice(participants, durationMin) })}
-        </Txt>
-      ) : null}
-      {series && Number(price) > 0 ? (
-        <Txt variant="caption" muted>
-          {t('book_total', { n: dates.length, sum: Number(price) * dates.length })}
-        </Txt>
-      ) : null}
-
-      <Txt variant="heading">{t('book_step4')}</Txt>
-      {startMin === null ? (
-        <Txt muted>{t('book_pickTimeFirst')}</Txt>
-      ) : free.length === 0 ? (
-        <Txt muted>
-          {onlyId && picked
-            ? t('book_instructorNotFree', { name: fullName(picked) })
-            : series
-              ? t('book_noFreeSeries')
-              : t('book_noFreeInstructors')}
-        </Txt>
-      ) : (
-        <>
-          {lang ? (
-            <Txt variant="label">
-              {t(speaking.length ? 'book_langMatch' : 'book_langNone', {
-                name: t(`teach_${lang}`),
-              })}
-            </Txt>
-          ) : null}
-          {speaking.length ? <Row>{speaking.map(instructorChip)}</Row> : null}
-          {speaking.length && others.length ? (
-            <Txt variant="label">{t('book_langOther')}</Txt>
-          ) : null}
-          {others.length ? <Row>{others.map(instructorChip)}</Row> : null}
-          {free.length > 1 ? (
-            <Txt variant="caption" muted>
-              {instructorIds.length > 1
-                ? t('book_instructorsPicked', { n: instructorIds.length })
-                : t('book_severalHint')}
-            </Txt>
-          ) : null}
-        </>
-      )}
-      {notSet.length ? (
-        <Txt variant="caption" muted>
-          {t('work_bookNotSet')}
-        </Txt>
-      ) : null}
-      {remind ? (
-        <Card>
-          <Txt variant="label">{t('work_bookRemind', { name: fullName(remind) })}</Txt>
-          <View style={{ alignItems: 'flex-start' }}>
-            <ContactPhone phone={remind.phone ?? ''} whatsapp={whatsappOf(remind)} kind="link" />
           </View>
-          <Button
-            title={t('work_bookAnyway')}
-            kind="secondary"
-            onPress={() => {
-              setRemindId(null);
-              toggleInstructor(remind.id);
-            }}
-          />
-        </Card>
-      ) : null}
-      <ErrorText text={schedules.error} />
-      {offNow.map((i) => (
-        <ErrorText key={i.id} text={t('work_bookOff', { name: fullName(i) })} />
-      ))}
-      {!onlyId
-        ? pickedBusy.map((b) => (
-            <ErrorText
-              key={b.instructor.id}
-              text={
-                isActive(b.instructor)
-                  ? t('book_pickedBusy', {
-                      name: fullName(b.instructor),
-                      days: b.days.map(dayLabel).join(', '),
-                    })
-                  : t('book_pickedInactive', { name: fullName(b.instructor) })
-              }
-            />
-          ))
-        : null}
-      {/* They aren't among the free ones above, so this is where they are taken off. */}
-      {!onlyId && pickedBusy.length ? (
-        <Row>
-          {pickedBusy.map(({ instructor: i }) => (
-            <Chip
-              key={i.id}
-              label={`${fullName(i)}  ✕`}
-              selected
-              onPress={() => toggleInstructor(i.id)}
-              testID={`remove-instructor-${i.id}`}
-            />
-          ))}
+          {Number(price) === listPrice ? (
+            <Txt variant="caption" muted style={{ flex: 1, paddingBottom: space.sm }}>
+              {t('book_fromList')}
+            </Txt>
+          ) : null}
         </Row>
-      ) : null}
-      {onlyId ? (
-        <Button
-          title={t('book_allInstructors')}
-          kind="ghost"
-          onPress={() => setOnlyId(undefined)}
-        />
-      ) : null}
-      {suggestions && startMin !== null ? (
-        <Suggestions
-          s={suggestions}
-          startMin={startMin}
-          durationMin={durationMin}
-          onTime={(s) => { setStartMin(s); setDayTimes({}); resetInstructor(); }}
-          onDates={applyDates}
-          onShift={(d, s, i) => setDayTime(d, s, i)}
-        />
-      ) : null}
+        {lesson &&
+        durationMin !== lesson.durationMin &&
+        Number(price) !== listPrice ? (
+          <Txt variant="caption" muted>
+            {t('book_listPrice', { sum: listPrice })}
+          </Txt>
+        ) : null}
+        {series && Number(price) > 0 ? (
+          <Txt variant="caption" muted>
+            {t('book_total', { n: dates.length, sum: Number(price) * dates.length })}
+          </Txt>
+        ) : null}
 
-      <ErrorText text={error} />
-      {duplicates.undecided && !busy ? <ErrorText text={t('dup_choose')} /> : null}
-      <Button
-        title={editing ? t('edit_save') : series ? t('book_saveSeries', { n: dates.length }) : t('book_save')}
-        onPress={save}
-        loading={busy}
-        disabled={!canSave}
-      />
+      </Card>
+
+      <Card style={{ gap: space.md }}>
+        <Step
+          n={4}
+          done={pickedList.length > 0 && !pickedBusy.length}
+          title={t('book_step4')}
+          text={names(pickedList)}
+        />
+        {startMin === null ? (
+          <Txt muted>{t('book_pickTimeFirst')}</Txt>
+        ) : free.length === 0 ? (
+          <Txt muted>
+            {onlyId && picked
+              ? t('book_instructorNotFree', { name: fullName(picked) })
+              : series
+                ? t('book_noFreeSeries')
+                : t('book_noFreeInstructors')}
+          </Txt>
+        ) : (
+          <>
+            {lang ? (
+              <Txt variant="label">
+                {t(speaking.length ? 'book_langMatch' : 'book_langNone', {
+                  name: t(`teach_${lang}`),
+                })}
+              </Txt>
+            ) : null}
+            {speakingShown.map(instructorRow)}
+            {speaking.length && othersShown.length ? (
+              <Txt variant="label">{t('book_langOther')}</Txt>
+            ) : null}
+            {othersShown.map(instructorRow)}
+            {hidden > 0 ? (
+              <Button
+                title={t('book_moreInstructors', { n: hidden })}
+                kind="ghost"
+                onPress={() => setAllShown(true)}
+                testID="more-instructors"
+              />
+            ) : null}
+            {free.length > 1 ? (
+              <Txt variant="caption" muted>
+                {instructorIds.length > 1
+                  ? t('book_instructorsPicked', { n: instructorIds.length })
+                  : t('book_severalHint')}
+              </Txt>
+            ) : null}
+          </>
+        )}
+        {notSet.length ? (
+          <Txt variant="caption" muted>
+            {t('work_bookNotSet')}
+          </Txt>
+        ) : null}
+        <ErrorText text={schedules.error} />
+        {offNow.map((i) => (
+          <ErrorText key={i.id} text={t('work_bookOff', { name: fullName(i) })} />
+        ))}
+        {!onlyId
+          ? pickedBusy.map((b) => (
+              <ErrorText
+                key={b.instructor.id}
+                text={
+                  isActive(b.instructor)
+                    ? t('book_pickedBusy', {
+                        name: fullName(b.instructor),
+                        days: b.days.map(dayLabel).join(', '),
+                      })
+                    : t('book_pickedInactive', { name: fullName(b.instructor) })
+                }
+              />
+            ))
+          : null}
+        {/* They aren't among the free ones above, so this is where they are taken off. */}
+        {!onlyId && pickedBusy.length ? (
+          <Row>
+            {pickedBusy.map(({ instructor: i }) => (
+              <Chip
+                key={i.id}
+                label={`${fullName(i)}  ✕`}
+                selected
+                onPress={() => toggleInstructor(i.id)}
+                testID={`remove-instructor-${i.id}`}
+              />
+            ))}
+          </Row>
+        ) : null}
+        {onlyId ? (
+          <Button
+            title={t('book_allInstructors')}
+            kind="ghost"
+            onPress={() => setOnlyId(undefined)}
+          />
+        ) : null}
+        {suggestions && startMin !== null ? (
+          <Suggestions
+            s={suggestions}
+            startMin={startMin}
+            durationMin={durationMin}
+            onTime={(s) => { setStartMin(s); setDayTimes({}); resetInstructor(); }}
+            onDates={applyDates}
+            onShift={(d, s, i) => setDayTime(d, s, i)}
+          />
+        ) : null}
+
+      </Card>
+
       {lesson && lesson.status !== 'cancelled' ? (
         <ConfirmButton
           title={t('edit_cancelLesson')}
@@ -867,6 +986,137 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
     </Screen>
   );
 }
+
+/** Head of a step: its number, a green tick once it is filled in, and what was chosen. */
+function Step({
+  n,
+  done,
+  title,
+  text,
+  onChange,
+}: {
+  n: number;
+  done: boolean;
+  title: string;
+  text?: string | null;
+  /** "Change" on the right, for a step folded into its answer. */
+  onChange?: () => void;
+}) {
+  const th = useTheme();
+  const { t } = useI18n();
+  return (
+    <View style={styles.step}>
+      <View style={[styles.stepSign, { backgroundColor: done ? th.success : th.primary }]}>
+        {done ? (
+          <Ionicons name="checkmark" size={18} color={th.onPrimary} />
+        ) : (
+          <Txt variant="label" color={th.accent}>
+            {n}
+          </Txt>
+        )}
+      </View>
+      <View style={{ flex: 1 }}>
+        <Txt variant="heading">{title}</Txt>
+        {text ? (
+          <Txt variant="caption" muted>
+            {text}
+          </Txt>
+        ) : null}
+      </View>
+      {onChange ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onChange}
+          hitSlop={14}
+          testID="change-client"
+          style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
+          <Txt variant="label" style={{ textDecorationLine: 'underline' }}>
+            {t('change')}
+          </Txt>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** A person to tap in a list. With `selected` given, a round tick box on the right. */
+function PersonRow({
+  person,
+  level,
+  tone,
+  title,
+  text,
+  selected,
+  dim,
+  onPress,
+  testID,
+}: {
+  person: { firstName: string; lastName: string };
+  level?: SkiLevel | null;
+  tone?: 'client' | 'instructor';
+  title: string;
+  text: string;
+  selected?: boolean;
+  /** Greyed out, but still tappable. */
+  dim?: boolean;
+  onPress: () => void;
+  testID?: string;
+}) {
+  const th = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.personRow,
+        {
+          borderRadius: th.radius,
+          borderColor: selected ? th.primary : th.line,
+          backgroundColor: dim && !selected ? th.surfaceAlt : th.surface,
+          opacity: pressed ? 0.7 : dim && !selected ? 0.6 : 1,
+        },
+      ]}>
+      <Avatar person={person} level={level} tone={tone} scale={0.8} />
+      <View style={{ flex: 1 }}>
+        <Txt variant="label">{title}</Txt>
+        {text ? (
+          <Txt variant="caption" muted>
+            {text}
+          </Txt>
+        ) : null}
+      </View>
+      {selected === undefined ? null : (
+        <Ionicons
+          name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+          size={26}
+          color={selected ? th.primary : th.textMuted}
+        />
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  step: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  stepSign: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  person: { flex: 1, paddingHorizontal: 0, alignItems: 'center', borderRadius: 12 },
+  personRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderWidth: 1.5,
+  },
+});
 
 /**
  * Nobody is free at the chosen time on all chosen days: what else reception can
