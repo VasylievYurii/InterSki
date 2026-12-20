@@ -132,7 +132,8 @@ function ClientForm({
             action={t('save')}
             onPress={save}
             loading={busy}
-            disabled={!changed || !form.valid}
+            // The upcoming lessons get the new details too, so all of them must be known.
+            disabled={!changed || !form.valid || lessons.partial}
             testID="client-save"
           />
         </>

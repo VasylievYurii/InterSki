@@ -10,7 +10,7 @@ import { Card, Empty, ErrorText, Loading, Screen, Txt } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { useClient, useClientLessons } from '@/lib/hooks';
 import { phoneCountry, whatsappOf } from '@/lib/phone';
-import { fmtRange, fromISODate, todayISO } from '@/lib/time';
+import { fmtRange, fromISODate, nowMin, todayISO } from '@/lib/time';
 import { fullName, type Client, type Lesson } from '@/lib/types';
 import { fonts, space, useTheme } from '@/theme';
 
@@ -103,7 +103,9 @@ function Lessons({ clientId }: { clientId: string }) {
   const lessons = useClientLessons(clientId);
   const [all, setAll] = useState(false);
   const today = todayISO();
-  const isAhead = (l: Lesson) => l.date >= today && l.status !== 'cancelled';
+  const isAhead = (l: Lesson) =>
+    l.status !== 'cancelled' &&
+    (l.date > today || (l.date === today && l.startMin + l.durationMin > nowMin()));
   const ahead = lessons.data.filter(isAhead).reverse();
   const rest = lessons.data.filter((l) => !isAhead(l));
   const sorted = [...ahead, ...rest];

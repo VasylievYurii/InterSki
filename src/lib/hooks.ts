@@ -134,7 +134,7 @@ export function useClient(id: string | undefined) {
 /** Staff: every lesson of one client, newest first. */
 export function useClientLessons(clientId: string | undefined) {
   const q = clientId ? query(collection(db, 'lessons'), where('clientId', '==', clientId)) : null;
-  const live = useLiveQuery<Lesson>(q, `client:${clientId}`);
+  const live = useLiveQuery<Lesson>(q, `client:${clientId}`, true);
   return { ...live, data: useMemo(() => [...live.data].sort(byStart).reverse(), [live.data]) };
 }
 
@@ -169,7 +169,8 @@ export function useLessonsTouchedSince(from: string) {
     () => [...new Map([...a.data, ...b.data].map((l) => [l.id, l])).values()],
     [a.data, b.data],
   );
-  return { data, loading: a.loading || b.loading, error: a.error ?? b.error };
+  const partial = a.partial || b.partial;
+  return { data, loading: a.loading || b.loading, error: a.error ?? b.error, partial };
 }
 
 /** Staff: every lesson booked together as one series. */
@@ -221,14 +222,15 @@ export function useInstructorLessons(instructorId: string | undefined, from: str
         ...range,
       )
     : null;
-  const a = useLiveQuery<Lesson>(lead, `mine:${instructorId}:${from}:${to}`);
-  const b = useLiveQuery<Lesson>(shared, `shared:${instructorId}:${from}:${to}`);
+  const a = useLiveQuery<Lesson>(lead, `mine:${instructorId}:${from}:${to}`, true);
+  const b = useLiveQuery<Lesson>(shared, `shared:${instructorId}:${from}:${to}`, true);
   const data = useMemo(() => {
     const byId = new Map<string, Lesson>();
     for (const l of [...a.data, ...b.data]) byId.set(l.id, l);
     return [...byId.values()].sort(byStart);
   }, [a.data, b.data]);
-  return { data, loading: a.loading || b.loading, error: a.error ?? b.error };
+  const partial = a.partial || b.partial;
+  return { data, loading: a.loading || b.loading, error: a.error ?? b.error, partial };
 }
 
 /** `everyone` also has deleted people: for names and pay of past lessons, never to pick from. */
@@ -375,5 +377,6 @@ export function useScheduleRequestsSince(from: string) {
     () => [...new Map([...a.data, ...b.data].map((r) => [r.id, r])).values()],
     [a.data, b.data],
   );
-  return { data, loading: a.loading || b.loading, error: a.error ?? b.error };
+  const partial = a.partial || b.partial;
+  return { data, loading: a.loading || b.loading, error: a.error ?? b.error, partial };
 }

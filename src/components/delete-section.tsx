@@ -24,7 +24,7 @@ export function DeleteSection({
   testID,
 }: {
   /** Their lessons, from today on at least. */
-  lessons: { data: Lesson[]; loading: boolean; error: string | null };
+  lessons: { data: Lesson[]; partial: boolean; error: string | null };
   title: string;
   question: string;
   yes: string;
@@ -57,8 +57,8 @@ export function DeleteSection({
         yes={yes}
         onConfirm={onDelete}
         loading={busy}
-        // Until the lessons are known there is no telling whether it is safe.
-        disabled={busy || lessons.loading || !!lessons.error}
+        // Until all the lessons are known there is no telling whether it is safe.
+        disabled={busy || lessons.partial || !!lessons.error}
         testID={testID}
       />
     </>
