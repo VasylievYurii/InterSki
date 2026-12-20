@@ -9,8 +9,8 @@ import { workText, type DayWork } from '@/lib/work-schedule';
 import { space, useTheme } from '@/theme';
 
 /** "9–12", or "9–17*" when there is a gap in between. */
-const shortHours = (work: DayWork) => {
-  if (!Array.isArray(work) || !work.length) return ' ';
+const shortHours = (work: DayWork | null) => {
+  if (!Array.isArray(work) || !work.length) return '';
   const h = (m: number) =>
     m % 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : String(m / 60);
   return `${h(work[0].from)}–${h(work[work.length - 1].to)}${work.length > 1 ? '*' : ''}`;
@@ -109,9 +109,12 @@ export function WorkCalendar({
                 <Txt variant="label" color={fg}>
                   {fromISODate(d).getDate()}
                 </Txt>
-                <Txt variant="caption" color={fg} numberOfLines={1} style={styles.hours}>
-                  {waiting(d) ? '…' : w ? shortHours(w) : ' '}
-                </Txt>
+                {/* No empty line: on a phone it would push the number up. */}
+                {waiting(d) || part ? (
+                  <Txt variant="caption" color={fg} numberOfLines={1} style={styles.hours}>
+                    {waiting(d) ? '…' : shortHours(w)}
+                  </Txt>
+                ) : null}
                 {lessons.has(d) ? (
                   <View
                     style={[
