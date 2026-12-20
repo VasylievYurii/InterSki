@@ -32,7 +32,6 @@ const PAGE = 50;
  */
 export function LessonHistory() {
   const { t } = useI18n();
-  const th = useTheme();
   const [open, setOpen] = useState(false);
   const today = todayISO();
   const [period, setPeriod] = useState<HistoryPeriod>('week');
@@ -96,33 +95,13 @@ export function LessonHistory() {
 
   return (
     <>
-      <View style={styles.bar}>
-        <Pressable
-          testID="history-filter"
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          onPress={() => setOpen(!open)}
-          style={({ pressed }) => [
-            styles.toggle,
-            {
-              backgroundColor: active ? th.accent : th.surface,
-              borderColor: active ? th.accent : th.line,
-              opacity: pressed ? 0.75 : 1,
-            },
-          ]}>
-          <Ionicons name="options-outline" size={20} color={th.text} />
-          <Txt variant="label">{t('events_filter')}</Txt>
-          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={th.text} />
-        </Pressable>
-        <View style={{ flex: 1 }}>
-          <Txt variant="label">{summary}</Txt>
-          {loading ? null : (
-            <Txt variant="caption" muted>
-              {t('events_count', { n: shown.length })}
-            </Txt>
-          )}
-        </View>
-      </View>
+      <FilterBar
+        open={open}
+        onToggle={() => setOpen(!open)}
+        active={active}
+        summary={summary}
+        count={loading ? null : shown.length}
+      />
       {open ? (
         <Card style={{ gap: space.md }}>
           <Row>
@@ -189,6 +168,61 @@ export function LessonHistory() {
   );
 }
 
+/**
+ * The one button the filters are folded behind, and next to it what the list shows now.
+ * Lime while something is filtered.
+ */
+export function FilterBar({
+  open,
+  onToggle,
+  active,
+  summary,
+  count,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  active: boolean;
+  summary: string;
+  /** null while loading. */
+  count: number | null;
+}) {
+  const { t } = useI18n();
+  const th = useTheme();
+  const fg = active ? th.onAccent : th.text;
+  return (
+    <View style={styles.bar}>
+      <Pressable
+        testID="history-filter"
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={onToggle}
+        style={({ pressed }) => [
+          styles.toggle,
+          {
+            minHeight: Math.max(48, th.touch - 8),
+            backgroundColor: active ? th.accent : th.surface,
+            borderColor: active ? th.accent : th.line,
+            opacity: pressed ? 0.75 : 1,
+          },
+        ]}>
+        <Ionicons name="options-outline" size={20} color={fg} />
+        <Txt variant="label" color={fg}>
+          {t('events_filter')}
+        </Txt>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={fg} />
+      </Pressable>
+      <View style={{ flex: 1 }}>
+        <Txt variant="label">{summary}</Txt>
+        {count === null ? null : (
+          <Txt variant="caption" muted>
+            {t('events_count', { n: count })}
+          </Txt>
+        )}
+      </View>
+    </View>
+  );
+}
+
 /** One line of chips that scrolls sideways, so the filters don't push the list down. */
 export function ChipStrip({ children }: { children: ReactNode }) {
   return (
@@ -209,7 +243,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    minHeight: 48,
     paddingHorizontal: space.lg,
     borderRadius: 999,
     borderWidth: 1.5,

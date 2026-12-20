@@ -647,11 +647,19 @@ function BookForm({ lesson }: { lesson?: Lesson }) {
         <Txt variant="label" style={{ textTransform: 'capitalize' }}>
           {fmtDayLong(date, locale)}
         </Txt>
-        <Row>
+        <View style={styles.times}>
           {slotStarts(settings).map((s) => (
-            <Chip key={s} label={fmtTime(s)} selected={s === startMin} onPress={() => { setStartMin(s); resetInstructor(); }} />
+            <View key={s} style={styles.time}>
+              <Chip
+                label={fmtTime(s)}
+                selected={s === startMin}
+                onPress={() => { setStartMin(s); resetInstructor(); }}
+                style={styles.timeChip}
+                testID={`start-${s}`}
+              />
+            </View>
           ))}
-        </Row>
+        </View>
         <Row>
           {durations.map((d) => (
             <Chip key={d} label={t('hours', { n: d / 60 })} selected={d === durationMin} onPress={() => pickDuration(d)} />
@@ -1107,6 +1115,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Four in a row on any width; the gaps are the cells' own padding.
+  times: { flexDirection: 'row', flexWrap: 'wrap', margin: -space.xs },
+  time: { width: '25%', padding: space.xs },
+  timeChip: { paddingHorizontal: 0, alignItems: 'center', borderRadius: 12 },
   person: { flex: 1, paddingHorizontal: 0, alignItems: 'center', borderRadius: 12 },
   personRow: {
     flexDirection: 'row',
