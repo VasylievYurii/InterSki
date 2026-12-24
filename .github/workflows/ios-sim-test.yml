@@ -15,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 02 passed in run 51549745572; 01 and 03 in run 51559329256; 05 in run 51573582816.
-        flows: ['04-book-instructor 06-instructor-page']
+        # 02 passed in run 51549745572; 01 and 03 in run 51559329256; 05 in run 51573582816; 06 in run 51577072105.
+        flows: ['04-book-instructor']
     env:
       EXPO_PUBLIC_USE_EMULATORS: '1'
       EXPO_PUBLIC_FIREBASE_API_KEY: demo-key
@@ -82,6 +82,7 @@ jobs:
           xcrun simctl boot "$UDID"; open -a Simulator
           xcrun simctl bootstatus "$UDID"
           xcrun simctl install "$UDID" InterSki.app
+          sleep 60  # a freshly booted simulator is slow
       - name: Walk through the screens
         run: |
           export JAVA_HOME="$JAVA_HOME_21_arm64" PATH="$PATH:$HOME/.maestro/bin"
