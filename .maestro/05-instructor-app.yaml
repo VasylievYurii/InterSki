@@ -1,0 +1,36 @@
+appId: ro.interski.app
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: {id: email}
+    timeout: 60000
+- tapOn: {id: email}
+- inputText: andrei@demo.test
+- tapOn: {id: password}
+- inputText: demo-password-123
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Not Now|Don.t Allow|.*open-settings.*|Settings"
+    timeout: 40000
+- tapOn: {text: "Not Now", optional: true}
+- tapOn: {text: "Don.t Allow", optional: true}
+
+- extendedWaitUntil:
+    visible: {id: open-messages}
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: shots/16-instructor-home
+- tapOn: {id: open-messages}
+- waitForAnimationToEnd
+- takeScreenshot: shots/17-messages
+- tapOn: {id: header-close}
+- tapOn: {id: open-settings}
+- waitForAnimationToEnd
+- takeScreenshot: shots/18-instructor-settings
+- tapOn: {id: header-close}
+- extendedWaitUntil:
+    notVisible: {id: sign-out}
+    timeout: 8000
+- assertVisible: {id: open-messages}

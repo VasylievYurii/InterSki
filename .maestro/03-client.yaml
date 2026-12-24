@@ -1,0 +1,34 @@
+appId: ro.interski.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: {id: open-settings}
+    timeout: 40000
+
+- tapOn: "Clients, tab.*|Clients"
+- tapOn: {id: add-client}
+- waitForAnimationToEnd
+- takeScreenshot: shots/08-new-client
+- tapOn: {id: header-close}
+- extendedWaitUntil:
+    notVisible: {id: client-add}
+    timeout: 8000
+
+- scrollUntilVisible:
+    element: "Maria Enache"
+- tapOn: "Maria Enache"
+- waitForAnimationToEnd
+- takeScreenshot: shots/09-client
+- tapOn: {id: client-edit}
+- waitForAnimationToEnd
+- takeScreenshot: shots/10-client-edit
+- tapOn: {id: header-close}
+- extendedWaitUntil:
+    notVisible: {id: client-save}
+    timeout: 8000
+- assertVisible: {id: client-edit}
+- tapOn: {id: header-close}
+- extendedWaitUntil:
+    notVisible: {id: client-edit}
+    timeout: 8000
+- assertVisible: {id: add-client}

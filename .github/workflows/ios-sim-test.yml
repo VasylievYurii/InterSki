@@ -1,0 +1,89 @@
+# Test branch only: builds the app for the iPhone simulator with made-up data and walks through the screens.
+name: iPhone simulator test
+on:
+  push:
+    branches: [ios-sim-test]
+permissions:
+  contents: read
+concurrency:
+  group: ios-sim-test
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 70
+    env:
+      EXPO_PUBLIC_USE_EMULATORS: '1'
+      EXPO_PUBLIC_FIREBASE_API_KEY: demo-key
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: demo-interski
+      EXPO_PUBLIC_FIREBASE_APP_ID: demo-app
+      EAS_BUILD_PLATFORM: ios
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Built app from an earlier run
+        id: app
+        uses: actions/cache/restore@v4
+        with:
+          path: InterSki.app
+          key: sim-app-${{ hashFiles('src/**', 'assets/**', 'app.json', 'app.config.js', 'package-lock.json') }}
+      - run: npm ci
+        if: steps.app.outputs.cache-hit != 'true'
+      - name: Build for the simulator
+        if: steps.app.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          npx expo prebuild -p ios
+          WS=$(ls -d ios/*.xcworkspace); SCHEME=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO > xcodebuild.log 2>&1 || { grep -E "error:" xcodebuild.log | head -40; tail -60 xcodebuild.log; exit 1; }
+          cp -R build/Build/Products/Release-iphonesimulator/*.app InterSki.app
+      - uses: actions/cache/save@v4
+        if: steps.app.outputs.cache-hit != 'true'
+        with:
+          path: InterSki.app
+          key: ${{ steps.app.outputs.cache-primary-key }}
+      - name: Demo database, simulator, Maestro
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_arm64"
+          UDID=$(xcrun simctl list devices available -j | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0)).devices;
+            const r = Object.keys(d).filter((k) => /iOS-26/.test(k) && d[k].some((x) => x.name === "iPhone 17")).sort().pop();
+            console.log(d[r].find((x) => x.name === "iPhone 17").udid); console.error(r);')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl boot "$UDID" && open -a Simulator &
+          npm ci --prefix functions > /dev/null &
+          (curl -fsSL "https://get.maestro.mobile.dev" | bash) > /dev/null &
+          cp firestore.rules firestore.indexes.json scripts/screenshots/
+          (cd scripts/screenshots && nohup npx -y firebase-tools@15 emulators:start --only firestore,auth --project demo-interski --config firebase.json > "$GITHUB_WORKSPACE/emulators.log" 2>&1 &)
+          wait
+          for i in $(seq 90); do curl -s localhost:8080 >/dev/null && curl -s localhost:9099 >/dev/null && break; sleep 2; done
+          DEMO_DAY=$(TZ=Europe/Bucharest date +%F) FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 node scripts/screenshots/seed.js
+          xcrun simctl bootstatus "$UDID"
+          xcrun simctl install "$UDID" InterSki.app
+      - name: Walk through the screens
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_arm64" PATH="$PATH:$HOME/.maestro/bin"
+          mkdir -p shots; fail=0
+          for f in .maestro/[0-9]*.yaml; do
+            n=$(basename "$f" .yaml); echo "::group::$n"
+            maestro --device "$UDID" test "$f" --debug-output "debug/$n" || { fail=1; echo "FAILED $n"; xcrun simctl io "$UDID" screenshot "shots/FAILED-$n.png"; }
+            echo "::endgroup::"
+          done
+          exit $fail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: |
+            shots
+            debug
+            *.png
+            emulators.log

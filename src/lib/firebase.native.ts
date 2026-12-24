@@ -1,8 +1,8 @@
 // Android and iOS build: keeps the user signed in between app launches.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApp, getApps, initializeApp } from 'firebase/app';
-import { getAuth, initializeAuth, type Auth, type Persistence } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { connectAuthEmulator, getAuth, initializeAuth, type Auth, type Persistence } from 'firebase/auth';
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 
 import { firebaseConfig } from './firebase-config';
 
@@ -21,3 +21,10 @@ export const auth: Auth = isNew
   : getAuth(app);
 
 export const db = getFirestore(app);
+
+// Simulator test only (this branch): made-up data on the same machine, never the real project.
+if (isNew && process.env.EXPO_PUBLIC_USE_EMULATORS === '1') {
+  if (!firebaseConfig.projectId?.startsWith('demo-')) throw new Error('Test build needs a demo project');
+  connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
+  connectFirestoreEmulator(db, 'localhost', 8080);
+}

@@ -1,0 +1,36 @@
+appId: ro.interski.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: {id: open-settings}
+    timeout: 40000
+
+- tapOn: {id: "slot-.*", index: 0}
+- waitForAnimationToEnd
+- takeScreenshot: shots/11-book
+- tapOn: {id: header-close}
+- extendedWaitUntil:
+    notVisible: {id: book-save}
+    timeout: 8000
+
+- tapOn: "Team, tab.*|Team"
+- tapOn: {text: "Calendar", index: 0}
+- waitForAnimationToEnd
+- takeScreenshot: shots/12-instructor
+- tapOn: {id: edit-work-days, optional: true}
+- waitForAnimationToEnd
+- takeScreenshot: shots/13-staff-work-days
+- tapOn: {id: header-close}
+- waitForAnimationToEnd
+- tapOn: {id: header-close, optional: true}
+- tapOn: {id: open-weather}
+- waitForAnimationToEnd
+- takeScreenshot: shots/14-weather
+- tapOn: {id: header-close}
+- tapOn: {id: open-settings}
+- waitForAnimationToEnd
+- takeScreenshot: shots/15-settings
+- tapOn: {id: header-close}
+- extendedWaitUntil:
+    notVisible: {id: sign-out}
+    timeout: 8000
