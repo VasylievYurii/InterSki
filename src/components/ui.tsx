@@ -446,6 +446,8 @@ export function Screen({
               keyboardHeight ? { paddingBottom: keyboardHeight } : null,
             ]}
             keyboardShouldPersistTaps="handled"
+            // The iPhone number pad has no "Done" key, and the keyboard covers the footer button.
+            keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'}
             scrollEventThrottle={16}
             onScroll={onScroll}>
             {children}

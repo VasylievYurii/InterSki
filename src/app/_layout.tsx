@@ -11,7 +11,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
-import { HeaderBack } from '@/components/header-back';
+import { HeaderBack, HeaderClose } from '@/components/header-back';
 import { UpdateBanner } from '@/components/update-banner';
 import { I18nProvider, useI18n } from '@/i18n';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -49,6 +49,8 @@ function RootNavigator() {
     headerStyle: { backgroundColor: theme.surface },
     headerTintColor: theme.text,
     ...(Platform.OS === 'web' ? { headerLeft: HeaderBack } : {}),
+    // iOS gives modals no button at all, only the swipe down.
+    ...(Platform.OS === 'ios' ? { headerLeft: HeaderClose } : {}),
   };
 
   return (

@@ -31,3 +31,29 @@ export function HeaderBack({ tintColor }: { tintColor?: ColorValue }) {
     </Pressable>
   );
 }
+
+/** Header cross for modal screens on iOS. The system draws its own round button around it on iOS 26. */
+export function HeaderClose({ tintColor }: { tintColor?: ColorValue }) {
+  const { t } = useI18n();
+  return (
+    <Pressable
+      testID="header-close"
+      onPress={goBack}
+      accessibilityRole="button"
+      accessibilityLabel={t('back')}
+      hitSlop={8}
+      style={({ pressed }) => ({
+        width: 36,
+        height: 36,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: pressed ? 0.6 : 1,
+      })}>
+      <Ionicons
+        name="close"
+        size={26}
+        color={typeof tintColor === 'string' ? tintColor : undefined}
+      />
+    </Pressable>
+  );
+}

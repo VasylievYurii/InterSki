@@ -147,6 +147,9 @@ export default function NewAccount() {
           testID="account-password"
           label={t('team_tempPassword')}
           value={form.password}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="off"
           onChangeText={set('password')}
         />
       </FormSection>
