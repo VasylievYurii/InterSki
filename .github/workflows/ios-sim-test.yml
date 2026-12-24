@@ -54,6 +54,10 @@ jobs:
         with:
           path: InterSki.app
           key: ${{ steps.app.outputs.cache-primary-key }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-15
       - name: Demo database, simulator, Maestro
         run: |
           export JAVA_HOME="$JAVA_HOME_21_arm64"
@@ -62,15 +66,20 @@ jobs:
             const r = Object.keys(d).filter((k) => /iOS-26/.test(k) && d[k].some((x) => x.name === "iPhone 17")).sort().pop();
             console.log(d[r].find((x) => x.name === "iPhone 17").udid); console.error(r);')
           echo "UDID=$UDID" >> "$GITHUB_ENV"
-          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-          xcrun simctl boot "$UDID" && open -a Simulator &
           npm ci --prefix functions > /dev/null &
-          (curl -fsSL "https://get.maestro.mobile.dev" | bash) > /dev/null &
-          cp firestore.rules firestore.indexes.json scripts/screenshots/
-          (cd scripts/screenshots && nohup npx -y firebase-tools@15 emulators:start --only firestore,auth --project demo-interski --config firebase.json > "$GITHUB_WORKSPACE/emulators.log" 2>&1 &)
+          (curl -fsSL "https://get.maestro.mobile.dev" | bash) > /dev/null 2>&1 &
           wait
-          for i in $(seq 90); do curl -s localhost:8080 >/dev/null && curl -s localhost:9099 >/dev/null && break; sleep 2; done
+          # The database before the simulator: booting both at once starves it, and it gives up after 60 s.
+          cp firestore.rules firestore.indexes.json scripts/screenshots/
+          cat > "$RUNNER_TEMP/db.sh" <<'EOF'
+          cd scripts/screenshots
+          for i in 1 2 3 4; do npx -y firebase-tools@15 emulators:start --only firestore,auth --project demo-interski --config firebase.json; sleep 3; done
+          EOF
+          nohup bash "$RUNNER_TEMP/db.sh" > emulators.log 2>&1 &
+          for i in $(seq 240); do curl -s 127.0.0.1:8080 >/dev/null && curl -s 127.0.0.1:9099 >/dev/null && break; sleep 2; done
           DEMO_DAY=$(TZ=Europe/Bucharest date +%F) FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 node scripts/screenshots/seed.js
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl boot "$UDID"; open -a Simulator
           xcrun simctl bootstatus "$UDID"
           xcrun simctl install "$UDID" InterSki.app
       - name: Walk through the screens
