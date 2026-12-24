@@ -41,10 +41,13 @@ function RootNavigator() {
   // Instructors get the high-contrast outdoor theme; reception the indoor one.
   const theme = isInstructor ? outdoor : indoor;
 
+  // Without its own background the header is see-through on iOS 26 and covers the top of the screen.
   // On the web a modal opened by its URL has no history: give it its own back arrow.
   const modal = {
     presentation: 'modal' as const,
     headerShown: true,
+    headerStyle: { backgroundColor: theme.surface },
+    headerTintColor: theme.text,
     ...(Platform.OS === 'web' ? { headerLeft: HeaderBack } : {}),
   };
 
@@ -67,53 +70,21 @@ function RootNavigator() {
         </Stack.Protected>
 
         <Stack.Protected guard={!!profile}>
-          <Stack.Screen
-            name="settings"
-            options={{
-              ...modal,
-              title: tr('settings'),
-              headerStyle: { backgroundColor: theme.surface },
-              headerTintColor: theme.text,
-            }}
-          />
+          <Stack.Screen name="settings" options={{ ...modal, title: tr('settings') }} />
         </Stack.Protected>
 
         <Stack.Protected guard={!!profile}>
-          <Stack.Screen
-            name="weather"
-            options={{
-              ...modal,
-              title: tr('wx_title'),
-              headerStyle: { backgroundColor: theme.surface },
-              headerTintColor: theme.text,
-            }}
-          />
+          <Stack.Screen name="weather" options={{ ...modal, title: tr('wx_title') }} />
         </Stack.Protected>
 
         {/* An instructor's own days, or staff editing an instructor's. */}
         <Stack.Protected guard={isInstructor || isStaff}>
-          <Stack.Screen
-            name="work-days"
-            options={{
-              ...modal,
-              title: tr('work_title'),
-              headerStyle: { backgroundColor: theme.surface },
-              headerTintColor: theme.text,
-            }}
-          />
+          <Stack.Screen name="work-days" options={{ ...modal, title: tr('work_title') }} />
         </Stack.Protected>
 
         <Stack.Protected guard={isInstructor}>
           <Stack.Screen name="(instructor)" />
-          <Stack.Screen
-            name="messages"
-            options={{
-              ...modal,
-              title: tr('messages_title'),
-              headerStyle: { backgroundColor: theme.surface },
-              headerTintColor: theme.text,
-            }}
-          />
+          <Stack.Screen name="messages" options={{ ...modal, title: tr('messages_title') }} />
         </Stack.Protected>
 
         <Stack.Protected guard={status === 'signedIn' && !profile}>
