@@ -15,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 02 passed in run 51549745572; 01 and 03 in run 51559329256.
-        flows: ['04-book-instructor 05-instructor-app']
+        # 02 passed in run 51549745572; 01 and 03 in run 51559329256; 05 in run 51573582816.
+        flows: ['04-book-instructor 06-instructor-page']
     env:
       EXPO_PUBLIC_USE_EMULATORS: '1'
       EXPO_PUBLIC_FIREBASE_API_KEY: demo-key

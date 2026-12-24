@@ -31,32 +31,38 @@ appId: ro.interski.app
     timeout: 60000
 
 
-- tapOn: {id: "slot-.*", index: 0}
+# Until the lessons load every hour is shown as booked and cannot be tapped.
+- extendedWaitUntil:
+    visible: {id: "slot-.*", enabled: true}
+    timeout: 30000
+- waitForAnimationToEnd: {timeout: 3000}
+- tapOn: {id: "slot-.*", enabled: true, index: 0}
+- extendedWaitUntil:
+    visible: {id: header-close}
+    timeout: 15000
 - waitForAnimationToEnd: {timeout: 3000}
 - takeScreenshot: 11-book
 - tapOn: {id: header-close}
 - extendedWaitUntil:
     notVisible: {id: book-save}
     timeout: 8000
-
-- tapOn: "Team, tab.*|Team"
-- tapOn: {text: ".*Calendar", index: 0}
-- waitForAnimationToEnd: {timeout: 3000}
-- takeScreenshot: 12-instructor
-- tapOn: {id: edit-work-days, optional: true}
-- waitForAnimationToEnd: {timeout: 3000}
-- takeScreenshot: 13-staff-work-days
-- tapOn: {id: header-close}
-- waitForAnimationToEnd: {timeout: 3000}
-- tapOn: {id: header-close, optional: true}
 - tapOn: {id: open-weather}
+- extendedWaitUntil:
+    visible: {id: header-close}
+    timeout: 15000
 - waitForAnimationToEnd: {timeout: 3000}
 - takeScreenshot: 14-weather
 - tapOn: {id: header-close}
+- extendedWaitUntil:
+    notVisible: {id: header-close}
+    timeout: 8000
 - tapOn: {id: open-settings}
+- extendedWaitUntil:
+    visible: {id: header-close}
+    timeout: 15000
 - waitForAnimationToEnd: {timeout: 3000}
 - takeScreenshot: 15-settings
 - tapOn: {id: header-close}
 - extendedWaitUntil:
-    notVisible: {id: sign-out}
+    notVisible: {id: header-close}
     timeout: 8000

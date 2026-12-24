@@ -1,0 +1,64 @@
+appId: ro.interski.app
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: {id: email}
+    timeout: 60000
+- tapOn: {id: email}
+- inputText: ana@demo.test
+- tapOn: {id: password}
+- inputText: demo-password-123
+- pressKey: Enter
+# On a slow Mac Enter can beat the last typed letters: press it again once they are in.
+- repeat:
+    times: 3
+    commands:
+      - runFlow:
+          when: {visible: "Wrong email or password"}
+          commands:
+            - tapOn: {id: password}
+            - pressKey: Enter
+# Signed in; a restart makes the test tool see the new screen.
+- extendedWaitUntil:
+    notVisible: {id: email}
+    timeout: 40000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: {id: "open-settings|open-messages"}
+    timeout: 60000
+
+
+- tapOn: "Team, tab.*|Team"
+- scrollUntilVisible:
+    element: {text: ".*Calendar"}
+    direction: DOWN
+    timeout: 20000
+- waitForAnimationToEnd: {timeout: 3000}
+- tapOn: {text: ".*Calendar", index: 0}
+- extendedWaitUntil:
+    visible: {id: header-close}
+    timeout: 15000
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 12-instructor
+- scrollUntilVisible:
+    element: {id: edit-work-days}
+    direction: DOWN
+    timeout: 20000
+- tapOn: {id: edit-work-days}
+- extendedWaitUntil:
+    notVisible: {id: edit-work-days}
+    timeout: 15000
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 13-staff-work-days
+- tapOn: {id: header-close}
+- extendedWaitUntil:
+    visible: {id: edit-work-days}
+    timeout: 8000
+- waitForAnimationToEnd: {timeout: 3000}
+- tapOn: {id: header-close}
+- extendedWaitUntil:
+    notVisible: {id: header-close}
+    timeout: 8000
