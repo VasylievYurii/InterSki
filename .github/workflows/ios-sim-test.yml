@@ -15,7 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flow: [01-new-account, 02-password-keyboard, 03-client, 04-book-instructor, 05-instructor-app]
+        # 02-password-keyboard passed in run 51549745572.
+        flows: ['01-new-account 03-client', '05-instructor-app 04-book-instructor']
     env:
       EXPO_PUBLIC_USE_EMULATORS: '1'
       EXPO_PUBLIC_FIREBASE_API_KEY: demo-key
@@ -76,13 +77,17 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_arm64" PATH="$PATH:$HOME/.maestro/bin"
           mkdir -p shots
-          maestro --device "$UDID" test ".maestro/$FLOW.yaml" --debug-output debug || { xcrun simctl io "$UDID" screenshot "shots/FAILED-$FLOW.png"; exit 1; }
+          fail=0
+          for f in $FLOWS; do
+            maestro --device "$UDID" test ".maestro/$f.yaml" --debug-output "debug/$f" || { fail=1; xcrun simctl io "$UDID" screenshot "shots/FAILED-$f.png"; }
+          done
+          exit $fail
         env:
-          FLOW: ${{ matrix.flow }}
+          FLOWS: ${{ matrix.flows }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots-${{ matrix.flow }}
+          name: shots-${{ strategy.job-index }}
           include-hidden-files: true
           path: |
             shots

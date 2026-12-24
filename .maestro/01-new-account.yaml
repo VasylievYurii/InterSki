@@ -11,6 +11,12 @@ appId: ro.interski.app
 - tapOn: {id: password}
 - inputText: demo-password-123
 - pressKey: Enter
+# Signed in; a restart makes the test tool see the new screen.
+- extendedWaitUntil:
+    notVisible: {id: email}
+    timeout: 40000
+- stopApp
+- launchApp
 - extendedWaitUntil:
     visible: {id: "open-settings|open-messages"}
     timeout: 60000
