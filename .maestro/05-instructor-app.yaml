@@ -12,23 +12,22 @@ appId: ro.interski.app
 - inputText: demo-password-123
 - pressKey: Enter
 - extendedWaitUntil:
-    visible: "Not Now|Don.t Allow|.*open-settings.*|Settings"
-    timeout: 40000
-- tapOn: {text: "Not Now", optional: true}
-- tapOn: {text: "Don.t Allow", optional: true}
+    visible: {id: "open-settings|open-messages"}
+    timeout: 60000
+
 
 - extendedWaitUntil:
     visible: {id: open-messages}
     timeout: 30000
-- waitForAnimationToEnd
-- takeScreenshot: shots/16-instructor-home
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 16-instructor-home
 - tapOn: {id: open-messages}
-- waitForAnimationToEnd
-- takeScreenshot: shots/17-messages
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 17-messages
 - tapOn: {id: header-close}
 - tapOn: {id: open-settings}
-- waitForAnimationToEnd
-- takeScreenshot: shots/18-instructor-settings
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 18-instructor-settings
 - tapOn: {id: header-close}
 - extendedWaitUntil:
     notVisible: {id: sign-out}

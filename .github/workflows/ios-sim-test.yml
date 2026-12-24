@@ -11,7 +11,11 @@ concurrency:
 jobs:
   test:
     runs-on: macos-26
-    timeout-minutes: 70
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        flow: [01-new-account, 02-password-keyboard, 03-client, 04-book-instructor, 05-instructor-app]
     env:
       EXPO_PUBLIC_USE_EMULATORS: '1'
       EXPO_PUBLIC_FIREBASE_API_KEY: demo-key
@@ -71,17 +75,15 @@ jobs:
       - name: Walk through the screens
         run: |
           export JAVA_HOME="$JAVA_HOME_21_arm64" PATH="$PATH:$HOME/.maestro/bin"
-          mkdir -p shots; fail=0
-          for f in .maestro/[0-9]*.yaml; do
-            n=$(basename "$f" .yaml); echo "::group::$n"
-            maestro --device "$UDID" test "$f" --debug-output "debug/$n" || { fail=1; echo "FAILED $n"; xcrun simctl io "$UDID" screenshot "shots/FAILED-$n.png"; }
-            echo "::endgroup::"
-          done
-          exit $fail
+          mkdir -p shots
+          maestro --device "$UDID" test ".maestro/$FLOW.yaml" --debug-output debug || { xcrun simctl io "$UDID" screenshot "shots/FAILED-$FLOW.png"; exit 1; }
+        env:
+          FLOW: ${{ matrix.flow }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots
+          name: shots-${{ matrix.flow }}
+          include-hidden-files: true
           path: |
             shots
             debug

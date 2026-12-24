@@ -1,27 +1,38 @@
 appId: ro.interski.app
 ---
-- launchApp
+- launchApp:
+    clearState: true
+    clearKeychain: true
 - extendedWaitUntil:
-    visible: {id: open-settings}
-    timeout: 40000
+    visible: {id: email}
+    timeout: 60000
+- tapOn: {id: email}
+- inputText: ana@demo.test
+- tapOn: {id: password}
+- inputText: demo-password-123
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: {id: "open-settings|open-messages"}
+    timeout: 60000
+
 
 - tapOn: "Clients, tab.*|Clients"
 - tapOn: {id: add-client}
-- waitForAnimationToEnd
-- takeScreenshot: shots/08-new-client
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 08-new-client
 - tapOn: {id: header-close}
 - extendedWaitUntil:
     notVisible: {id: client-add}
     timeout: 8000
 
 - scrollUntilVisible:
-    element: "Maria Enache"
-- tapOn: "Maria Enache"
-- waitForAnimationToEnd
-- takeScreenshot: shots/09-client
+    element: ".*Maria Enache.*"
+- tapOn: ".*Maria Enache.*"
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 09-client
 - tapOn: {id: client-edit}
-- waitForAnimationToEnd
-- takeScreenshot: shots/10-client-edit
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 10-client-edit
 - tapOn: {id: header-close}
 - extendedWaitUntil:
     notVisible: {id: client-save}

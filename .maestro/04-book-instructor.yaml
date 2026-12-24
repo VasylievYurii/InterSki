@@ -1,35 +1,46 @@
 appId: ro.interski.app
 ---
-- launchApp
+- launchApp:
+    clearState: true
+    clearKeychain: true
 - extendedWaitUntil:
-    visible: {id: open-settings}
-    timeout: 40000
+    visible: {id: email}
+    timeout: 60000
+- tapOn: {id: email}
+- inputText: ana@demo.test
+- tapOn: {id: password}
+- inputText: demo-password-123
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: {id: "open-settings|open-messages"}
+    timeout: 60000
+
 
 - tapOn: {id: "slot-.*", index: 0}
-- waitForAnimationToEnd
-- takeScreenshot: shots/11-book
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 11-book
 - tapOn: {id: header-close}
 - extendedWaitUntil:
     notVisible: {id: book-save}
     timeout: 8000
 
 - tapOn: "Team, tab.*|Team"
-- tapOn: {text: "Calendar", index: 0}
-- waitForAnimationToEnd
-- takeScreenshot: shots/12-instructor
+- tapOn: {text: ".*Calendar", index: 0}
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 12-instructor
 - tapOn: {id: edit-work-days, optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: shots/13-staff-work-days
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 13-staff-work-days
 - tapOn: {id: header-close}
-- waitForAnimationToEnd
+- waitForAnimationToEnd: {timeout: 3000}
 - tapOn: {id: header-close, optional: true}
 - tapOn: {id: open-weather}
-- waitForAnimationToEnd
-- takeScreenshot: shots/14-weather
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 14-weather
 - tapOn: {id: header-close}
 - tapOn: {id: open-settings}
-- waitForAnimationToEnd
-- takeScreenshot: shots/15-settings
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 15-settings
 - tapOn: {id: header-close}
 - extendedWaitUntil:
     notVisible: {id: sign-out}

@@ -12,10 +12,9 @@ appId: ro.interski.app
 - inputText: demo-password-123
 - pressKey: Enter
 - extendedWaitUntil:
-    visible: "Not Now|Don.t Allow|.*open-settings.*|Settings"
-    timeout: 40000
-- tapOn: {text: "Not Now", optional: true}
-- tapOn: {text: "Don.t Allow", optional: true}
+    visible: {id: "open-settings|open-messages"}
+    timeout: 60000
+
 
 - tapOn: "Team, tab.*|Team"
 - extendedWaitUntil:
@@ -25,14 +24,14 @@ appId: ro.interski.app
 - extendedWaitUntil:
     visible: {id: role-admin}
     timeout: 15000
-- waitForAnimationToEnd
-- takeScreenshot: shots/01-new-account
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 01-new-account
 
 - assertVisible: {id: role-instructor, selected: true}
 - tapOn: {id: role-admin}
 - assertVisible: {id: role-admin, selected: true}
-- waitForAnimationToEnd
-- takeScreenshot: shots/02-role-admin
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 02-role-admin
 
 - tapOn: {id: role-instructor}
 - assertVisible: {id: role-instructor, selected: true}
