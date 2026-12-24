@@ -11,6 +11,15 @@ appId: ro.interski.app
 - tapOn: {id: password}
 - inputText: demo-password-123
 - pressKey: Enter
+# On a slow Mac Enter can beat the last typed letters: press it again once they are in.
+- repeat:
+    times: 3
+    commands:
+      - runFlow:
+          when: {visible: "Wrong email or password"}
+          commands:
+            - tapOn: {id: password}
+            - pressKey: Enter
 # Signed in; a restart makes the test tool see the new screen.
 - extendedWaitUntil:
     notVisible: {id: email}

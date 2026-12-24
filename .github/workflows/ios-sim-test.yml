@@ -15,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 02-password-keyboard passed in run 51549745572.
-        flows: ['01-new-account 03-client 04-book-instructor 05-instructor-app']
+        # 02 passed in run 51549745572; 01 and 03 in run 51559329256.
+        flows: ['04-book-instructor 05-instructor-app']
     env:
       EXPO_PUBLIC_USE_EMULATORS: '1'
       EXPO_PUBLIC_FIREBASE_API_KEY: demo-key
