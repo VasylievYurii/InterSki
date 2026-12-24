@@ -11,12 +11,12 @@ concurrency:
 jobs:
   test:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         # 02-password-keyboard passed in run 51549745572.
-        flows: ['01-new-account 03-client', '05-instructor-app 04-book-instructor']
+        flows: ['01-new-account 03-client 04-book-instructor 05-instructor-app']
     env:
       EXPO_PUBLIC_USE_EMULATORS: '1'
       EXPO_PUBLIC_FIREBASE_API_KEY: demo-key
